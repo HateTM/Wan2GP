@@ -17,6 +17,7 @@ ENGINE_QWEN38_27B = "qwen38_27b"
 ENGINE_QWEN38_9B = "qwen38_9b"
 ENGINE_QWEN38_9B_DISTIL_RU = "qwen38_9b_distil_ru"
 ENGINE_QWEN38_FLASH_NEXT = "qwen38_flash_next"
+ENGINE_INKLING2_MINI = "inkling2_mini"
 ENGINE_CODEX = "codex"
 ENGINE_CLAUDE = "claude"
 ENGINE_OPENCODE = "opencode"
@@ -65,9 +66,11 @@ LOCAL_ENGINE_TO_ENHANCER_ID = {
     ENGINE_QWEN38_9B: 6,
     ENGINE_QWEN38_FLASH_NEXT: 7,
     ENGINE_QWEN38_9B_DISTIL_RU: 8,
+    ENGINE_INKLING2_MINI: 9,
 }
 ENHANCER_ID_TO_LOCAL_ENGINE = {value: key for key, value in LOCAL_ENGINE_TO_ENHANCER_ID.items()}
-QWEN38_FLASH_NEXT_VISIBLE = False  # Qwen3.8 Flash-Next among the Deepy / Prompt Enhancer engines and models; False hides it
+QWEN38_FLASH_NEXT_VISIBLE = True  # Qwen3.8 Flash-Next among the Deepy / Prompt Enhancer engines and models; False hides it
+INKLING2_MINI_VISIBLE = True  # Inkling 2 Mini among them; False hides it
 
 LLM_ENGINE_CHOICES = [
     ("Florence 2 + Llama 3.2 3B (local)", ENGINE_LOCAL_1),
@@ -77,6 +80,7 @@ LLM_ENGINE_CHOICES = [
     ("Qwen3.8 VL Uncensored 27B (local)", ENGINE_QWEN38_27B),
     ("Qwen3.8-9B Distil RU Uncensored (local, pruned 94k ru+en vocab, lighter and faster on Russian)", ENGINE_QWEN38_9B_DISTIL_RU),
     *([("Qwen3.8 VL Flash-Next 125B (local, 80 GB download, 64 GB of RAM)", ENGINE_QWEN38_FLASH_NEXT)] if QWEN38_FLASH_NEXT_VISIBLE else []),
+    *([("Inkling 2 Mini VL Uncensored (local, fast, 20 GB download, for 24 GB of VRAM)", ENGINE_INKLING2_MINI)] if INKLING2_MINI_VISIBLE else []),
     ("Codex (external)", ENGINE_CODEX),
     ("Claude Code (external)", ENGINE_CLAUDE),
     ("OpenCode / universal providers (external)", ENGINE_OPENCODE),
