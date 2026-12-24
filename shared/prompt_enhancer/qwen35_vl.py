@@ -26,7 +26,7 @@ from shared.utils import files_locator as fl
 from shared.utils.cancellation import cancellation_context, check_cancelled
 
 from .assets import (
-    QWEN_CHECKPOINTS, qwen_download_defs,
+    LOYAL_6GB_FILENAME, LOYAL_6GB_ORIGINAL, QWEN_CHECKPOINTS, qwen_download_defs,
     QWEN35_4B_TEXT_GGUF_FILENAME,
     QWEN35_4B_TEXT_INT8_FILENAME,
     QWEN35_4B_VISION_FILENAME,
@@ -43,6 +43,7 @@ from .assets import (
     QWEN38_VARIANT_9B,
     QWEN38_VARIANT_9B_DISTIL_RU,
     QWEN38_VARIANT_FLASH_NEXT,
+    QWEN4_VARIANT_35B_A3B,
 )
 from . import chat_formats
 from .qwen3_5 import load_qwen35_model_class
@@ -85,6 +86,7 @@ QWEN35_VARIANT_ALIASES = {
     "qwen3.8-9b distil ru uncensored": QWEN38_VARIANT_9B_DISTIL_RU,
     "qwen3.8 flash-next": QWEN38_VARIANT_FLASH_NEXT,
     "inkling 2 mini": INKLING2_VARIANT_MINI,
+    "qwen4-35b-a3b": QWEN4_VARIANT_35B_A3B,
 }
 
 
@@ -100,7 +102,10 @@ def get_qwen35_assets_dir_name(variant: str | None = None) -> str:
 
 
 def get_qwen35_prompt_enhancer_variant(model_no) -> str:
-    return {3: QWEN35_VARIANT_4B, 4: QWEN35_VARIANT_9B, 5: QWEN38_VARIANT_27B, 6: QWEN38_VARIANT_9B, 7: QWEN38_VARIANT_FLASH_NEXT, 8: QWEN38_VARIANT_9B_DISTIL_RU, 9: INKLING2_VARIANT_MINI}[int(model_no)]
+    from shared.remote_llm import config as ids
+    return {ids.ENHANCER_QWEN35_4B: QWEN35_VARIANT_4B, ids.ENHANCER_QWEN35_9B: QWEN35_VARIANT_9B, ids.ENHANCER_QWEN38_27B: QWEN38_VARIANT_27B, ids.ENHANCER_QWEN38_9B: QWEN38_VARIANT_9B,
+            ids.ENHANCER_QWEN38_9B_DISTIL_RU: QWEN38_VARIANT_9B_DISTIL_RU, ids.ENHANCER_QWEN38_FLASH_NEXT: QWEN38_VARIANT_FLASH_NEXT,
+            ids.ENHANCER_INKLING2_MINI: INKLING2_VARIANT_MINI, ids.ENHANCER_QWEN4_35B_A3B: QWEN4_VARIANT_35B_A3B}[int(model_no)]
 
 
 def get_qwen35_quantization(backend: str, variant: str | None = None) -> str:
@@ -114,6 +119,28 @@ def get_qwen35_quantization(backend: str, variant: str | None = None) -> str:
 
 def _get_qwen35_gguf_filename(spec: dict, backend: str) -> str:
     return spec[QWEN_CHECKPOINTS[backend][0]]
+
+
+def split_components(spec: dict, experts_path: str, missing_ok: bool = False) -> dict | None:
+    """The files of a model stored by components (spec["split_files"]), given its experts file, which stands for the set: {"base", "dense", "head" (a list), "experts",
+    "mtp", "mtp_head" (the head MTP drafts add, None when it is among "head"): paths; "formats": {"dense": name, "head": names, "mtp_head": name}}, the dense and head
+    components being those of the kernels this GPU runs (spec["split_sets"]: "lm_parts" where
+    the LM decoding kernels run, else "default"; WGP_QWEN4_SET=dense=ud,head=fp8+q6_k tries another set). None when experts_path is no experts file of the spec, or with
+    missing_ok when a file of the set is not beside it."""
+    split, name, folder = spec.get("split_files"), os.path.basename(experts_path), os.path.dirname(experts_path)
+    if not split or name not in split["experts"].values():
+        return None
+    from .assets import split_formats
+    formats = split_formats(spec)
+    files = {"base": split["base"], "dense": split["dense"][formats["dense"]], "head": [split["head"][head] for head in formats["head"]], "experts": name, "mtp": split["mtp"],
+             "mtp_head": None if formats["mtp_head"] in formats["head"] else split["head"][formats["mtp_head"]]}
+    paths = {key: [os.path.join(folder, value) for value in values] if isinstance(values, list) else values and os.path.join(folder, values) for key, values in files.items()}
+    missing = [path for key, values in paths.items() for path in (values if isinstance(values, list) else [values]) if path and not os.path.isfile(path)]
+    if missing:
+        if missing_ok:
+            return None
+        raise FileNotFoundError(f"{spec['display_name']}: component files missing beside {name}: {', '.join(os.path.basename(path) for path in missing)}")
+    return {**paths, "formats": formats}
 
 
 def locate_qwen35_folder(folder_name: str) -> str | None:
@@ -186,12 +213,21 @@ def get_qwen35_modeling_path() -> str:
 
 def ensure_qwen35_prompt_enhancer_assets(process_files_def, backend: str = enhancer_quantization_QUANTO_INT8, variant: str | None = None, speculative_decoding: bool = False):
     from .block_draft import BLOCK_DRAFT_METHODS, ensure_block_draft_assets
+    if backend == "gguf_tq1" and speculative_decoding in BLOCK_DRAFT_METHODS:
+        raise ValueError("Loyal 6GB supports MTP with the Bonsai 2.5 drafter, or Disabled.")
     if speculative_decoding in BLOCK_DRAFT_METHODS:
         ensure_block_draft_assets(process_files_def, speculative_decoding, variant, backend)
         speculative_decoding = False
     spec = get_qwen35_variant_spec(variant)
     backend = get_qwen35_quantization(backend, variant=variant)
-    for definition in qwen_download_defs(spec, backend, speculative_decoding):
+    uncensored = True
+    if backend in spec.get("quantization_extra_files", {}):
+        from shared.deepy.config import DEEPY_QWEN38_UNCENSORED_KEY, get_deepy_runtime_config
+        uncensored = get_deepy_runtime_config().get(DEEPY_QWEN38_UNCENSORED_KEY, True)
+    original = backend == "gguf_tq1" and os.path.isfile(_resolve_qwen35_checkpoint_file(spec["assets_dir_name"], LOYAL_6GB_ORIGINAL, error_if_none=False))
+    for definition in qwen_download_defs(spec, backend, speculative_decoding, uncensored=uncensored):
+        if original:
+            definition["fileList"] = [[f for f in files if f != LOYAL_6GB_FILENAME] for files in definition["fileList"]]
         process_files_def(**definition)
     qwen35_modeling_path = get_qwen35_modeling_path()
     if not os.path.isfile(qwen35_modeling_path):
@@ -264,9 +300,20 @@ def _load_qwen35_image_processor(assets_dir: str):
 def get_qwen35_text_gguf_path(assets_dir: str, variant: str | None = None, backend: str = enhancer_quantization_GGUF) -> str:
     spec = get_qwen35_variant_spec(variant)
     filename = _get_qwen35_gguf_filename(spec, get_qwen35_quantization(backend, variant=variant))
+    split = spec.get("split_files")
+    quantization = get_qwen35_quantization(backend, variant=variant)
+    if split and quantization in split["experts"] and "split" not in os.environ.get("WGP_FN_DISABLE", "").split(","):
+        experts = fl.locate_file(f"{spec['gguf_repo_subfolder']}/{split['experts'][quantization]}", error_if_none=False)
+        if experts and split_components(spec, experts, missing_ok=True) is not None:
+            return experts  # the model by components: its experts file stands for the set (split_components gives the others)
     # where the download puts it (the 9B: the GGUF folder of the 27B, beside the 27B's), else beside the tokenizer or at a checkpoint root
     downloaded = fl.locate_file(f"{spec['gguf_repo_subfolder']}/{filename}", error_if_none=False) if "gguf_repo_subfolder" in spec else None
-    return downloaded or _resolve_qwen35_checkpoint_file(assets_dir, filename, variant=variant, error_if_none=False, repo_subfolder=spec.get("gguf_repo_subfolder"))
+    path = downloaded or _resolve_qwen35_checkpoint_file(assets_dir, filename, variant=variant, error_if_none=False, repo_subfolder=spec.get("gguf_repo_subfolder"))
+    if quantization == "gguf_tq1" and (not path or not os.path.isfile(path)):
+        original = _resolve_qwen35_checkpoint_file(assets_dir, LOYAL_6GB_ORIGINAL, error_if_none=False)
+        if original and os.path.isfile(original):
+            return original
+    return path
 
 
 def _build_qwen35_vl_gguf_preprocess_sd(patch_shape):
@@ -1252,8 +1299,8 @@ def load_qwen35_vl_prompt_enhancer(
         # the vision tower of Qwen3.5 under the name of this architecture; the text model is the shared one below
         with open(config_path, "r", encoding="utf-8") as reader:
             config_values = json.load(reader)
-        for values in (config_values, config_values["text_config"], config_values["vision_config"]):
-            values["model_type"] = values["model_type"].replace("qwen4_exp", "qwen3_5")
+        for values, model_type in ((config_values, "qwen3_5"), (config_values["text_config"], "qwen3_5_text"), (config_values["vision_config"], "qwen3_5")):
+            values["model_type"] = model_type  # qwen4_exp (Flash-Next) or qwen4_moe (Qwen4)
         config = AutoConfig.for_model(**config_values)
     else:
         config = AutoConfig.from_pretrained(assets_dir, trust_remote_code=True)
@@ -1290,6 +1337,8 @@ def load_qwen35_vl_prompt_enhancer(
         )
 
     tokenizer = _load_qwen35_tokenizer(assets_dir)
+    if get_qwen35_variant_spec(variant).get("chat_format"):
+        tokenizer.chat_format = get_qwen35_variant_spec(variant)["chat_format"]  # the captions' prompts in the model's own format
     image_processor = _load_qwen35_image_processor(assets_dir)
     video_processor = Qwen2VLVideoProcessor.from_pretrained(assets_dir)
     processor = _PromptEnhancerQwen2VLProcessor(

@@ -6,6 +6,43 @@ registered in `postprocessing/spatial_upsamplers.py`. Each upsampler declares it
 capabilities through a handler object; the registry owns dropdown state, value
 parsing, validation helpers, config nesting, downloads and dispatch.
 
+## Real-time video
+
+Vidu S3 Avatar, Vidu S3 Edit and WearAct use `"model_upsamplers": {"spatial": "realtime", "temporal": "realtime"}`.
+The live menus and generation validation resolve these slots from the registered handlers. Late Post Processing keeps the full list.
+A slot can still specify an explicit list of method IDs.
+
+For a real-time video processor, declare `"realtime": true` in `query_upsampler_def()` or `query_temporal_upsampler_def()`
+and implement `open_stream(value, width, height, fps, parameter_values)`. The stream exposes `output_width`, `output_height`,
+`frame_multiplier`, `warmup()`, `process_frames(frames, emit=None)` and `release()`. Consume contiguous chunks of RGB byte
+frames in order. Return the processed frames or publish each piece through `emit` and return the frame count. Maintain any
+history across calls. An optional `restart()` resets history when Soulmancer hands off a matching spatial stream to another turn.
+
+Deepy's `wangp_postprocess(media="video")` lists available live method IDs under `realtime`. The action contract and the
+processor catalog report a boolean for each upsampler. Installation status is separate. A real-time processor supports
+streaming, though its speed on a given GPU depends on frame size and the workload alongside it.
+
+**FSRCNN** supports ×1.5 and ×2 for images and video. It runs the [original FSRCNN network](https://github.com/Saafke/FSRCNN_Tensorflow)
+at ×2 on luminance, resizes that result for ×1.5 and interpolates color and alpha at the output size. The
+[converted FP16 weights and license](https://huggingface.co/DeepBeepMeep/Wan2.1/tree/main/FSRCNN) download on demand.
+
+## ObsSplat video upsampling
+
+Select **ObsSplat** in Spatial Upsampling for **2×** or **4×** resolution, or in Temporal Upsampling for **2×** frame rate.
+The temporal option alone keeps every original frame and fills the gaps. Selecting ObsSplat in both menus automatically
+shares motion estimation and reconstruction in one pass. Mixing methods keeps the usual temporal-then-spatial order.
+The same choices work during generation, on models with live upsampling, and in Late Post Processing.
+For example, choosing 2× in both menus turns a 640 × 360 video at 24 fps into a 1280 × 720 video at 48 fps.
+Each pair of source frames gains one midpoint, so 25 frames become 49 with the same first and last timestamps.
+
+Start with a small input for live video. [ObsSplat](https://github.com/latrixlabs/obs-splat) reconstructs at 4× internally
+even when you request 2× or only want more frames. For larger inputs, Late Post Processing gives the model more time
+to work. At a detected cut, the last picture holds until the new shot starts.
+
+Both selectors share one checkpoint. For manual installation, place the
+[ObsSplat weights](https://huggingface.co/LatrixLabs/obs-splat/blob/main/obssplat.safetensors)
+at `obssplat/obssplat.safetensors` under your checkpoints folder.
+
 ## Upsampler types
 
 **MiniMax H3 VAE** is available in Spatial Upsampling during H3 video or image
@@ -524,7 +561,9 @@ each processor's own minimum. **Manual Choice** shows a preload amount in MB;
 the effective amount is the greater of that value and the processor's minimum.
 **Dynamic** lets memory profile 0 adapt preload to available VRAM. Whole-model
 requirements remain intact. These controls affect model preload, not a hard
-limit on total VRAM consumed by processing.
+limit on total VRAM consumed by processing. They are not used with Memory Profile
+0+ as the default for videos: processors then stay in VRAM after use and give it
+to the models that run.
 
 The most recently used spatial processor stays loaded in RAM for reuse. Switching
 to another processor releases it, as does changing the shared VRAM policy.

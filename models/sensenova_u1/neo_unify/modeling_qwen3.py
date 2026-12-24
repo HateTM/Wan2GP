@@ -29,6 +29,7 @@ from mmgp import cuda_graphs
 from shared import attention_kit
 from shared.attention import pay_attention
 from shared.kernels import ops
+from shared.utils.layerwise_encoding import run_together
 
 from .transformers_compat import causal_mask_kwargs, model_input_compat, tied_weights_keys
 
@@ -1048,6 +1049,26 @@ class Qwen3DecoderLayer(GradientCheckpointingLayer):
         hidden_states_list = [self.post_attention_layernorm(hidden_states)]
         return residual.add_(self.mlp(hidden_states_list))
 
+    cuda_graph_replay_outputs = "inputs"
+
+    # The norm and concatenation kernels pack these small addresses alongside integers.
+    cuda_graph_stage_parameters = ("input_layernorm_mot_gen.weight", "post_attention_layernorm_mot_gen.weight",
+                                   "self_attn.q_norm_mot_gen.weight", "self_attn.k_norm_mot_gen.weight",
+                                   "self_attn.q_norm_hw_mot_gen.weight", "self_attn.k_norm_hw_mot_gen.weight")
+
+    def cuda_graph_replay_key(self, hidden_states, *args, branches=None, **kwargs):
+        # Unmasked generation receives each layer's cached K/V tensors directly. Each guidance
+        # branch returns its own residual, in the same order. Decoding and cache writes stay separate.
+        attn = self.self_attn
+        if (type(self) is not Qwen3DecoderLayer or type(attn) is not Qwen3Attention or args or not branches
+                or len(branches) != len(hidden_states) or any(b["past_key_values"] is not None
+                or b["attention_mask"][self.attention_type] is not None or "kv_prefix" not in b for b in branches)):
+            return None
+        return (self.attention_type, attn.head_dim, attn.config.num_attention_heads, attn.config.num_key_value_heads,
+                self.input_layernorm_mot_gen.variance_epsilon, self.post_attention_layernorm_mot_gen.variance_epsilon,
+                attn.q_norm_mot_gen.variance_epsilon, attn.k_norm_mot_gen.variance_epsilon,
+                attn.q_norm_hw_mot_gen.variance_epsilon, attn.k_norm_hw_mot_gen.variance_epsilon)
+
     def forward_gen_branches(self, hidden_states, branches):
         outputs = []
         for branch in branches:
@@ -1192,9 +1213,16 @@ class Qwen3Model(Qwen3PreTrainedModel):
         inputs_embeds_list=None,
         use_cache: Optional[bool] = None,
         cache_position: Optional[torch.LongTensor] = None,
+        prompts: Optional[list[dict]] = None,
         **kwargs: Unpack[TransformersKwargs],
-    ) -> BaseModelOutputWithPast:
-        
+    ) -> BaseModelOutputWithPast | list[BaseModelOutputWithPast]:
+        if prompts is not None:  # the arguments of several calls: each layer runs for all of them before the next one
+            return run_together(self._encode(**arguments) for arguments in prompts)
+        return run_together([self._encode(input_ids, image_gen_indicators, indexes, attention_mask, position_ids, past_key_values, inputs_embeds,
+                                          inputs_embeds_list, use_cache, cache_position, **kwargs)])[0]
+
+    def _encode(self, input_ids=None, image_gen_indicators=None, indexes=None, attention_mask=None, position_ids=None, past_key_values=None,
+                inputs_embeds=None, inputs_embeds_list=None, use_cache=None, cache_position=None, **kwargs):
         # assert position_ids is not None
         # assert cache_position is not None
         # assert past_key_values is not None 
@@ -1267,6 +1295,7 @@ class Qwen3Model(Qwen3PreTrainedModel):
         del inputs_embeds
 
         for decoder_layer in self.layers[: self.config.num_hidden_layers]:
+            yield
             hidden_states_list = [hidden_states]
             del hidden_states
             hidden_states = decoder_layer(
@@ -1334,6 +1363,22 @@ class Qwen3Model(Qwen3PreTrainedModel):
             hidden_states_list = [hidden_states.pop(0)]
             outputs.append(self.norm_mot_gen.forward_list(hidden_states_list))
         return outputs
+
+
+def keep_branch(language_model, generation):
+    """Leaves a Qwen3ForCausalLM the modules of one branch: the generation branch (_mot_gen, the transformer that denoises) or the
+    understanding one (the text encoder). Their names stay those of the native checkpoint."""
+    model = language_model.model
+    for layer in model.layers:
+        for parent in (layer, layer.self_attn):
+            for name in [name for name, _ in parent.named_children()]:
+                if not name.startswith(("self_attn", "rotary_emb")) and name.endswith("_mot_gen") != generation:
+                    delattr(parent, name)
+    if generation:
+        del model.embed_tokens, model.norm, language_model.lm_head
+    else:
+        del model.norm_mot_gen
+    return language_model
 
 
 class Qwen3ForCausalLM(Qwen3PreTrainedModel, GenerationMixin):

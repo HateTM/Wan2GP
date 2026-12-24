@@ -7,6 +7,7 @@ modulation in one FP32 pass (fixed rows or a turn's), and modulate_runs is norm_
 import torch
 import triton
 import triton.language as tl
+from .lora_triton import _scaled
 
 from shared.kernels.bf16_bits import bf16_bits_to_fp32, fp32_to_bf16_bits
 from shared.kernels.denoiser_bits_triton import _round_bf16
@@ -145,7 +146,7 @@ def _lora_residual_at(Y, FACTOR, OUT, RES, GATE, COUNTER, FIRST, STEP, SPAN, M, 
         factor_ptr += BK * (SFK if RANK_FIRST else 1)
     mask = m_mask[:, None] & n_mask[None, :]
     dtype = RES.dtype.element_ty
-    out = (acc * SCALE + tl.load(OUT + rm[:, None] * SO + rn[None, :], mask=mask, other=0.0).to(tl.float32)).to(dtype).to(tl.float32)
+    out = (_scaled(acc, SCALE) + tl.load(OUT + rm[:, None] * SO + rn[None, :], mask=mask, other=0.0).to(tl.float32)).to(dtype).to(tl.float32)
     if HAS_GATE:
         out = out * tl.load(GATE + rn, mask=n_mask, other=0.0).to(tl.float32)[None, :]
     res_ptr = RES + (shift + rm[:, None]) * SR + rn[None, :]  # the row offset after the products: nothing held through the K loop
@@ -419,3 +420,32 @@ def gather_rows(x, index, count, counter=None, first=0, step=0):
         _gather_rows[(triton.cdiv(count, 16), triton.cdiv(x2.shape[1], 256))](x2, out.view(count, -1), index, x2 if counter is None else counter, count, first, step,
                                                                             x2.stride(0), x2.shape[1], x2.shape[1], 16, 256, counter is not None, num_warps=4)
     return out
+
+
+@triton.jit(do_not_specialize=["LDX", "SPAN", "SS", "SH"], do_not_specialize_on_alignment=["LDX", "SPAN", "SS", "SH"])  # LDR: the width
+def _rms_norm_modulate_add(X, RES, SCALE, SHIFT, LDX, LDR, SPAN, SS, SH, EPS, D, BLOCK: tl.constexpr):
+    """_rms_norm_modulate (modulated, no counter) of row r of X added to row r of RES in place: the modulated row rounded once to RES's
+    dtype, then the sum rounded once, as RES.add_(rms_norm_modulate(X)) without the intermediate tensor."""
+    row = tl.program_id(0).to(tl.int64)
+    col = tl.arange(0, BLOCK)
+    valid = col < D
+    x = tl.load(X + row * LDX + col, valid, 0).to(tl.float32)
+    mean_square = tl.div_rn(tl.sum(x * x, 0), D.to(tl.float32))
+    y = x * tl.div_rn(1.0, tl.sqrt_rn(mean_square + EPS))
+    segment = row // SPAN
+    scale = tl.load(SCALE + segment * SS + col, valid, 0).to(tl.float32)
+    shift = tl.load(SHIFT + segment * SH + col, valid, 0).to(tl.float32)
+    dtype = RES.dtype.element_ty
+    y = (y * (1.0 + scale) + shift).to(dtype).to(tl.float32)  # written as in _rms_norm_modulate: the same contraction
+    target = RES + row * LDR + col
+    tl.store(target, (tl.load(target, valid, 0).to(tl.float32) + y).to(dtype), valid)
+
+
+def rms_norm_modulate_add_(rows, eps, shift, scale, span, residual):
+    """residual (R, D) += rms_norm_modulate(rows, eps, R, 0, shift, scale, span) in one pass, bit-identical (the same roundings)."""
+    count, width = rows.shape
+    block = triton.next_power_of_2(width)
+    _rms_norm_modulate_add[(count,)](rows, residual, scale, shift, rows.stride(0), residual.stride(0), max(span, 1), scale.stride(0), shift.stride(0), eps, width,
+                                     block, num_warps=_norm_warps(block))
+    torch.autograd.graph.increment_version(residual)
+    return residual

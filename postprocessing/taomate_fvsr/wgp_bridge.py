@@ -58,8 +58,6 @@ class TaoMateRuntime(PrivateRuntime):
             profile = wgp.init_pipe(pipe, kwargs, 0, extension=True)
             if "prefetch_window" in wgp.server_config:
                 kwargs["prefetchWindow"] = wgp.server_config["prefetch_window"]
-            if wgp.server_config.get("smart_memory_pinning", True):
-                kwargs["smartPinning"] = 0
             offloadobj = offload.profile(pipe, profile_no=profile, quantizeTransformer=False, vram_safety_coefficient=wgp.args.vram_safety_coefficient, convertWeightsFloatTo=pipeline.dtype, loading_callback=loading_callback(), **kwargs)
         self.formats = formats
         self.adopt(pipeline, offloadobj)
@@ -118,7 +116,7 @@ class TaoMateEngine:
         else:
             if matched_reference is not None:
                 print(f"[FaceRefine] Face track {track_index + 1}: no face detected in the supplied reference image; using the track's best frame")
-            frame, crop = best_reference_crop(job.frames, transform)
+            frame, crop = best_reference_crop(job.frames, transform, job.frame_detections)
             native = transform["boxes"][frame][3]
             print(f"[FaceRefine] Face track {track_index + 1}: using stabilized single-face crop from pose-aware source frame {frame + 1} as reference, {native:.0f}px")
         method = job.config["reference_restorer"]

@@ -1,3 +1,4 @@
+from shared.utils.cancellation import interrupt_checker
 from shared.utils.phase_progress import text_encoding_progress, generation_progress
 import json
 import math
@@ -215,7 +216,7 @@ class LongCatModel:
             self.audio_feature_extractor = None
 
         self.vae_scale_factor_temporal, self.vae_scale_factor_spatial = 4, 8
-        self.transformer._interrupt_check = lambda: self._interrupt
+        self.transformer._interrupt_check = interrupt_checker(self)
 
     def get_loras_transformer(self, get_model_recursive_prop, **kwargs):
         if not self.is_avatar_v1_5:
@@ -305,7 +306,7 @@ class LongCatModel:
             )
             ids = ids.to(device)
             mask = mask.to(device)
-            with text_encoding_progress(self.text_encoder.model.blocks, prompt_count=len(prompts)):
+            with text_encoding_progress(self.text_encoder.model.blocks, prompt_count=len(prompts), calls=len(prompts)):
                 prompt_embeds = self.text_encoder.model(ids, mask).to(dtype)
             return list(zip(prompt_embeds, mask))
         prompt_list = [prompt] if isinstance(prompt, str) else prompt
@@ -313,7 +314,7 @@ class LongCatModel:
         neg_list = [] if negative_prompt is None else [negative_prompt] if isinstance(negative_prompt, str) else negative_prompt
         if len(neg_list) == 1 and batch_size > 1:
             neg_list = neg_list * batch_size
-        contexts = self.text_encoder_cache.encode(encode_fn, prompt_list + neg_list, device=device)
+        contexts = self.text_encoder_cache.encode(encode_fn, prompt_list + neg_list, device=device, parallel=True)
         prompt_contexts, negative_contexts = contexts[:batch_size], contexts[batch_size:]
         prompt_embeds = torch.stack([ctx[0] for ctx in prompt_contexts], dim=0)
         mask = torch.stack([ctx[1] for ctx in prompt_contexts], dim=0)

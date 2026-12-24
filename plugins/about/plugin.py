@@ -53,6 +53,7 @@ Already have WanGP? In Manager, choose **Install / Add → Use existing installa
         gr.Markdown("- <B>Microsoft</B> for MoGe-2 (https://github.com/microsoft/MoGe), <B>Meta</B> for MapAnything with <B>CMU AirLab</B>'s UniCeption (https://github.com/facebookresearch/map-anything): 3D reconstruction from photos and videos")
         gr.Markdown("- <B>Microsoft</B> for TRELLIS.2 and the TRELLIS sparse-structure decoder (https://github.com/microsoft/TRELLIS.2), with Meta's DINOv3\\* image encoder")
         gr.Markdown("- <B>Hi3D</B> (OCEANO HK HOLDING LIMITED) for Hi3D v1.0\\* high-resolution mesh refinement built on Sparc3D (https://github.com/hi3d-official/Hi3Dv1.0): Powered by Hi3D 1.0 (http://hi3d.ai/); license, notice and Acceptable Use Policy in models/hi3d/LICENSE and NOTICE")
+        gr.Markdown("- <B>DreamTech, Nanjing University, The University of Hong Kong and the University of Oxford</B> for Direct3D-V3 latent-free mesh refinement (https://github.com/DreamTechAI/Direct3D-V3), with Meta's DINOv3\\* image encoder")
         gr.Markdown("- <B>SUPRA-Tex authors</B> for PBR texture completion and the material adapter for Qwen Image 2.1\\* (Qwen Research License, non-commercial). Licenses in `models/supratex`. [SUPRA-Tex](https://github.com/Supra-3D/SUPRA-Tex)")
         gr.Markdown("- <B>Pixal3D authors at Tsinghua University, Tencent ARC Lab and Victoria University of Wellington</B> for single- and multi-view mesh generation and native PBR texturing, and <B>valeo.ai</B> for the NAF feature upsampler. [Pixal3D](https://github.com/TencentARC/Pixal3D) · [Model weights](https://huggingface.co/TencentARC/Pixal3D) · [NAF](https://github.com/valeoai/NAF)")
         gr.Markdown("- <B>SifuInTheShell</B> for Effigy, whose four-view turnaround workflow inspired WanGP’s turnaround-sheet input. [Effigy](https://github.com/SifuInTheShell/Effigy)")
@@ -65,6 +66,7 @@ Already have WanGP? In Manager, choose **Install / Add → Use existing installa
         gr.Markdown("- <B>HeartMuLa Team</B> for the open music generation models (https://github.com/HeartMuLa/heartlib)")
         gr.Markdown("- <B>Multimodal Art Projection (MAP) Team and collaborators</B> for YuE2\\* song generation, SheetSage2\\* music transcription and the MERT2\\* music encoder (https://github.com/multimodal-art-projection/YuE, https://huggingface.co/m-a-p/SheetSage2, https://huggingface.co/m-a-p/MERT-v2-FullSong)")
         gr.Markdown("- **Mothersuperior** for the [YuE2 Hum-to-Song adapter](https://huggingface.co/Mothersuperior/YuE2-hum-to-song)\\*, hum-conditioning workflow and [real-audio acoustic LoRA](https://huggingface.co/Mothersuperior/yue2-mothersuperior-realaudio-tokenizer-v4)\\* used by this contribution.")
+        gr.Markdown("- **[ACE Music](https://acemusic.ai)** for [ACE Music V1 Flash](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash), its song generation model and inference code.")
         gr.Markdown("- <B>ACE-Step Team</B> for the ACE-Step music generation model (https://github.com/ace-step/ACE-Step) & ACE-Step 1.5 (https://github.com/ace-step/ACE-Step-1.5)")
         gr.Markdown("- <B>Stability AI</B> for Stable Audio 3\\* (https://github.com/Stability-AI/stable-audio-3)")
         gr.Markdown("- <B>Alibaba Qwen Team</B> for Qwen 3 TTS (https://github.com/QwenLM/Qwen3-TTS)")
@@ -105,6 +107,7 @@ Already have WanGP? In Manager, choose **Install / Add → Use existing installa
         gr.Markdown("- <B>InsightFace</B>\\*: face detection, landmarks, and identity embeddings used by the face refiners and Lynx (https://github.com/deepinsight/insightface); its buffalo_l models are for non-commercial research only")
         gr.Markdown("- <B>facexlib</B>: ArcFace identity embedding used by Lynx (https://github.com/xinntao/facexlib)")
         gr.Markdown("- <B>Merserk</B> and <B>DLSS5-Feeder</B>: foundations for the DLSS 5 video-processing integration (https://github.com/Merserk/dlss5-visual-enhancer, https://github.com/jlrouzies-fr/DLSS5-Feeder)")
+        gr.Markdown("- <B>satellitedown</B>: qwengine, the Qwen4-35B-A3B inference engine whose kernels give Deepy its fastest Qwen4 path on RTX 50 and RTX 40 GPUs, derived in part from fngine, ingine, Cinference and <B>Neroued</B>'s NInfer (Apache 2.0) (https://github.com/satellitedown/qwengine, https://github.com/Neroued/ninfer)")
 
         gr.Markdown("<BR>Special thanks to the following people for their Contributions & Support:")
         gr.Markdown("- <B>Tophness</B> : Designed & developped the Queuing Framework, Edit Mode, Windows Installation scripts and WanGP PlugIns System")

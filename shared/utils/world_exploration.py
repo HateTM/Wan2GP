@@ -22,6 +22,13 @@ _open = {}  # world file path -> Exploration waiting for or served by a task
 _lock = threading.Lock()
 
 
+def start_settings(menus):
+    """The model settings a world's explorer offers before Explore (handler menus "start_setting": one dropdown definition or a list of
+    them), as a list."""
+    settings = menus.get("start_setting") or []
+    return [settings] if isinstance(settings, dict) else list(settings)
+
+
 class Exploration:
     def __init__(self, world_path, viewer=None, custom_settings=None):
         self.world_path, self.token = world_path, uuid.uuid4().hex
@@ -84,8 +91,8 @@ class Exploration:
 
 
 def _key(world_path):
-    """The same file whatever its spelling: the gallery's path can be relative, the task's custom guide is made absolute."""
-    return os.path.normcase(os.path.abspath(world_path))
+    """Match the API's resolved custom guide even when the gallery path crosses a junction or symlink."""
+    return os.path.normcase(os.path.realpath(world_path))
 
 
 def open_exploration(world_path, viewer=None, custom_settings=None):

@@ -6,6 +6,7 @@ rotations, NVFP4 pre-quantization scale). Activations cross pinned buffers that 
 routed experts in GGUF storage (experts_gguf.inc) and the reader of table rows from a file (rows.inc). Importing or using this module never
 invokes a compiler: python -m shared.kernels.cpu_linear.build rebuilds the libraries."""
 import ctypes
+from functools import lru_cache
 import os
 import platform
 import weakref
@@ -242,7 +243,27 @@ class MoeJob(ctypes.Structure):
     """One routed call in GGUF storage, run by a CUDA host function (experts_gguf.inc MoeJob): the addresses stay fixed while graphs replay it."""
     _fields_ = [(name, ctypes.c_void_p) for name in ("gate", "up", "down", "payload", "resident", "usage", "out")] + \
                [(name, ctypes.c_int32) for name in ("gate_type", "up_type", "down_type", "tokens", "h", "i", "experts", "topk", "threads", "tail_rank", "status")] + \
-               [("share", ctypes.POINTER(MoeShare)), ("share_rows", ctypes.c_void_p), ("gate_cap", ctypes.c_float), ("up_cap", ctypes.c_float)]
+               [("share", ctypes.POINTER(MoeShare)), ("share_rows", ctypes.c_void_p), ("gate_cap", ctypes.c_float), ("up_cap", ctypes.c_float), ("exact", ctypes.c_int32), ("pad_exact", ctypes.c_int32),
+                ("rows", ctypes.c_void_p * 4)]  # exact jobs of NVFP4 row banks: w13 scales, w2 scales, w13 factors, w2 factors (gate: w13, down: w2, the three types NVFP4_ROWS)
+
+
+NVFP4_ROWS = 1000  # experts_exact.inc: the type of NVFP4 row banks in exact jobs (not a ggml type)
+
+
+def rows_exact_supported():
+    """Whether exact jobs take NVFP4 row banks: their pairs with the arithmetic of the GGUF kernels' forward_precise_nvfp4_stage (experts_exact.inc)."""
+    lib = library()
+    return lib is not None and hasattr(lib, "rows_moe_exact_pairs")
+
+
+def moe_exact_supported(types, hidden, intermediate):
+    """Whether the library computes experts of these (gate, up, down) ggml types and widths with the arithmetic of the GPU's precise kernels (experts_exact.inc):
+    a job with exact set then returns each pair's weighted down rows, bit for bit what the GPU computes for a pair."""
+    lib = library()
+    if lib is None or not hasattr(lib, "gguf_moe_exact_supported"):
+        return False
+    lib.gguf_moe_exact_supported.argtypes = [ctypes.c_int] * 3 + [ctypes.c_int64] * 2
+    return bool(lib.gguf_moe_exact_supported(*map(int, types), int(hidden), int(intermediate)))
 
 
 def moe_host_function():
@@ -312,10 +333,26 @@ def _spec(weight):
     return spec
 
 
+@lru_cache(None)
+def _linear_library(format, type):
+    if (format, type) != (FORMAT_GGUF, 34):
+        return library()
+    path = Path(__file__).with_name("tq1_" + ("win_amd64.dll" if os.name == "nt" else "linux_x86_64.so"))
+    if not path.is_file():
+        return None
+    lib = ctypes.CDLL(str(path))
+    lib.cpu_linear.argtypes = library().cpu_linear.argtypes
+    lib.cpu_linear.restype = ctypes.c_int
+    return lib
+
+
 def supported(weight):
     """Whether this CPU weight computes here (its format and this CPU)."""
     spec = _spec(weight)
     lib = library()
+    if spec and spec[:2] == (FORMAT_GGUF, 34):
+        # Same AVX2, FMA and F16C requirement as PTQ1_0. Only the TQ1 extension needs building.
+        return lib is not None and bool(lib.cpu_linear_supported(FORMAT_GGUF, 143)) and _linear_library(*spec[:2]) is not None
     return bool(spec) and lib is not None and bool(lib.cpu_linear_supported(spec[0], spec[1]))
 
 
@@ -380,7 +417,7 @@ def _linear_job(weight, spec, rows, k, device):
         output_host, output_gpu = _job_buffer(max(rows * n * 4, JOB_BUFFER_BYTES) + 4096, device)  # another buffer than the input's
         call = Weight(data.data_ptr(), None if scales is None else scales.data_ptr(), output_host.data_ptr(), n, format, type, scale, 0)
         job = LinearJob(input_host.data_ptr(), rows, k, call, cpu_threads(), 0)
-        ticket = host_doorbell.register(device, ctypes.cast(library().cpu_linear_server_job, ctypes.c_void_p).value, None, job)
+        ticket = host_doorbell.register(device, ctypes.cast(_linear_library(format, type).cpu_linear_server_job, ctypes.c_void_p).value, None, job)
         weight._cpu_linear_tickets.append(ticket)
         entry = jobs[rows] = job, ticket, input_gpu[:rows * k * 4].view(torch.float32), output_gpu[:rows * n * 4].view(torch.float32)
     return entry
@@ -412,7 +449,7 @@ def linear(weight, x, bias, dtype):
     x = None
     torch.cuda.current_stream(device).synchronize()  # also ends the last reads of host_out before it is written again
     call = Weight(data.data_ptr(), None if scales is None else scales.data_ptr(), host_out.data_ptr(), n, format, type, scale, 0)
-    if library().cpu_linear(host_in.data_ptr(), rows, k, 1, ctypes.byref(call), cpu_threads()):
+    if _linear_library(format, type).cpu_linear(host_in.data_ptr(), rows, k, 1, ctypes.byref(call), cpu_threads()):
         raise RuntimeError(f"CPU linear: unsupported weight (format {format}, type {type}, {n}x{k})")
     y = mapped_out[:rows * n].view(*shape[:-1], n).to(dtype, copy=True)
     return y if bias is None else y.add_(bias.to(device=device, dtype=dtype))

@@ -60,10 +60,12 @@ CATEGORY_TEXTURER = "texturer"
 temporal_upsampler_handlers = [
     "postprocessing.rife.temporal_upsampler.RifeTemporalUpsampler",
     "postprocessing.dlss5.temporal_upsampler.DLSSGTemporalUpsampler",
+    "postprocessing.obssplat.handlers.ObsSplatTemporal",
     "postprocessing.hunyuan3d_paint.texturer.Hunyuan3DPaintTexturer",
     "postprocessing.supratex.texturer.SupraTexTexturer",
     "postprocessing.pixal3d_texture.texturer.Pixal3DTexturer",
     "postprocessing.trellis2_texture.texturer.Trellis2Texturer",
+    "postprocessing.flito_texture.texturer.FLiToTexturer",
 ]
 _temporal_upsampler_handlers: list[Any] = []
 _temporal_upsampler_server_config: dict[str, Any] | None = None
@@ -390,9 +392,10 @@ def temporal_help_id(method_choices) -> str:
     return f"temporal_upsampling_{hashlib.sha1(signature.encode('utf-8')).hexdigest()[:12]}"
 
 
-def dropdown_state(temporal_upsampling, *, late_postprocessing: bool = False, media_kind: str = MEDIA_VIDEO) -> dict[str, Any]:
+def dropdown_state(temporal_upsampling, *, late_postprocessing: bool = False, media_kind: str = MEDIA_VIDEO, allowed_methods=None) -> dict[str, Any]:
+    """allowed_methods: the only methods offered (a model running its own upsamplers, postprocessing.model_upsampling), None for all."""
     method, scale = split_temporal_upsampling_value(temporal_upsampling) or ("", 2.0)
-    method_choices = [("None", "")] + query_method_choices(enabled_only=not late_postprocessing, selected_method=method, media_kind=media_kind)
+    method_choices = [("None", "")] + [choice for choice in query_method_choices(enabled_only=not late_postprocessing, selected_method=method, media_kind=media_kind) if allowed_methods is None or choice[1] in allowed_methods]
     if method not in {value for _, value in method_choices}:
         method = ""
     multiplier_choices, scale, value = normalize_temporal_upsampling_state(method, scale)
@@ -406,11 +409,11 @@ def late_postprocessing_ui_state(temporal_upsampling, *, media_kind: str) -> dic
 
 
 def create_generation_temporal_ui(gr, temporal_upsampling, *, visible: bool = True, late_postprocessing: bool = False, elem_classes=None, update_form: bool = False, field_help=None,
-                                  media_kind: str = MEDIA_VIDEO, help_target_id: str | None = None) -> dict[str, Any]:
+                                  media_kind: str = MEDIA_VIDEO, help_target_id: str | None = None, allowed_methods=None) -> dict[str, Any]:
     """The temporal slot's selectors; its processors' parameters are in the shared inputs of parameter_ui. Its help (returned in
     extra_components, refreshed with the form) follows the media kind: Temporal Upsampler, or Texturer for 3D assets. So does the context
     of its choices, also in media_outputs for the late panel: the slot's events are bound once, for the first model."""
-    context = {"late_postprocessing": late_postprocessing, "media_kind": media_kind}
+    context = {"late_postprocessing": late_postprocessing, "media_kind": media_kind, "allowed_methods": None if allowed_methods is None else sorted(allowed_methods)}
     state = dropdown_state(temporal_upsampling if visible else "", **context)
     help_components = []
     with gr.Row():
@@ -458,12 +461,27 @@ def validate_temporal_upsampling(temporal_upsampling, *, source_is_image: bool =
     return "Temporal Upsampling can not be used with an Image" if source_is_image else ""
 
 
-def temporal_upsample(temporal_upsampling, sample, previous_last_frame, fps, *, main_offloadobj=None, loaded_model_context=None, **kwargs):
+def joint_spatial_value(temporal_upsampling, spatial_upsampling):
+    """Spatial selection consumed by the temporal handler in a single pass, or an empty string for the usual chain."""
+    if temporal_upsampling and spatial_upsampling:
+        handler = find_temporal_upsampler(temporal_upsampling)
+        methods = getattr(handler, "joint_spatial_methods", ())
+        if methods:
+            from .spatial_upsamplers import split_upsampling_value
+            split = split_upsampling_value(spatial_upsampling)
+            if split is not None and split[0] in methods:
+                return spatial_upsampling
+    return ""
+
+
+def temporal_upsample(temporal_upsampling, sample, previous_last_frame, fps, *, main_offloadobj=None, loaded_model_context=None, joint_spatial="", **kwargs):
     handler = find_temporal_upsampler(temporal_upsampling)
     if handler is None:
         if str(temporal_upsampling or "").strip():
             raise ValueError(f"No temporal upsampler registered for '{temporal_upsampling}'")
         return sample, previous_last_frame, fps
+    if joint_spatial:
+        kwargs["joint_spatial"] = joint_spatial
     kwargs["profile"] = 0
     if kwargs.get("init_pipe") is None:
         kwargs["init_pipe"] = partial(processor_memory.init_pipe, server_config=_temporal_upsampler_server_config)

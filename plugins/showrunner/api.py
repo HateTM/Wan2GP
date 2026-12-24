@@ -24,7 +24,7 @@ from . import production as model, titles
 WEB = Path(__file__).with_name("web")
 GUIDE = Path(__file__).resolve().parents[2] / "docs" / "SHOWRUNNER.md"
 GALLERY = Path(__file__).resolve().parents[2] / "shared" / "gradio"
-GALLERY_ZOOM = ("image_zoom.js", "image_zoom.css")  # the zoom of WanGP's image gallery, for the page's own image previews
+GALLERY_ZOOM = ("image_zoom.js", "image_zoom.css", "page_gpu.js", "media_viewer.js", "media_viewer.css")  # WanGP's shared media viewer and its gallery zoom; its mark of a page drawn with a GPU
 ASSET = re.compile(r"(?:js|css)/[\w.-]+\.(?:js|css)|icons/[\w.-]+\.svg|[\w.-]+\.(?:svg|png|webmanifest)")
 
 
@@ -139,7 +139,8 @@ def create_app(showrunner, *, title: str = "Showrunner") -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def index():
-        page = (WEB / "index.html").read_text(encoding="utf-8")
+        from shared.deepy.chat import embed_plugin_chat
+        page = embed_plugin_chat((WEB / "index.html").read_text(encoding="utf-8"))
         # Stylesheets and icons get a version; ES modules must keep one URL each (an import of ./app.js would otherwise load a second app).
         page = re.sub(r'href="(assets/)([^"?]+)"', lambda match: f'href="{match[1]}{match[2]}?v={(WEB / match[2]).stat().st_mtime_ns}"' if (WEB / match[2]).is_file() else match[0], page)
         return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
@@ -267,9 +268,9 @@ def create_app(showrunner, *, title: str = "Showrunner") -> FastAPI:
 
     @app.delete("/api/productions/{production_id}")
     def trash(production_id: str):
-        production(production_id)
-        showrunner.director.stop(production_id)
-        store.trash(production_id)
+        from shared.deepy.plugin_jobs import deleting_workspace
+        with deleting_workspace(production(production_id).folder / "media"):
+            showrunner.trash_workspace(production_id)
         return {"trashed": production_id}
 
     @app.post("/api/productions/{production_id}/upload")

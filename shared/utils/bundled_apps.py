@@ -1,8 +1,29 @@
 # Copyright (c) 2026 DeepBeepMeep - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 """One-time discovery of the included creative apps; enabled_plugins owns activation."""
+import functools
+
 from shared.utils.config_store import config_lock, write_config
 
-FEATURED_APPS = ("media_flow", "showrunner")
+SOULMANCER_MIN_VRAM_GB = 10  # Below this, Soulmancer remains available to enable manually.
+
+
+@functools.cache
+def _featured_apps():
+    from shared.deepy.onboarding import reported_vram
+    return ("media_flow", "showrunner") + (("soulmancer",) if reported_vram() >= SOULMANCER_MIN_VRAM_GB else ())
+
+
+class _FeaturedApps:
+    """Apps offered once at startup, including Soulmancer on supported GPUs."""
+
+    def __contains__(self, plugin_id):
+        return plugin_id in _featured_apps()
+
+    def __iter__(self):
+        return iter(_featured_apps())
+
+
+FEATURED_APPS = _FeaturedApps()
 REVIEW_KEY = "bundled_apps_reviewed"
 VISITED_KEY = "bundled_apps_visited"
 

@@ -15,6 +15,7 @@ from tokenizers import Tokenizer
 from tqdm import tqdm
 
 from mmgp import cuda_graphs, runtime
+from shared.utils.cancellation import weak_callback
 from shared.utils.phase_progress import generation_progress, PhaseProgress, set_phase_status
 from shared.utils.text_encoder_cache import TextEncoderCache
 from .backbone import GenerationCancelled
@@ -43,7 +44,7 @@ class FishAudioPipeline:
         self.silence_tables, self.silence_offsets, self.silence_limits, self.silence_probe = self._silence_classifier(silence_probe_path)
         self.tokenizer = Tokenizer.from_file(str(tokenizer_path))
         self._interrupt = self._early_stop = False
-        self.transformer.abort_requested = self.transformer2.abort_requested = self._abort_requested
+        self.transformer.abort_requested = self.transformer2.abort_requested = weak_callback(self._abort_requested)
         self.vae.get_VAE_tile_size = self.get_vae_tile_size
         self.last_codes = None
         self.last_finish_reason = None
@@ -83,7 +84,7 @@ class FishAudioPipeline:
     def _release_decoder_caches(self):
         if torch.cuda.is_initialized():
             torch.cuda.current_stream().synchronize()  # a decoding step queued ahead may still run (and its CPU expert jobs)
-        cuda_graphs.invalidate()
+        cuda_graphs.invalidate(self.transformer, self.transformer2, self.vae)  # its own models' graphs only (not those of the models loaded beside it)
         self.transformer.release_cache()
         self.transformer2.release_cache()
 
@@ -270,7 +271,7 @@ class FishAudioPipeline:
     @torch.inference_mode()
     @generation_progress
     def generate(self, input_prompt, *, alt_prompt="", audio_guide=None, audio_guide2=None, audio_guide3=None, audio_prompt_type="", duration_seconds=30,
-                 temperature=0.8, top_k=30, top_p=0.95, seed=-1, VAE_tile_size=0, custom_settings=None, callback=None, set_progress_status=None, **kwargs):
+                 temperature=0.8, top_k=0, top_p=0.95, seed=-1, VAE_tile_size=0, custom_settings=None, callback=None, set_progress_status=None, **kwargs):
         self._interrupt = self._early_stop = False
         self.last_codes = self.last_finish_reason = None
         if seed >= 0:

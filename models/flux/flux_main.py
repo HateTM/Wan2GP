@@ -7,7 +7,7 @@ from glob import iglob
 from mmgp import offload as offload
 import torch
 from shared.utils.utils import calculate_new_dimensions
-from .sampling import denoise, get_schedule, get_schedule_flux2, get_schedule_piflux2, prepare_kontext, prepare_prompt, prepare_multi_ip, unpack, resizeinput, patches_to_image, build_mask
+from .sampling import denoise, get_schedule, get_schedule_flux2, get_schedule_piflux2, prepare_kontext, prepare_prompts, prepare_multi_ip, unpack, resizeinput, patches_to_image, build_mask
 from .modules.layers import get_linear_split_map
 from transformers import SiglipVisionModel, SiglipImageProcessor
 import torchvision.transforms.functional as TVF
@@ -27,7 +27,6 @@ from .flux2_adapter import (
     batched_prc_txt,
     encode_image_refs,
     )
-from .modules.autoencoder_flux2 import AutoencoderKLFlux2
 
 from PIL import Image
 def preprocess_ref(raw_image: Image.Image, long_size: int = 512):
@@ -123,10 +122,13 @@ class model_factory:
                 from .modules.text_encoder_mistral import Mistral3SmallEmbedder
                 self.mistral = Mistral3SmallEmbedder(model_spec=text_encoder_filename)
     
-            with torch.device("meta"):
-                self.vae  = AutoencoderKLFlux2(AutoEncoderParamsFlux2())
-
-            offload.load_model_data(self.vae, fl.locate_file(model_def.get("vae_filename", "flux2_vae.safetensors")), writable_tensors=False, default_dtype=None)
+            if model_def.get("mossfet"):
+                from models.moss_image.vae import MOSSFETVAE
+                self.vae = MOSSFETVAE.from_flux2(model_def)
+            else:
+                with torch.device("meta"):
+                    self.vae = AutoencoderKLFlux2(AutoEncoderParamsFlux2())
+                offload.load_model_data(self.vae, fl.locate_file(model_def.get("vae_filename", "flux2_vae.safetensors")), writable_tensors=False, default_dtype=None)
             if self.model.reference_kv:
                 self.vae._convertWeightsFloatTo = None
                 self.vae.bn._lock_dtype = torch.float32
@@ -288,6 +290,10 @@ class model_factory:
                 return None
             device="cuda"
             flux2 = self.is_flux2
+            mossfet = flux2 and self.model_def.get("mossfet")
+            tile_size = VAE_tile_size or 0
+            if mossfet and VAE_tile_size is not None:
+                tile_size = VAE_tile_size[1]
             def _vae_upsampler_progress(_phase, current_step=None, total_steps=None):
                 if callable(set_progress_status):
                     progress_label = getattr(vae_upsampler, "progress_label", "VAE Spatial Upsampling")
@@ -340,7 +346,7 @@ class model_factory:
                 img, img_ids = batched_prc_img(randn)                
                 encode_fn = lambda prompts: list(zip(*batched_prc_txt(self.mistral(prompts).to(torch.bfloat16))))
                 prompts_to_encode = [input_prompt, n_prompt] if NAG is not None or guide_scale != 1 else [input_prompt]
-                contexts = self.text_encoder_cache.encode(encode_fn, prompts_to_encode, device=self.device)
+                contexts = self.text_encoder_cache.encode(encode_fn, prompts_to_encode, device=self.device, parallel=True)
                 txt_embeds, txt_ids = contexts[0]
                 if NAG is not None:
                     neg_embeds, neg_ids = contexts[1]
@@ -367,12 +373,13 @@ class model_factory:
                     txt_embeds, txt_ids = txt_embeds.expand(batch_size, -1, -1), txt_ids.expand(batch_size, -1, -1)
                     inp.update({ "neg_txt": txt_embeds.to(device), "neg_txt_ids": txt_ids.to(device), "neg_vec": vec })
 
+                ref_tile = tile_size if mossfet else None
                 if input_masks is not None:
                     inp.update( build_mask(width, height, convert_tensor_to_image(input_masks, mask_levels= True), device))
-                    inp["original_image_latents"], _ = encode_image_refs(self.vae, [input_ref_images[0].resize((width, height), resample=Image.Resampling.LANCZOS)]) 
+                    inp["original_image_latents"], _ = encode_image_refs(self.vae, [input_ref_images[0].resize((width, height), resample=Image.Resampling.LANCZOS)], tile_size=ref_tile)
 
                 if input_ref_images is not None and len(input_ref_images):
-                    cond_latents, cond_ids = encode_image_refs(self.vae, input_ref_images)
+                    cond_latents, cond_ids = encode_image_refs(self.vae, input_ref_images, tile_size=ref_tile)
                     cond_latents, cond_ids = cond_latents.expand(batch_size, -1, -1), cond_ids.expand(batch_size, -1, -1)
                     inp.update({"img_cond_seq": cond_latents, "img_cond_seq_ids": cond_ids})
 
@@ -462,11 +469,11 @@ class model_factory:
                         noise_channels=noise_channels,
                     )
 
-                encode_fn = lambda prompts: [prepare_prompt(self.t5, self.clip, 1, prompt, device=device) for prompt in prompts]
+                encode_fn = lambda prompts: prepare_prompts(self.t5, self.clip, prompts, device=device)
                 prompt_list = [input_prompt] if isinstance(input_prompt, str) else input_prompt
                 prompt_bs = len(prompt_list) if batch_size == 1 and not isinstance(input_prompt, str) else batch_size
                 negative_list = ([n_prompt] if isinstance(n_prompt, str) else n_prompt) if NAG is not None or guide_scale != 1 else []
-                contexts = self.text_encoder_cache.encode(encode_fn, prompt_list + negative_list, device=device)
+                contexts = self.text_encoder_cache.encode(encode_fn, prompt_list + negative_list, device=device, parallel=True)
                 prompt_contexts, negative_contexts = contexts[:len(prompt_list)], contexts[len(prompt_list):]
                 txt = torch.cat([ctx["txt"] for ctx in prompt_contexts], dim=0)
                 vec = torch.cat([ctx["vec"] for ctx in prompt_contexts], dim=0)
@@ -561,10 +568,13 @@ class model_factory:
             if self.vae is not None:
                 vae_latent = x
                 lq_latent = vae_upsampler_lq_latent if vae_upsampler_lq_latent is not None else vae_latent
-                with torch.autocast(device_type=device, dtype=torch.bfloat16):
-                    x = self.vae.decode(vae_latent, VAE_tile_size or 0)  # by tiles when the whole picture exceeds the VAE Tiling budget
-
                 img_msk_rebuilt = inp.get("img_msk_rebuilt") if isinstance(inp, dict) else None
+                with torch.autocast(device_type=device, dtype=torch.bfloat16):
+                    # Mask blending and PiD consume floating point images on the device.
+                    if mossfet and vae_upsampler is None and not (img_msk_rebuilt is not None and lanpaint_enabled):
+                        return self.vae.decode_pixels(vae_latent, tile_size, rounded=True).transpose(0, 1)
+                    x = self.vae.decode(vae_latent, tile_size)
+
                 if img_msk_rebuilt is not None and (lanpaint_enabled or (masking_strength == 1 and not flux2)):
                     img = None
                     if input_frames is not None:

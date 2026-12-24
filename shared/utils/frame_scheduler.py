@@ -5,7 +5,7 @@ import math
 import re
 
 
-WGP_SLASH_COMMANDS = {"duration", "overlap", "new_shot", "no_end_image", "loras_mult"}
+WGP_SLASH_COMMANDS = {"duration", "overlap", "new_shot", "no_end_image", "loras_mult", "refs"}
 SLASH_BLOCK_RE = re.compile(r"\[\s*/\s*([^\]]+?)\s*\]", re.IGNORECASE)
 
 
@@ -85,6 +85,24 @@ def _parse_duration(raw_value: str, *, fps: float, total_frames: int) -> tuple[i
     return frames, None
 
 
+def parse_refs(raw_value: str) -> tuple[list[int] | None, str | None]:
+    """[/refs=...]: the reference images of a window or segment, by their 1-based positions: "2", "1,3", "1-3", "1,3-4"; "none" for none."""
+    value = str(raw_value or "").strip().lower()
+    if value in ("none", "0"):
+        return [], None
+    refs = []
+    try:
+        for part in value.split(","):
+            first, separator, last = part.strip().partition("-")
+            first, last = int(first), int(last) if separator else int(first)
+            if first < 1 or last < first:
+                raise ValueError
+            refs += [ref for ref in range(first, last + 1) if ref not in refs]
+    except ValueError:
+        return None, f"Invalid /refs value '{raw_value}'. Use reference image positions from 1: [/refs=2], [/refs=1,3], [/refs=1-3] or [/refs=none]."
+    return refs, None
+
+
 def _parse_options(prompt: str, *, supported_model_commands: set[str], allow_new_shot: bool, fps: float, total_frames: int, step: int, overlap_offset: int, default_overlap: int) -> tuple[str, dict, dict, bool, str | None]:
     wgp_options: dict = {}
     model_options: dict = {}
@@ -152,6 +170,11 @@ def _parse_options(prompt: str, *, supported_model_commands: set[str], allow_new
                     error = "/no_end_image does not take a value."
                     continue
                 wgp_options["no_end_image"] = True
+            elif key == "refs":
+                if not separator or not value:
+                    error = "/refs requires a value, e.g. [/refs=1,3] or [/refs=1-3]."
+                    continue
+                wgp_options["refs"], error = parse_refs(value)
             elif key == "loras_mult":
                 if not separator or not value:
                     error = "/loras_mult requires a value, e.g. [/loras_mult=1;3]."
@@ -176,6 +199,23 @@ def _floor_overlap(frame_count: int, step: int, offset: int) -> int:
     if offset == 0:
         return frame_count // step * step
     return 0 if frame_count < offset else (frame_count - offset) // step * step + offset
+
+
+def normalize_window_settings(model_def: dict, window_size: int, overlap: int, discard: int) -> tuple[int, int, int, int]:
+    """Return the render size, requested overlap, discard and usable overlap for automatic windows."""
+    step = model_def.get("frames_steps", 4)
+    latent_size = model_def.get("latent_size", step)
+    defaults = model_def.get("sliding_window_defaults", {})
+    overlap_offset = defaults.get("overlap_offset", 1)
+    if window_size:
+        window_size = floor_frame_count(window_size, model_def.get("frames_minimum", 5), latent_size, model_def.get("frames_offset", 1))
+    if overlap != defaults.get("overlap_default", 0):
+        overlap = _floor_overlap(overlap, latent_size, overlap_offset)
+    discard_step = defaults.get("discard_step", latent_size)
+    discard = discard // discard_step * discard_step
+    # The cap can fall between valid overlaps, e.g. H3's 124 - 17 = 107 allows 103 reused frames.
+    reuse = _floor_overlap(min(window_size - latent_size, overlap), step, overlap_offset)
+    return window_size, overlap, discard, reuse
 
 
 def resolve_window_geometry(output_frames: int, overlap_frames: int, discard_last_frames: int, minimum: int, step: int, *, frame_offset: int = 1, overlap_offset: int = 1, max_overlap: int | None = None, available_overlap: int | None = None, preserve_exact_output_frames: bool = False, output_frame_policy: str | None = None) -> dict:
@@ -250,13 +290,17 @@ def build_default_window_plan(*, total_frames: int, window_size: int, default_ov
     total_frames = max(1, total_frames - min(max(0, int(initial_shared_frames)), first_window_overlap))
     first_window_capacity = max(1, window_size - first_window_overlap)
     sliding = total_frames > first_window_capacity
+    default_overlap = _floor_overlap(default_overlap, step, overlap_offset)
+    stride = window_size - default_overlap - discard_last_frames
+    if sliding and (stride <= 0 or first_window_capacity <= discard_last_frames):
+        raise ValueError("Reduce the sliding window overlap or discarded frames so each window adds at least one frame.")
     first_discard = max(0, int(discard_last_frames)) if sliding else 0
     first_output = min(total_frames, max(1, first_window_capacity - first_discard))
     windows = [_window("", first_output, first_window_overlap, first_discard, {}, minimum, step, frame_offset=frame_offset, overlap_offset=overlap_offset, max_overlap=max_overlap, available_overlap=first_window_available_overlap, preserve_exact_output_frames=preserve_exact_output_frames, output_frame_policy=output_frame_policy)]
     requested_consumed = first_output
     actual_consumed = windows[0]["output_frames"]
     while requested_consumed < total_frames:
-        output_frames = min(total_frames - requested_consumed, max(1, window_size - default_overlap - discard_last_frames))
+        output_frames = min(total_frames - requested_consumed, stride)
         window = _window("", output_frames, default_overlap, discard_last_frames, {}, minimum, step, frame_offset=frame_offset, overlap_offset=overlap_offset, max_overlap=max_overlap, available_overlap=actual_consumed, preserve_exact_output_frames=preserve_exact_output_frames, output_frame_policy=output_frame_policy)
         windows.append(window)
         requested_consumed += output_frames
@@ -359,6 +403,8 @@ def build_frame_scheduler(
             window["loras_multipliers"] = wgp_options["loras_multipliers"]
         if wgp_options.get("no_end_image"):
             window["no_end_image"] = True
+        if "refs" in wgp_options:
+            window["refs"] = wgp_options["refs"]
         windows.append(window)
         requested_consumed += duration
         actual_consumed += window["output_frames"]
@@ -383,3 +429,41 @@ def build_frame_scheduler(
         "frame_offset": frame_offset,
         "model_commands": sorted(supported_model_commands),
     }, None
+
+
+def prompt_segments(prompt: str, *, fps: float, total_frames: int, supported_model_commands=()) -> tuple[list[dict], str | None]:
+    """The segments of a prompt for a model that follows them itself in one generation (model def prompt_segments): a line starting with
+    [/...] commands opens a segment (its text follows on the same and the next lines). [/duration=N] in frames, Ns in seconds, N% of the
+    video; a segment without one lasts until the next segment that starts after it... or the end of the video: the segments without a duration
+    share what the others leave. [/refs=...]: its reference images (1-based positions; None: all of them).
+    -> ([{"start_frame", "frames", "text", "refs", "model_options"}...], error)"""
+    supported_model_commands = {str(command).strip().lower().lstrip("/") for command in supported_model_commands or [] if str(command).strip()}
+    blocks, current = [], None
+    for line in str(prompt or "").replace("\r", "").split("\n"):
+        if line.lstrip().startswith("[/") or current is None:
+            current = []
+            blocks.append(current)
+        current.append(line)
+    segments = []
+    for lines in blocks:
+        text, wgp_options, model_options, _, error = _parse_options("\n".join(lines), supported_model_commands=supported_model_commands, allow_new_shot=False, fps=fps,
+                                                                    total_frames=total_frames, step=1, overlap_offset=0, default_overlap=0)
+        if error is not None:
+            return [], error
+        if set(wgp_options) - {"duration_frames", "refs"}:
+            return [], f"Only /duration and /refs are supported in the prompt segments of this model, not {', '.join('/' + key.split('_')[0] for key in sorted(set(wgp_options) - {'duration_frames', 'refs'}))}."
+        if not text.strip() and not segments and not wgp_options:
+            continue
+        segments.append({"frames": wgp_options.get("duration_frames"), "text": text.strip(), "refs": wgp_options.get("refs"), "model_options": model_options})
+    if not segments:
+        return [{"start_frame": 0, "frames": total_frames, "text": "", "refs": None, "model_options": {}}], None
+    fixed = sum(segment["frames"] for segment in segments if segment["frames"] is not None)
+    open_segments = [segment for segment in segments if segment["frames"] is None]
+    for index, segment in enumerate(open_segments):  # the frames the durations leave, shared by the segments without one
+        share = max(0, total_frames - fixed)
+        segment["frames"] = share // len(open_segments) + (1 if index < share % len(open_segments) else 0)
+    start = 0
+    for segment in segments:
+        segment["start_frame"] = start
+        start += segment["frames"]
+    return [segment for segment in segments if segment["frames"] > 0 or segment is segments[0]], None

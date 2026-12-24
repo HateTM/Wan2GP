@@ -2,13 +2,30 @@
 
 This guide covers manual installation for different GPU generations and operating systems. The [README's four guided installation methods](../README.md#-quick-start) also cover the Bat/SH scripts, Pinokio, Wan2GP Desktop and **WanGP Manager (Experimental, Windows x64)**.
 
-WanGP Manager guides installation, installs Python and dependencies, launches WanGP in an app window or browser, and manages updates and rollback. **Download:** [WanGPManager.exe](https://github.com/deepbeepmeep/WanGP/releases/latest/download/WanGPManager.exe). This permanent link downloads the latest Manager release. See the [Manager instructions](../README.md#wangp-manager-experimental-windows).
+WanGP Manager installs Python and dependencies, launches WanGP in an app window or browser, and manages updates and rollback. Choose the latest release for your platform.
+
+- **Windows x64** — Download and run [WanGPManager.exe](https://github.com/deepbeepmeep/WanGP/releases/latest/download/WanGPManager.exe). See the [Windows instructions](../README.md#wangp-manager-experimental-windows).
+- **Linux x86_64** — Download [WanGPManager-x86_64.AppImage](https://github.com/deepbeepmeep/WanGP/releases/latest/download/WanGPManager-x86_64.AppImage), make it executable with `chmod +x WanGPManager-x86_64.AppImage`, then run `./WanGPManager-x86_64.AppImage`.
 
 For an existing installation, choose **Install / Add → Use existing installation** at the top of the page. Browse to the WanGP folder: Manager detects its saved environment and local `env_uv`, `venv`, `.venv` or `env` folders. A single compatible environment is selected automatically. Under **Choose another Conda environment or Python**, you can pick a discovered Conda environment or browse to Python. Discovery and registration leave packages unchanged.
 
-Choose **Update WanGP → Prepare latest update**, review the result and confirm **Update WanGP**. Manager checks the current Python environment against the selected version, optional kernels and installed plugins. Automatic updates keep compatible packages, including on the first update of an existing installation. When packages need to change, Manager validates a separate Conda clone or a new virtual environment before switching. **Choose another version or change dependencies** lets you select an older build.
+Under **Preferences → Appearance**, choose **System** (default), **Light** or **Dark** and save. The sun or moon in the header switches Manager between light and dark immediately. **Open in App** uses the saved theme for new windows. If the WanGP window is already open, close it and choose **Open in App** again. The server keeps running.
 
-Under **Saved versions and rollback**, use **Preview restore** to return to a saved source and environment pair. Use **Remove** to discard a rollback version. Manager reclaims an environment it created after its last reference is removed. It preserves imported environments and environments used by another saved version, the active installation or another registered installation.
+**Apply theme to WanGP in browser** is on by default. When you choose **Open in Browser**, Light or Dark forces that mode on the new WanGP page. System lets the page follow the browser’s color scheme. Turn the option off to open WanGP without a theme override. Existing tabs, browser settings and WanGP’s color palette stay unchanged.
+
+**Overview** checks for WanGP and Manager updates separately in the background. To check manually, turn off **Preferences → Updates → Check for updates on startup** and save. Each product has its own check button on Overview. You can start the installed version while the check runs or when offline. **WanGP release notes** shows recent entries from the README’s **Latest Updates** section under their published version numbers. A newer build may have no separate release notes. Open **Build history** to compare commit IDs, dates and messages, including builds with the same version number. **System information** and **Console & logs** expand on demand. The console also opens during launch and if WanGP fails to start.
+
+Choose **Update & Start** to prepare the displayed WanGP build and launch it after a successful update. A source-only update to a recognized installation can proceed immediately. Manager pauses for confirmation before replacing kernels, creating an environment or adopting an existing checkout. To review an update without launching, choose **Update WanGP → Review update**. Manager checks the environment against the selected version, optional kernels and installed plugins. **Choose another version or change dependencies** lets you select an older build.
+
+**Preferences → Updates → Update compatible WanGP kernels in place** is on by default. When only WGPKernels, SageGP, SparseGP or the WanGP GGUF kernels need an upgrade, **Automatic** can reuse a private environment that Manager created. The preview lists each version change. The major version, Python, Torch, GPU build and wheel compatibility tags must stay the same. Manager saves only the replaced kernel files and package metadata for rollback. Other package changes, including changes to an imported original or an environment shared with another installation, use a separate Conda clone or a new virtual environment. Turn off this preference to use separate environments for all package changes.
+
+Under **Saved versions and rollback**, use **Preview restore** to return to a saved source and environment pair. This restores saved kernel versions by default. When the current kernels are compatible upgrades, choose **Keep newer kernels** in the preview to leave them in place. Use **Remove** to discard a rollback version. Manager reclaims saved kernel files and environments it created after their last reference is removed. It preserves imported environments and environments used by another saved version, the active installation or another registered installation.
+
+**Pin** protects the current or a saved version from removal. A pin on the current version follows it into the rollback history when you update. Choose **Unpin** to allow removal. By default, Manager keeps all rollback points. To limit them for one installation, open **Update WanGP → Saved versions and rollback**, enable automatic removal, choose how many unpinned versions to keep (at least one) and choose **Save rule**. The rule takes effect after the next successful update. Pinned versions are kept in addition to that number. Restoring a version or saving a rule never triggers cleanup.
+
+Open **Update WanGP → Manage environments → Show environments** to see which registered WanGP installations share each environment. Each installation has its own row with its folder, active release, saved releases and named command-line environments. **Scan disk usage** measures environments and saved kernel packages on demand. Each version shows its footprint including shared files. The reclaimable amount estimates what removing that version alone would free. It can be zero when other versions still need the same files. Models, outputs and source caches are excluded.
+
+Select saved releases under the current installation and choose **Remove selected versions**, or use **Remove unused environments** for unreferenced folders that Manager can verify it created. This can include partial builds left by failed updates. Review the folders Manager will keep or delete and the estimated space recovered before confirming. The estimate includes unused kernel backups and excludes files still linked elsewhere. Removing a saved release permanently discards its rollback point. Register any other copies of WanGP using these environments first so Manager can check them.
 
 Existing-installation updates require Git and a WanGP Git checkout with no pending tracked source edits; Conda installations also require Conda. Stop WanGP and save or stash those edits first. Allow disk space for another environment; retained environments are kept for rollback. Launch through Manager or WanGP's installation scripts to use the selected environment: activating the original Conda environment by its old name still selects the unchanged original. Manager keeps the chosen source revision separate from your Git branches. Installations without a Git checkout or virtual environment can be launched, but cannot be updated through this workflow.
 
@@ -72,38 +89,48 @@ Comfy Kitchen is installed with `requirements.txt`; its prebuilt CUDA kernels re
 
 The Windows and Linux install scripts include WGPKernels for RTX 20XX, 30XX, 40XX and 50XX, choosing the wheel for the selected CUDA stack. AMD RDNA4 targets (`gfx1200`, `gfx1201`) receive the experimental ROCm 10 wheel. For an existing installation, choose **Upgrade** in the update script; **Update** only refreshes code and requirements.
 
-WGPKernels 1.5.1 tunes silently at WanGP's default verbosity. Start WanGP with `--verbose 2` to see each tuning search and its selected configuration. Cache-write warnings appear at every level.
+WGPKernels 1.6.0 adds kernels for the language models behind Deepy and the Prompt Enhancer, so that they write their answers faster. Nothing needs to be set: WanGP uses them when the installed wheel provides them for your GPU.
 
-WGPKernels are WanGP's own INT8 kernels, with higher precision than the other fast INT8 backends. Install the wheel matching the CUDA version of your PyTorch (NVIDIA RTX 20XX or newer; WanGP checks the kernels on your GPU before using them):
+- **RTX 50XX**: all of them. With Qwen4 35B-A3B, the NVFP4 experts give the full speed when the whole model fits in VRAM (24 GB or more); with less VRAM, the UD-IQ4_XS experts are the faster choice. WanGP preselects the one that suits your card.
+- **RTX 40XX**: the same kernels except those that need the FP4 hardware of RTX 50XX. With Qwen4 35B-A3B, choose the UD-IQ4_XS experts. This RTX 40XX support is new and has not been confirmed on an RTX 40XX card yet: reports are welcome.
+- **Other GPUs**: language models keep the kernels they already had.
+
+WGPKernels 1.7.0 also runs the NVFP4 (4-bit) layers of RTX 50XX models itself, without the separate LightX2V kernel package, and prepares their inputs in fewer passes: NVFP4 models such as Vidu S3 Editing Mini run a few percent faster, with the same results. With CUDA 12.8, keep the 1.6.0 wheels.
+
+This version also shortens the pauses between the small INT8 operations of a language model on RTX 50XX, with unchanged results.
+
+WGPKernels tunes silently at WanGP's default verbosity. Start WanGP with `--verbose 2` to see each tuning search and its selected configuration. Cache-write warnings appear at every level.
+
+WGPKernels are WanGP's own kernels: INT8 kernels with higher precision than the other fast INT8 backends, since 1.6.0 the language-model kernels described above, and since 1.8.0 the 4-bit layers of the W4A8 versions of models, several times faster than without them. Install the wheel matching the CUDA version of your PyTorch (NVIDIA RTX 20XX or newer; WanGP checks the kernels on your GPU before using them):
 
 For **PyTorch 2.10 / CUDA 13** (NVIDIA R580+ driver):
 
 ```bash
 # Windows
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Bcu130-py3-none-win_amd64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu130-py3-none-win_amd64.whl
 # Linux (glibc 2.34+)
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Bcu130-py3-none-linux_x86_64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu130-py3-none-linux_x86_64.whl
 ```
 
 For **PyTorch 2.7.1 / CUDA 12.8** (NVIDIA R570+ driver):
 
 ```bash
 # Windows
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Bcu128-py3-none-win_amd64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu128-py3-none-win_amd64.whl
 # Linux (glibc 2.34+)
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Bcu128-py3-none-linux_x86_64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu128-py3-none-linux_x86_64.whl
 ```
 
 For **AMD RDNA4 (`gfx1200`, `gfx1201`) with PyTorch 2.13.0 / ROCm 10.0** (experimental):
 
 ```bash
 # Windows
-python -m pip install --no-deps https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Brocm100-py3-none-win_amd64.whl
+python -m pip install --no-deps https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Brocm100-py3-none-win_amd64.whl
 # Linux
-python -m pip install --no-deps https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.5.1/wgpkernels-1.5.1%2Brocm100-py3-none-linux_x86_64.whl
+python -m pip install --no-deps https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Brocm100-py3-none-linux_x86_64.whl
 ```
 
-The AMD wheel provides INT8 linear kernels. Native AdaLN, PixelNorm + SiLU and Conv3D remain CUDA-only; AMD retains the independent supported backends for those operations. AMD packages pass installation and library-loading checks, but kernel execution on AMD hardware remains unvalidated.
+The AMD wheel provides INT8 linear kernels; the language-model kernels are for NVIDIA GPUs only. Native AdaLN, PixelNorm + SiLU and Conv3D remain CUDA-only; AMD retains the independent supported backends for those operations. AMD packages pass installation and library-loading checks, but kernel execution on AMD hardware remains unvalidated.
 
 ### CUDA Kernels Optimized Ops Precision (When Available)
 
@@ -133,6 +160,8 @@ The adaptative mode also applies when **Smart Inputs Chunker** splits eligible v
 ### H3 Video VAE Selection
 
 H3's **Video VAE** configuration defaults to **Auto**, which follows the current **Transformer Model Quantization** choice: 16-bit selects BF16, FP8 selects FP8 Mixed Precision, and INT8 selects INT8 ConvRot Decoder. Explicit **BF16**, **FP8 Mixed Precision**, and **INT8 ConvRot Decoder** choices override Auto. The selected VAE is downloaded automatically before loading; INT8 math still follows the separate **INT8 Math Kernels** selection.
+
+The **pi-H3 DWD** models have no Video VAE choice, since they draw their frames without decoding. They offer a **pi-H3 Release** choice instead: **1.5** (default) stays closer to a start image and needs a detailed prompt, **1.0** is more tolerant of short prompts. Only the selected release is downloaded.
 
 ## Optional DLSS 5 upsamplers
 
@@ -209,7 +238,7 @@ pip install sageattention==1.0.6
 For the recommended PyTorch 2.10 environment (any Python from 3.10). SageGP replaces SageAttention, so remove it first:
 ```
 pip uninstall -y sageattention
-pip install https://github.com/deepbeepmeep/SageGP/releases/download/v1.0.3/sagegp-1.0.3+cu130torch2.10.0andhigher-cp310-abi3-win_amd64.whl
+pip install https://github.com/deepbeepmeep/SageGP/releases/download/v1.0.6/sagegp-1.0.6+cu130torch2.10.0andhigher-cp310-abi3-win_amd64.whl
 ```
 SageGP keeps SageAttention's fastest kernels in the **CUDA Graph** compilation mode on RTX 40XX/50XX.
 
@@ -224,7 +253,7 @@ Prebuilt wheels, no compilation needed. They keep SageAttention's fastest kernel
 For the recommended PyTorch 2.10 / CUDA 13 environment (any Python from 3.10). SageGP replaces SageAttention, so remove it first:
 ```
 pip uninstall -y sageattention
-pip install https://github.com/deepbeepmeep/SageGP/releases/download/v1.0.3/sagegp-1.0.3+cu130torch2.10.0andhigher-cp310-abi3-linux_x86_64.whl
+pip install https://github.com/deepbeepmeep/SageGP/releases/download/v1.0.6/sagegp-1.0.6+cu130torch2.10.0andhigher-cp310-abi3-linux_x86_64.whl
 ```
 The wheel needs a Linux distribution from 2018 or later (glibc 2.28). The 1 click installer picks the right wheel automatically.
 
@@ -278,6 +307,12 @@ pip install flash-attn==2.8.3.post1 --no-build-isolation
 
 ## GGUF llama.cpp CUDA Kernels
 
+**Loyal 6GB** requires GGUF 1.0.36 or newer. Its separate TQ1_0 GPU library is precompiled for NVIDIA Turing and newer GPUs and AMD RDNA3 and RDNA4. NVIDIA first use times the prebuilt variants for each projection shape. To install a local 1.0.36 wheel, run `python -m pip install --no-deps "path/to/wheel.whl"` with the wheel matching your stack. The older 1.0.34 wheels below support other GGUF models only.
+
+Version 1.0.34 serves Qwen4-35B-A3B on every amount of VRAM. With it, Deepy and the Prompt Enhancer give the same text whether the whole model fits in VRAM or part of it stays in RAM, decode faster on RTX 50XX GPUs, and can use the smaller UD-IQ2_XS experts on GPUs with 16 GB of VRAM or less.
+
+Version 1.0.33 adds precise kernels for the routed experts of Qwen4-35B-A3B. With them, Deepy and the Prompt Enhancer give exactly the same text with speculative decoding as without it, at the same speed. It also speeds up the shared expert and the projections that read the same input when one or a few tokens are decoded at a time. On Linux with PyTorch 2.10, it fixes wrong output for GGUF models stored in IQ1_S, IQ2_S or IQ3_S, which includes every IQ2_M checkpoint such as Qwen3.8-27B's Q2 choice. Update if you use one of these models on Linux.
+
 Version 1.0.32 adds an optional exact mode for speculative decoding, in which greedy decoding with drafts gives exactly the tokens of decoding without them. WanGP leaves it off, so Deepy and the Prompt Enhancer keep the speed of 1.0.31. Version 1.0.31 added native routed IQ expert kernels for Inkling 2 Mini Q2_K_XL on NVIDIA and AMD GPUs. It accelerates GGUF models with packed MMVQ/MMQ, direct FP16/BF16 activation quantization, CUDA-graph-safe workspaces and quantized KV-cache attention.
 
 Deepy and the Prompt Enhancer write faster with this version when speculative decoding is on: about 5% for the Qwen3.8 27B Q4 checkpoint and 10-15% for its smaller Q3 and Q2 checkpoints, measured on an RTX 50 GPU (other NVIDIA GPUs have not been measured; for the Q3 and Q2 checkpoints WanGP times the new kernels on first use and keeps them only where they are faster). This version also fixes a rare wrong value or crash with a few GGUF layer shapes. The new kernels are prepared on your GPU the first time they are used, which takes a moment once; no compiler needs to be installed.
@@ -294,24 +329,24 @@ Install the wheel matching your Python, PyTorch and CUDA stack. `--no-deps` pres
 
 Windows:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch210cu130py311-cp311-cp311-win_amd64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch210cu130py311-cp311-cp311-win_amd64.whl
 ```
 
 Linux:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch210cu130py311-cp311-cp311-linux_x86_64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch210cu130py311-cp311-cp311-linux_x86_64.whl
 ```
 
 ### Python 3.10 / PyTorch 2.7.1 / CUDA 12.8
 
 Windows:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch271cu128py310-cp310-cp310-win_amd64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch271cu128py310-cp310-cp310-win_amd64.whl
 ```
 
 Linux:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch271cu128py310-cp310-cp310-linux_x86_64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch271cu128py310-cp310-cp310-linux_x86_64.whl
 ```
 
 The CUDA 13 builds contain native GPU code for SM75 through the architectures supported by CUDA 13.1. CUDA 12.8 builds additionally contain pre-SM75 code, subject to PyTorch's own support. Linux wheels need glibc 2.28 or newer. The release includes the exact architecture lists, source and build instructions.
@@ -322,12 +357,12 @@ For RDNA3 GPUs (`gfx1100`, `gfx1101`, `gfx1102`, `gfx1103`: RX 7600 to 7900 seri
 
 Windows:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch213rocm100py312-cp312-cp312-win_amd64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch213rocm100py312-cp312-cp312-win_amd64.whl
 ```
 
 Linux:
 ```bash
-pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.32/llamacpp_gguf_cuda-1.0.32%2Btorch213rocm100py312-cp312-cp312-linux_x86_64.whl
+pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/gguf-v1.0.34/llamacpp_gguf_cuda-1.0.34%2Btorch213rocm100py312-cp312-cp312-linux_x86_64.whl
 ```
 
 The HIP and CUDA wheels use the same package name; select the matching backend. The HIP wheel requires exactly PyTorch 2.13.0+rocm10.0.0 and rejects a different PyTorch build at import. It keeps the previous GGUF kernels: the new single-kernel row loop is CUDA only. Compilation and import checks do not establish AMD inference correctness: hardware validation remains pending.
@@ -343,37 +378,39 @@ These kernels will offer optimized INT4 / FP4 dequantization.
 ### Lightx2v NVP4 Kernels Wheels for Python 3.11 / Pytorch 2.10 / Cuda 13 (RTX 50xx / sm120+ only !)
 - Windows
    ```
-  pip install https://github.com/deepbeepmeep/kernels/releases/download/Light2xv/lightx2v_kernel-0.0.3+torch2.10.0-cp311-abi3-win_amd64.whl
+  pip install https://github.com/deepbeepmeep/kernels/releases/download/Light2xv/lightx2v_kernel-0.0.4+torch2.10.0-cp311-abi3-win_amd64.whl
    ```
 
 - Linux
    ```
-  pip install https://github.com/deepbeepmeep/kernels/releases/download/Light2xv/lightx2v_kernel-0.0.3+torch2.10.0-cp311-abi3-linux_x86_64.whl
+  pip install https://github.com/deepbeepmeep/kernels/releases/download/Light2xv/lightx2v_kernel-0.0.4+torch2.10.0-cp311-abi3-linux_x86_64.whl
    ```
 
 
 ### Nunchaku INT4/FP4 Kernels Wheels for Python 3.11 / Pytorch 2.10 / Cuda 13
 
+Install WanGP's requirements first. For either Nunchaku version below, `--no-deps` installs only the wheel and preserves WanGP's Transformers and Hugging Face Hub versions.
+
 - Windows 
    ```
-  pip install https://github.com/nunchaku-ai/nunchaku/releases/download/v1.2.1/nunchaku-1.2.1+cu13.0torch2.10-cp311-cp311-win_amd64.whl
+  pip install --no-deps https://github.com/nunchaku-ai/nunchaku/releases/download/v1.2.1/nunchaku-1.2.1+cu13.0torch2.10-cp311-cp311-win_amd64.whl
    ```
 
 - Linux 
    ```
-  pip install https://github.com/nunchaku-ai/nunchaku/releases/download/v1.2.1/nunchaku-1.2.1+cu13.0torch2.10-cp311-cp311-linux_x86_64.whl
+  pip install --no-deps https://github.com/nunchaku-ai/nunchaku/releases/download/v1.2.1/nunchaku-1.2.1+cu13.0torch2.10-cp311-cp311-linux_x86_64.whl
    ```
 
 
 ### Nunchaku INT4/FP4 Kernels Wheels for Python 3.10 / Pytorch 2.7.1 / Cuda 12.8  
 - Windows
    ```
-   pip install https://github.com/deepbeepmeep/kernels/releases/download/v1.2.0_Nunchaku/nunchaku-1.2.0+torch2.7-cp310-cp310-win_amd64.whl
+   pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/v1.2.0_Nunchaku/nunchaku-1.2.0+torch2.7-cp310-cp310-win_amd64.whl
    ```
 
 - Linux (Pytorch 2.7.1 / Cuda 12.8) 
    ```
-  pip install https://github.com/deepbeepmeep/kernels/releases/download/v1.2.0_Nunchaku/nunchaku-1.2.0+torch2.7-cp310-cp310-linux_x86_64.whl
+  pip install --no-deps https://github.com/deepbeepmeep/kernels/releases/download/v1.2.0_Nunchaku/nunchaku-1.2.0+torch2.7-cp310-cp310-linux_x86_64.whl
    ```
 
 
