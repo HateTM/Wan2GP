@@ -23,10 +23,21 @@
       <aside class="palette panel">
         <h3>Nodes</h3>
         <div id="palette"></div>
+        <details id="shortcuts" class="shortcuts">
+          <summary>Keyboard</summary>
+          <ul>
+            <li><b>Tab</b> / <b>Shift+Tab</b> — move focus between nodes and ports</li>
+            <li><b>Enter</b> / <b>Space</b> — select a node, or start / finish a connection</li>
+            <li><b>Arrows</b> — move the selection by 10 px, <b>Shift+Arrows</b> by 1 px</li>
+            <li><b>Delete</b> — delete the selection</li>
+            <li><b>Ctrl+G</b> — group the selection, <b>Ctrl+S</b> — save</li>
+            <li><b>Escape</b> — cancel a connection or clear the selection</li>
+          </ul>
+        </details>
       </aside>
       <section id="viewport" class="viewport">
         <svg id="edges" aria-hidden="true"></svg>
-        <div id="canvas"></div>
+        <div id="canvas" role="group" aria-label="Workflow graph"></div>
         <div id="empty" class="empty">Add a node to begin.</div>
       </section>
       <aside class="inspector panel">

@@ -54,11 +54,11 @@ def test_queue_view_lists_jobs_and_updates_badge(page):
     # Queue page must render EITHER those cards OR the honest empty state
     _set_view(page, "queue")
     page.wait_for_selector("#queue-view:not([hidden])", timeout=5000)
-    # wait for the REGISTRY render (not the static pre-init markup): after
-    # renderTasks the list holds cards or the registry's own empty state
+    # wait for the REGISTRY render (not the static pre-init markup): renderQueueView
+    # is the only writer of the summary line, so it is the honest "rendered" marker
     page.wait_for_function(
-        "() => { const l = document.getElementById('queue-view-list');"
-        " return l.children.length > 0 && !l.textContent.includes('No Studio jobs yet'); }",
+        "() => { const summary = document.getElementById('queue-summary');"
+        " return summary && summary.textContent.trim().length > 0; }",
         timeout=20000,
     )
     cards = page.locator("#queue-view-list .queue-card").count()
@@ -93,6 +93,12 @@ def test_execution_drawer_collapses(page):
         "() => document.getElementById('execution-drawer').classList.contains('collapsed')", timeout=5000
     )
     assert page.get_attribute("#drawer-toggle", "aria-expanded") == "false"
+    # the queue list animates its max-height, so wait for the canvas to grow
+    # instead of sampling the layout mid-transition.
+    page.wait_for_function(
+        "(initial) => document.getElementById('workflow-canvas-host').getBoundingClientRect().height > initial + 1",
+        arg=initial_height, timeout=5000,
+    )
     assert page.locator("#workflow-canvas-host").bounding_box()["height"] > initial_height
     page.click("#drawer-toggle")
     page.wait_for_function(

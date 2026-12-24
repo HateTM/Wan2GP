@@ -92,6 +92,20 @@ def test_canvas_accepts_host_media_additions():
     assert "addMediaNode" in canvas
 
 
+def test_canvas_input_nodes_can_pick_a_media_file():
+    """A workflow input node stores a real file: the canvas asks the host to
+    open a picker, the host uploads it and sends the path back."""
+    canvas = _read(os.path.join(ASSETS, "canvas.js"))
+    host = _read(os.path.join(ASSETS, "workflow.js"))
+    assert "action:'pick_media'" in canvas
+    assert "data.action === 'media_selected'" in canvas
+    assert 'id="editMediaPick"' in canvas
+    assert 'id="editMediaClear"' in canvas
+    assert "pickMediaForNode" in host
+    assert "WanGPStudioMedia.upload" in host or "Media.upload" in host
+    assert 'action: "media_selected"' in host
+
+
 def test_canvas_messages_are_origin_checked():
     host = _read(os.path.join(ASSETS, "workflow.js"))
     canvas = _read(os.path.join(ASSETS, "canvas.js"))
@@ -130,3 +144,17 @@ def test_workflow_handlers_are_bound_once():
 def test_model_catalog_requests_complete_available_page():
     studio = _read(os.path.join(ASSETS, "studio.js"))
     assert 'api/models?limit=500&availability=1' in studio
+
+
+def test_every_module_asset_is_a_single_iife():
+    """A module that closes its IIFE early leaves helper functions at top level,
+    where they lose the module scope (plugins.js once lost `S` that way)."""
+    for name in sorted(os.listdir(ASSETS)):
+        if not name.endswith(".js"):
+            continue
+        source = _read(os.path.join(ASSETS, name)).rstrip()
+        if not source.startswith("(() => {"):
+            continue
+        closing = source.count("})();")
+        assert closing == 1, f"{name}: expected one IIFE closing, found {closing}"
+        assert source.endswith("})();"), f"{name}: code after the IIFE closing"

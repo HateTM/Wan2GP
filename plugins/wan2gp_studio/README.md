@@ -39,6 +39,14 @@ WanGP Studio 1.6.1 covers the Dashboard, Workflow (node canvas with graph editin
 
 The first frontend was deliberately a lightweight bootstrap; the later milestones replaced that scope. As of 1.3 the visual node canvas supports graph editing, workflow persistence and multi-node execution through `/api/workflow/*`, the Media Center is a real gallery browser (lightbox, upload, Worlds) with an incremental index, and Resources shows live RAM/VRAM telemetry. Image editing happens through SendTo into the enabled editor plugin (Image Suite) rather than a built-in editor. The Plugins view is a health board: every installed plugin is compared with its upstream repository (version, behind/ahead, local commits, dead remotes) without ever auto-updating a fork. The queue panel shows Studio-submitted jobs, not every task submitted from the native WanGP UI. The current-state architecture reference is docs/superpowers/specs/STUDIO_INTEGRATION_ARCHITECTURE.md (Part 2, v1.6.1).
 
+### v1.7 in progress - Generate inspector
+
+Generate now renders a visual parameter form built from the model's own metadata (`web/assets/parameter-schema.js`, `parameter-state.js`, `controls.js`): API-declared ranges, steps and choices, per-field and per-section reset, a Modified state, unknown-key preservation and a two-way advanced JSON editor. The contract the adapter relies on, and what WanGP does not expose, is documented in `docs/STUDIO_PARAMETER_SCHEMA.md`. Model-specific node forms (LoRA stack, processor parameters) keep their dedicated controls; the shared renderer covers the native settings block.
+
+The Workflow inspector now renders its model-native block with the same adapter (`schemaForModel`), so one parameter has one control, one range and one reset in both views. The canvas is keyboard operable: nodes and ports are focusable with an accessible name, arrows move the selection, Delete removes it and hands focus on, and a connection can be started and finished with Enter. Typography is driven by CSS tokens in `studio.css` (no more 7-9px labels), and the stacked layout below 1025px keeps a usable canvas instead of collapsing it.
+
+The shell now follows the 1.7 visual system: a single top navigation bar instead of the left sidebar, graphite surfaces with a violet accent driven by design tokens, a floating **System resources** popover behind the GPU chip, a compact full-width queue, and a collapsible **Media centre** strip at the bottom. The visual and layout acceptance evidence (8 target resolutions, overflow and overlap checks) lives in `docs/STUDIO_17_UI_REPORT.md`.
+
 ## API routes
 
 - GET /studio/api/health

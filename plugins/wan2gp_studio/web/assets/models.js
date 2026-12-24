@@ -42,7 +42,8 @@
         : availability === "partial" ? "Model files partially available"
         : availability === "missing" ? "Model files missing" : "Availability not confirmed";
       return '<button class="model-card' + selected + '" data-model="' + S.esc(type) + '">' +
-        '<span class="model-card-top"><i class="model-indicator ' + kind + '"></i><span class="model-card-name">' +
+        '<span class="model-card-top"><span class="model-avatar ' + kind + '" aria-hidden="true">' +
+        S.esc((label(model) || "?").trim().charAt(0).toUpperCase()) + '</span><span class="model-card-name">' +
         S.esc(label(model)) + '</span><i class="availability' + availabilityClass + '" title="' + availabilityTitle + '"></i></span>' +
         '<span class="model-card-meta">' + S.esc(family(model)) + ' · ' + S.esc(type) + '</span></button>';
     }).join("");

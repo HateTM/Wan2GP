@@ -87,12 +87,23 @@
 
   async function loadAssets() {
     if (state.assets) return state.assets;
-    const [html, css, js] = await Promise.all([
+    // The canvas runs in a sandboxed srcdoc iframe that cannot fetch its own
+    // dependencies, so the shared parameter modules are inlined with it: the
+    // Workflow inspector then renders parameters exactly like Generate does.
+    const [html, css, js, schemaJs, stateJs, controlsJs, controlsCss] = await Promise.all([
       fetch("assets/canvas.html", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
       fetch("assets/canvas.css", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
-      fetch("assets/canvas.js", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text())
+      fetch("assets/canvas.js", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
+      fetch("assets/parameter-schema.js", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
+      fetch("assets/parameter-state.js", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
+      fetch("assets/controls.js", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text()),
+      fetch("assets/controls.css", { credentials: "same-origin", cache: "no-cache" }).then((response) => response.text())
     ]);
-    state.assets = { html, css, js };
+    state.assets = {
+      html,
+      css: [css, controlsCss].join("\n"),
+      js: [schemaJs, stateJs, controlsJs, js].join("\n")
+    };
     return state.assets;
   }
 
@@ -500,12 +511,44 @@
     $("workflow-save").addEventListener("click", () => saveCurrent());
     $("workflow-save-copy").addEventListener("click", () => saveCurrent(true));
     $("workflow-cancel").addEventListener("click", cancelRun);
+    function pickMediaForNode(data) {
+      const Media = window.WanGPStudioMedia;
+      if (!Media || !Media.upload) {
+        toast("Media upload is not available in this Studio build.", true);
+        return;
+      }
+      const kind = data.kind === "video" ? "video" : data.kind === "audio" ? "audio" : "image";
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = Media.acceptFor(kind) || kind + "/*";
+      picker.style.display = "none";
+      document.body.appendChild(picker);
+      picker.addEventListener("change", async () => {
+        const file = picker.files && picker.files[0];
+        picker.remove();
+        if (!file) return;
+        try {
+          const item = await Media.upload(file);
+          const frameWindow = state.frame && state.frame.contentWindow;
+          if (!frameWindow) return;
+          frameWindow.postMessage({ type: "WAN2GP_WORKFLOWS_V2", action: "media_selected", node_id: data.node_id, path: item.path, media_id: item.id }, "*");
+        } catch (error) {
+          toast(String((error && error.message) || error), true);
+        }
+      }, { once: true });
+      picker.click();
+    }
+
     window.addEventListener("message", (event) => {
       const data = event && event.data;
       if (!data || data.type !== "WAN2GP_WORKFLOWS_V2") return;
       if (!frameOriginAllowed(event.origin)) return;
       const frameWindow = state.frame && state.frame.contentWindow;
       if (!frameWindow || event.source !== frameWindow) return;  // canvas iframe only
+      if (data.action === "pick_media") {
+        pickMediaForNode(data);
+        return;
+      }
       if (data.action === "node_selected") {
         if (window.WanGPStudio && window.WanGPStudio.onNodeSelected) {
           window.WanGPStudio.onNodeSelected(data.node);

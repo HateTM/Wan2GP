@@ -83,7 +83,8 @@
       const availabilityClass = availability === "available" ? " available" : availability === "partial" ? " partial" : "";
       const availabilityTitle = availability === "available" ? "Model files available" : availability === "partial" ? "Model files partially available" : availability === "missing" ? "Model files missing" : "Availability not confirmed";
       return '<button class="model-card' + selected + '" data-model="' + esc(type) + '">' +
-        '<span class="model-card-top"><i class="model-indicator ' + kind + '"></i><span class="model-card-name">' + esc(name) +
+        '<span class="model-card-top"><span class="model-avatar ' + kind + '" aria-hidden="true">' +
+        esc((name || "?").trim().charAt(0).toUpperCase()) + '</span><span class="model-card-name">' + esc(name) +
         '</span><i class="availability' + availabilityClass + '" title="' + availabilityTitle + '"></i></span>' +
         '<span class="model-card-meta">' + esc(family) + ' · ' + esc(type) + '</span></button>';
     }).join("");
@@ -364,23 +365,45 @@
     }
   }
 
+  // One status vocabulary for the whole Studio surface (1.7 section 8).
+  // Unknown server states fall through unchanged instead of being hidden.
+  const STATUS_LABELS = {
+    queued: "Queued", submitting: "Submitting", running: "Running",
+    cancelling: "Cancelling", completed: "Completed", failed: "Failed", cancelled: "Cancelled"
+  };
+  function statusLabel(task) {
+    const raw = String(task.status || "queued");
+    const label = STATUS_LABELS[raw] || raw;
+    const phase = String(task.phase || "").trim();
+    if (raw === "running" && phase) return label + " · " + phase.replace(/_/g, " ");
+    return label;
+  }
+
   function taskCard(task) {
     const status = String(task.status || "queued");
     const cls = status === "completed" || status === "failed" ? " " + status : "";
+    const terminal = ["completed", "failed", "cancelled"].includes(status);
+    const cancelling = status === "cancelling" || (state.cancelling ? state.cancelling.has(task.id) : false);
+    const progress = Math.max(0, Math.min(100, Number(task.progress) || 0));
+    const label = cancelling ? STATUS_LABELS.cancelling : statusLabel(task);
     const kindBadge = task.kind === "workflow"
       ? '<span class="task-kind">workflow</span>'
       : '<span class="task-kind">generation</span>';
     const date = task.created_at ? new Date(task.created_at * 1000).toLocaleString() : "";
     let actions = "";
     if (task.kind === "generation") {
-      if (!["completed", "failed", "cancelled"].includes(status)) {
+      if (!terminal && !cancelling) {
         actions += '<button class="cancel-job" data-cancel="' + S_("task", task.id) + '">Cancel</button>';
+      } else if (cancelling) {
+        actions += '<button class="cancel-job" disabled>Cancelling…</button>';
       } else if (status !== "cancelled") {
         actions += '<button class="cancel-job" data-repeat="' + S_("task", task.id) + '">Repeat</button>';
       }
     } else {
-      if (!["completed", "failed", "cancelled"].includes(status)) {
+      if (!terminal && !cancelling) {
         actions += '<button class="cancel-job" data-cancel-run="' + S_("task", task.id) + '">Cancel</button>';
+      } else if (cancelling) {
+        actions += '<button class="cancel-job" disabled>Cancelling…</button>';
       }
       if (task.has_graph && status !== "running") {
         actions += '<button class="cancel-job" data-open-graph="' + S_("task", task.id) + '">Open workflow</button>';
@@ -393,17 +416,71 @@
     const filesHtml = files.length
       ? '<div class="queue-files"><button class="queue-file" data-open-media="' + S_("task", task.id) + '">View ' + files.length +
         ' result(s) in the Media Center</button></div>' : "";
-    return '<article class="queue-card" data-task="' + S_("task", task.id) + '"><div class="queue-card-top"><span class="queue-card-title">' +
+    const errorText = (task.errors && task.errors.length ? task.errors.join(" · ") : "") || "";
+    const message = errorText || task.message || "";
+    const messageClass = errorText ? "queue-card-message danger" : "queue-card-message";
+
+    const percent = progress + "%";
+    const ariaLabel = label + (terminal ? "" : ", " + progress + " percent") +
+      (message ? ", " + message : "") + ", " + String(task.name || "");
+    const thumb = files.length
+      ? '<div class="queue-thumb"><img src="' + esc("api/media/" + encodeURIComponent(files[0].id) + "/thumbnail") +
+        '" alt="" loading="lazy"></div>'
+      : '<div class="queue-thumb" aria-hidden="true">▣</div>';
+    return '<article class="queue-card" data-task="' + S_("task", task.id) + '" aria-label="' + esc(ariaLabel) + '">' +
+      thumb +
+      '<div class="queue-card-top"><span class="queue-card-title">' +
       kindBadge + " " + esc(task.name || "") +
       (date ? ' <small class="queue-date">' + esc(date) + "</small>" : "") +
-      '</span><span class="queue-state' + cls + '">' + esc(status) + '</span></div><div class="queue-card-message">' +
-      esc(task.errors?.join(" · ") || task.message || "") + '</div><div class="queue-progress"><span style="width:' +
-      Math.max(0, Math.min(100, Number(task.progress) || 0)) + '%"></span></div>' + filesHtml + actions + '</article>';
+      '</span><span class="queue-state' + cls + '">' + esc(label) + "</span></div>" +
+      '<div class="' + messageClass + '" title="' + esc(message) + '">' + esc(message) + "</div>" +
+      '<div class="queue-meter"><div class="queue-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress +
+      '" aria-label="' + esc("Progress for " + String(task.name || "task")) + '"><span style="width:' + progress + '%"></span></div>' +
+      '<span class="queue-percent">' + percent + "</span></div>" +
+      '<div class="queue-actions">' + filesHtml + actions + "</div>" +
+      "</article>";
   }
 
   // registry id -> task record, so action handlers can reach the graph
   state.tasks = new Map();
+  state.cancelling = new Set();
+  state.queueFilter = "all";
   state.pendingTaskActions = new Set();
+
+  const TERMINAL_STATUSES = ["completed", "failed", "cancelled"];
+
+  function queueFilterMatches(task, filter) {
+    const status = String(task.status || "queued");
+    if (filter === "active") return !TERMINAL_STATUSES.includes(status);
+    if (filter === "completed") return status === "completed";
+    if (filter === "failed") return status === "failed" || status === "cancelled";
+    return true;
+  }
+
+  function renderQueueView(records) {
+    const filter = state.queueFilter || "all";
+    const counts = { active: 0, completed: 0, failed: 0 };
+    records.forEach((task) => {
+      const status = String(task.status || "queued");
+      if (!TERMINAL_STATUSES.includes(status)) counts.active += 1;
+      else if (status === "completed") counts.completed += 1;
+      else counts.failed += 1;
+    });
+    const summary = $("queue-summary");
+    if (summary) {
+      summary.textContent = counts.active + " active · " + counts.completed + " completed · " + counts.failed + " failed/cancelled";
+    }
+    $("queue-filters")?.querySelectorAll("[data-queue-filter]").forEach((chip) => {
+      const selected = chip.dataset.queueFilter === filter;
+      chip.classList.toggle("selected", selected);
+      chip.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    const visible = records.filter((task) => queueFilterMatches(task, filter));
+    $("queue-view-list").innerHTML = visible.map(taskCard).join("") ||
+      '<div class="queue-empty">' + (filter === "all"
+        ? "No Studio jobs yet. Run a model or workflow to see execution progress here."
+        : "No " + filter + " tasks in this session.") + "</div>";
+  }
 
   function renderTasks() {
     const records = Array.from(state.tasks.values());
@@ -413,12 +490,11 @@
     badge.hidden = active.length === 0;
     $("queue-count").textContent = String(active.length);
     const drawer = $("queue-list");
-    if (state.view === "workflow" && !$("execution-drawer").classList.contains("collapsed")) {
+    if ((state.view === "workflow" || state.view === "generate") && !$("execution-drawer").classList.contains("collapsed")) {
       drawer.innerHTML = active.slice(0, 5).map(taskCard).join("") || '<div class="queue-empty">No active Studio tasks.</div>';
     }
     if (state.view === "queue") {
-      $("queue-view-list").innerHTML = records.map(taskCard).join("") ||
-        '<div class="queue-empty">No tasks yet. Run a model or workflow to see progress here.</div>';
+      renderQueueView(records);
     }
   }
 
@@ -433,9 +509,17 @@
       if (action.cancel) await cancelJob(action.cancel);
       if (action.repeat) await repeatJob(action.repeat);
       if (action.cancelRun) {
-        await api("api/workflow/runs/" + encodeURIComponent(action.cancelRun) + "/cancel", { method: "POST" });
-        toast("Cancellation requested.");
-        await refreshTasks();
+        state.cancelling.add(action.cancelRun);
+        renderTasks();
+        try {
+          await api("api/workflow/runs/" + encodeURIComponent(action.cancelRun) + "/cancel", { method: "POST" });
+          toast("Cancellation requested.");
+          await refreshTasks();
+        } catch (error) {
+          state.cancelling.delete(action.cancelRun);
+          renderTasks();
+          throw error;
+        }
       }
       if (action.repeatRun) {
         await api("api/tasks/" + encodeURIComponent(action.repeatRun) + "/repeat", { method: "POST" });
@@ -467,6 +551,12 @@
       const tasks = await api("api/tasks?summary=1");
       if (state.tasksRequest !== request) return;
       state.tasks = new Map(tasks.map((task) => [task.id, task]));
+      // A requested cancellation stays visible until the task really is terminal:
+      // the native queue only stops at its next checkpoint, which can take a while.
+      state.cancelling.forEach((id) => {
+        const record = state.tasks.get(id);
+        if (!record || ["completed", "failed", "cancelled"].includes(String(record.status))) state.cancelling.delete(id);
+      });
       $("queue-native-note").textContent = "Shows tasks submitted from Studio.";
       renderTasks();
     } catch (error) {
@@ -486,11 +576,18 @@
   }
 
   async function cancelJob(jobId) {
+    if (state.cancelling.has(jobId)) return;
+    state.cancelling.add(jobId);
+    renderTasks();
     try {
       await api("api/jobs/" + encodeURIComponent(jobId) + "/cancel", { method: "POST" });
       toast("Cancellation requested.");
       await refreshTasks();
-    } catch (error) { toast(error.message, true); }
+    } catch (error) {
+      state.cancelling.delete(jobId);
+      renderTasks();
+      toast(error.message, true);
+    }
   }
 
   function setFilter(filter) {
@@ -628,6 +725,12 @@
       $("inspector-toggle").setAttribute("aria-pressed", open ? "true" : "false");
     });
     $("queue-refresh").addEventListener("click", refreshTasks);
+    $("queue-filters").addEventListener("click", (event) => {
+      const chip = event.target.closest("[data-queue-filter]");
+      if (!chip) return;
+      state.queueFilter = chip.dataset.queueFilter;
+      renderTasks();
+    });
     $("queue-list").addEventListener("click", handleTaskAction);
     $("queue-view-list").addEventListener("click", handleTaskAction);
     $("drawer-open-queue").addEventListener("click", () => setView("queue"));
@@ -675,6 +778,11 @@
     });
     window.WanGPStudioImageEditor = { activate: refreshImageEditor };
     document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && document.body.classList.contains("inspector-open")) {
+        // Escape closes the drawer before anything else reacts to it.
+        document.body.classList.remove("inspector-open");
+        $("inspector-toggle")?.setAttribute("aria-pressed", "false");
+      }
       if (event.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
         event.preventDefault();
         if (state.view === "gallery") $("gallery-query").focus();

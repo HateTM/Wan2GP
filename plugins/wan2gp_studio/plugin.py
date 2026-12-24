@@ -1295,6 +1295,25 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 except Exception as exc:
                     print(f"[Studio] run history persist failed: {exc}")
 
+        def _running_node_title(run: dict[str, Any]) -> str:
+            """Title of the node a workflow run is executing right now.
+
+            The summary payload strips the graph, so the stage a user sees must be
+            resolved here, from the run's own node states plus its graph.
+            """
+            states = run.get("nodes") or {}
+            if not isinstance(states, dict):
+                return ""
+            running = [node_id for node_id, state in states.items() if str(state) == "running"]
+            if not running:
+                return ""
+            graph = run.get("graph") or {}
+            titles = {
+                node.get("id"): node.get("title") or node.get("type")
+                for node in (graph.get("nodes") or []) if isinstance(node, dict)
+            }
+            return str(titles.get(running[0]) or "")
+
         @app.get("/api/tasks")
         def list_tasks(summary: bool = False):
             """V4.5 audit P1: single registry for both task kinds - direct
@@ -1321,6 +1340,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                         "name": snapshot.get("model_type") or "Generation",
                         "progress": snapshot.get("progress", 0),
                         "message": snapshot.get("message") or snapshot.get("prompt") or "",
+                        "phase": snapshot.get("phase") or "",
                         "outputs": snapshot.get("generated_files") or [],
                         "errors": snapshot.get("errors") or [],
                         "created_at": snapshot.get("created_at", 0),
@@ -1344,6 +1364,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                         "name": run.get("name") or "Workflow",
                         "progress": run.get("progress", 0),
                         "message": run.get("message") or "",
+                        "phase": run.get("phase") or _running_node_title(run),
                         "outputs": run.get("outputs") or [],
                         "errors": run.get("errors") or [],
                         "has_graph": bool(run.get("graph")),

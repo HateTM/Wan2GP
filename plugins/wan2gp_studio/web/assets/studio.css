@@ -245,3 +245,218 @@ body:not(.workspace-hidden) .main-area:has(.queue-panel.collapsed){grid-template
   .generate-grid .model-panel{min-height:0}
   body:not(.workspace-hidden) .main-area:has(.queue-panel.collapsed){grid-template-rows:48px auto auto 26px}
 }
+
+/* ===== 1.7 typography layer (ST17-10) =====
+   The 1.6 stylesheet leaned on 7-10px labels. These tokens are the single
+   source for the sizes the 1.7 work touches; the rules below re-point the
+   existing components at them. Density is kept with spacing, not with
+   unreadable text. */
+:root{
+  --font-screen:22px;
+  --font-panel:14px;
+  --font-body:13px;
+  --font-label:12px;
+  --font-meta:10.5px;
+  --font-button:11.5px;
+  --font-code:12px;
+}
+.workspace-heading h1,.gallery-head h1{font-size:var(--font-screen)}
+.workspace-heading p,.gallery-head p{font-size:var(--font-meta)}
+.panel-header h2,.queue-title h2,.inspector h4{font-size:var(--font-panel)}
+.panel-kicker,.eyebrow,.sidebar-label{font-size:10.5px}
+.section-title{font-size:11px}
+.field-label{font-size:var(--font-label)}
+.button{font-size:var(--font-button)}
+.filter-chip{font-size:11px}
+.model-card-name{font-size:12px}
+.model-card-meta{font-size:var(--font-meta)}
+.empty-state{font-size:11px}
+.model-list .count-chip,.count-chip{font-size:10.5px}
+.inspector-section textarea,.inspector input,.inspector select{font-size:var(--font-body)}
+.json-editor{font-size:var(--font-code)!important}
+.field-note,.hint{font-size:10.5px}
+.save-indicator{font-size:10.5px}
+.memory-caption,.memory-foot,.sidebar-footer,.main-footer{font-size:10px}
+.queue-card-title{font-size:11.5px}
+.queue-state,.queue-card-message,.queue-empty{font-size:10.5px}
+.toast{font-size:12px}
+.selection,.breadcrumbs,.runtime-pill,.queue-runtime{font-size:10.5px}
+.nav-item{font-size:12.5px}
+.library-item{font-size:11.5px}
+/* long model and parameter names must wrap or ellipsize, never push a panel */
+.model-card-name,.selected-model strong,.panel-header h2,.queue-card-title{overflow-wrap:anywhere}
+/* ===== 1.7 responsive fixes (ST17-11) =====
+   Below 1025px the workflow grid stacks its three panes. Without a minimum the
+   canvas collapsed to a few dozen pixels because the model list and the
+   inspector claimed the whole height; the grid now scrolls instead. */
+@media (max-width:1024px){
+  .workspace > .studio-grid:not(.generate-grid){overflow-y:auto;min-height:0;grid-template-rows:minmax(220px,1fr) max-content max-content;align-content:start}
+  .studio-grid .canvas-panel{min-height:220px}
+  .studio-grid .canvas{min-height:200px}
+}
+@media (max-width:680px){
+  .workspace > .studio-grid:not(.generate-grid){grid-template-rows:minmax(200px,1fr) max-content max-content}
+  .studio-grid .canvas-panel{min-height:200px}
+  .studio-grid .canvas{min-height:180px}
+}
+/* ===== 1.7 job feedback (ST17-12) ===== */
+.queue-stage{margin-top:4px;color:#9fb2cb;font-size:10.5px;letter-spacing:.02em}
+.queue-percent{margin-top:4px;color:var(--muted);font-size:10.5px;font-variant-numeric:tabular-nums}
+.queue-card-message.danger{color:#e6a3a8;white-space:normal;overflow:visible}
+.queue-card-message{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.queue-progress[role="progressbar"]{overflow:hidden}
+.queue-card .cancel-job:disabled{opacity:.6;cursor:default}
+/* ===== 1.7 (ST17-17) unified visual system =====
+   Graphite surfaces, violet accent, one token set for every section. The 1.6
+   stylesheet hard-coded colours per component; these variables replace them so
+   a section cannot drift from the system again. */
+:root{
+  --bg:#0b0e14;
+  --panel:#121722;
+  --panel-2:#161c29;
+  --panel-3:#1b2231;
+  --line:#242c3c;
+  --line-soft:#1a2130;
+  --text:#e9eef8;
+  --muted:#93a0b6;
+  --accent:#7c5cff;
+  --accent-2:#5b8cff;
+  --accent-soft:#241f45;
+  --green:#3fcf9b;
+  --amber:#e0a95f;
+  --red:#ef6f7a;
+  --radius:10px;
+  --radius-sm:7px;
+  --shadow-1:0 6px 18px #00000066;
+  --shadow-2:0 16px 40px #00000099;
+}
+body{background:radial-gradient(1200px 600px at 20% -10%,#151a2a 0%,var(--bg) 60%)}
+
+/* one horizontal navigation bar replaces the left sidebar */
+.app-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.sidebar{flex-direction:row;align-items:center;gap:2px;min-height:56px;padding:9px 14px;background:linear-gradient(180deg,#141a26,#0e131c);border-right:0;border-bottom:1px solid var(--line)}
+.sidebar .brand{padding:0 14px 0 2px;margin-right:4px}
+.sidebar .sidebar-label{display:none}
+.sidebar .primary-nav{display:contents}
+.sidebar .nav-item{height:34px;gap:7px;padding:0 11px;border-radius:8px;color:#a7b3c8;font-size:12.5px;white-space:nowrap}
+.sidebar .nav-item:hover{background:#1a2130;color:var(--text)}
+.sidebar .nav-item.active{background:var(--accent-soft);color:#d5c9ff;box-shadow:inset 0 0 0 1px #463a86}
+.sidebar .nav-item .nav-icon{color:#8f9bd0;font-size:14px}
+.sidebar .nav-item.active .nav-icon{color:#b9a6ff}
+.sidebar .nav-count{padding:1px 6px;border-radius:9px;background:#2b2547;color:#cbbcff;font-size:10px}
+.sidebar .sidebar-spacer{flex:1 1 auto;min-width:10px}
+.sidebar .memory-card,.sidebar .sidebar-footer{display:none}
+
+/* context bar: breadcrumb + runtime status + system controls */
+.topbar{height:46px;padding:0 18px;border-bottom:1px solid var(--line-soft);background:#0f141d}
+.breadcrumbs{font-size:11.5px;color:#7f8da0}
+.top-actions{gap:8px}
+.runtime-pill,.queue-runtime{padding:5px 10px;border-color:var(--line);background:#141b26;color:#9fb0c7;font-size:11px}
+.top-chip{display:inline-flex;align-items:center;gap:7px;height:28px;max-width:250px;padding:0 10px;border:1px solid var(--line);border-radius:14px;background:#141b26;color:#b8c6dd;font-size:11px;overflow:hidden}
+.top-chip:hover{border-color:#3a4460;color:var(--text)}
+.top-chip b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d9e2f2;font-weight:650}
+.top-chip .chip-bar{flex:none;width:34px;height:4px;border-radius:3px;background:#232b3b;overflow:hidden}
+.top-chip .chip-bar span{display:block;height:100%;background:var(--accent)}
+
+/* surfaces */
+.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.panel-header{height:50px}
+.panel-header h2{font-size:14px}
+.panel-kicker,.eyebrow{color:#7d88a6}
+.workspace{padding:14px 18px 10px;gap:12px}
+.workspace-heading h1{font-size:22px}
+.button{border-radius:8px;font-size:11.5px;height:32px}
+.button-primary{background:linear-gradient(180deg,#8365ff,#6f4dff);border-color:#8b6fff;color:#fff;box-shadow:0 4px 14px #6f4dff40}
+.button-primary:hover{background:linear-gradient(180deg,#9179ff,#7c5cff)}
+.button-quiet{background:#161d2a;border-color:var(--line);color:#b6c4d8}
+.button-quiet:hover{border-color:#39456a;color:var(--text)}
+.icon-button{background:#141b26;border-color:var(--line)}
+.icon-button:hover{border-color:#3a4460}
+input,textarea,select{background:#0d1220;border-color:#293245;color:var(--text)}
+input:focus,textarea:focus,select:focus{border-color:#5c4b9e;box-shadow:0 0 0 2px #2a2350}
+.filter-chip.selected{background:var(--accent-soft);border-color:#463a86;color:#d5c9ff}
+.model-card.selected{border-color:#463a86;background:#1c1b30}
+
+/* queue: compact rows across the full width */
+.queue-panel{padding:10px 18px 6px;background:#0f141d}
+.queue-list{flex-direction:column;gap:0;max-height:176px;overflow-y:auto}
+.queue-card{flex:1 1 auto;display:grid;grid-template-columns:38px minmax(0,1fr) minmax(140px,220px) auto;grid-template-areas:"thumb head meter actions" "thumb sub meter actions" "thumb msg meter actions";align-items:center;column-gap:10px;row-gap:2px;padding:6px 6px;border:0;border-bottom:1px solid var(--line-soft);border-radius:0;background:transparent}
+.queue-card:hover{background:#131a26}
+.queue-thumb{grid-area:thumb;width:34px;height:34px;border:1px solid var(--line);border-radius:6px;background:#101725 center/cover no-repeat;display:grid;place-items:center;color:#6e7c93;font-size:13px;overflow:hidden}
+.queue-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.queue-card-top{grid-area:head;display:flex;align-items:center;gap:8px;min-width:0}
+.queue-state{grid-area:auto;font-size:11px;color:#9db0cd}
+.queue-state.running{color:#b9a6ff}
+.queue-state.completed{color:var(--green)}
+.queue-state.failed{color:var(--red)}
+.queue-stage{grid-area:sub;margin:0;font-size:10.5px;color:#7f8da3}
+.queue-card-message{grid-area:msg;margin:0;font-size:11px;color:#8290a2}
+.queue-card-message.danger{color:#e6a3a8}
+.queue-meter{grid-area:meter;display:flex;align-items:center;gap:8px}
+.queue-progress{flex:1 1 auto;height:4px;margin:0;background:#222a3a}
+.queue-progress span{background:linear-gradient(90deg,#6f4dff,#9b7bff)}
+.queue-percent{margin:0;font-size:10.5px;color:var(--muted);min-width:34px;text-align:right}
+.queue-files{display:none}
+.queue-actions{grid-area:actions;display:flex;align-items:center;gap:6px}
+.cancel-job{margin:0;border-color:#3a2a34;background:#1d1620;color:#e2a4ad;font-size:10.5px}
+.cancel-job:hover{background:#2a1e26}
+.queue-card-title{font-size:12px}
+.task-kind{padding:1px 6px;border:1px solid #2c3450;border-radius:5px;color:#9fb0d9;font-size:9.5px;letter-spacing:.04em}
+.queue-date{font-size:10px}
+
+/* media dock: collapsed strip at the very bottom */
+.media-dock{border-top:1px solid var(--line);background:#0e131c}
+.media-dock-head{display:flex;align-items:center;gap:10px;height:36px;padding:0 18px;background:transparent;border:0;width:100%;text-align:left;color:#93a0b6;font-size:11.5px}
+.media-dock-head:hover{color:var(--text);background:#121a26}
+.media-dock-head .dock-count{padding:1px 7px;border-radius:9px;background:#1c2434;color:#9fb0c7;font-size:10px}
+.media-dock-head .dock-chevron{margin-left:auto;transition:transform .15s ease}
+.media-dock.expanded .dock-chevron{transform:rotate(180deg)}
+.media-dock-body{display:none;gap:8px;padding:10px 18px;overflow-x:auto}
+.media-dock.expanded .media-dock-body{display:flex}
+.dock-item{position:relative;flex:0 0 auto;width:104px;height:60px;border:1px solid var(--line);border-radius:7px;background:#101725 center/cover no-repeat;padding:0;overflow:hidden}
+.dock-item:hover{border-color:#4a3f8c}
+.dock-item span{position:absolute;left:0;right:0;bottom:0;padding:2px 4px;background:#000000a6;color:#d7e0ee;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-empty{color:#7f8da3;font-size:11px}
+.dock-open{margin-left:auto;flex:0 0 auto;align-self:center}
+
+/* system resources popover: floats above the workspace, never reflows it */
+.system-popover{position:fixed;top:64px;right:18px;z-index:60;width:300px;padding:14px;border:1px solid #2c3550;border-radius:12px;background:#121826;box-shadow:var(--shadow-2)}
+.system-popover[hidden]{display:none}
+.system-popover header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.system-popover h3{margin:0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8f9cd8}
+.system-popover .pop-close{border:0;background:transparent;color:#8b98ad;font-size:15px}
+.pop-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:8px;margin:8px 0;font-size:11px;color:#a7b4c9}
+.pop-row b{color:#e2e9f5;font-weight:600}
+.pop-bar{height:4px;border-radius:3px;background:#232b3b;overflow:hidden}
+.pop-bar span{display:block;height:100%;background:linear-gradient(90deg,#6f4dff,#9b7bff)}
+.pop-foot{margin-top:10px;color:#6f7d92;font-size:10px}.main-area{grid-template-rows:46px minmax(0,1fr) auto auto 26px}
+body:not(.workspace-hidden) .main-area:has(.queue-panel.collapsed){grid-template-rows:46px minmax(0,1fr) auto auto 26px}
+@media (max-width:680px){.main-area{grid-template-rows:44px auto auto auto 24px}}
+.sidebar .nav-item .nav-count{margin-left:2px}
+.queue-panel.collapsed .queue-list{max-height:0}
+.queue-actions .queue-file{white-space:nowrap}/* the generation workspace keeps the native queue visible (ST17-17): the
+   1.6 rule hid it together with the workflow canvas on every section view. */
+body.workspace-hidden.generate-mode .queue-panel{display:block}
+body.workspace-hidden.generate-mode .main-area{grid-template-rows:46px minmax(0,1fr) auto auto 26px}
+@media (max-width:680px){body.workspace-hidden.generate-mode .main-area{grid-template-rows:44px minmax(0,1fr) auto auto 24px}}
+/* ===== 1.7 model cards: colour avatar instead of a 7px dot ===== */
+.model-card{padding:7px 8px;border-radius:8px}
+.model-card:hover{background:#161d2a}
+.model-card.selected{border-color:#463a86;background:#1b1a2e}
+.model-avatar{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:#2a3350;color:#cdd9ef;font-size:10.5px;font-weight:750;letter-spacing:0}
+.model-avatar.video{background:linear-gradient(135deg,#7c5cff,#5b8cff);color:#fff}
+.model-avatar.image{background:linear-gradient(135deg,#a06bff,#d16bd8);color:#fff}
+.model-avatar.audio{background:linear-gradient(135deg,#2fbf93,#3fcf9b);color:#06231a}
+.model-avatar.three{background:linear-gradient(135deg,#e0a95f,#d98a4a);color:#241a08}
+.model-card-top{gap:8px}
+.model-card-name{font-size:12px}
+.model-card-meta{margin:4px 0 0 30px;font-size:10.5px}
+.availability{margin-left:2px;box-shadow:0 0 0 3px #0f1420}
+.empty-state{font-size:11px}
+.model-list{padding:0 8px 10px}
+/* ===== 1.7 queue view: state filters and summary (ST17-12) ===== */
+.queue-view .queue-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0 0;flex-wrap:wrap}
+.queue-view .queue-toolbar .filter-row{padding:0}
+.queue-summary{color:var(--muted);font-size:11px}
+.queue-view .queue-full{max-height:calc(100dvh - 300px);overflow:auto}
+.queue-thumb{flex:none}

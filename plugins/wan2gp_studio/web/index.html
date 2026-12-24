@@ -5,16 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>WanGP Studio</title>
-  <link rel="stylesheet" href="assets/studio.css?v=1.6.1-audit">
-  <script src="assets/studio.js?v=1.6.1-audit" defer></script>
+  <link rel="stylesheet" href="assets/studio.css?v=1.7.0">
+  <link rel="stylesheet" href="assets/controls.css?v=1.7.0">
+  <script src="assets/studio.js?v=1.7.0" defer></script>
   <script src="assets/gallery.js?v=1.6.1-audit" defer></script>
   <script src="assets/workflow.js?v=1.6.1-audit.3" defer></script>
   <script src="assets/telemetry.js" defer></script>
   <script src="assets/plugins.js" defer></script>
   <script src="assets/dashboard.js" defer></script>
   <script src="assets/settings.js" defer></script>
-  <script src="assets/generate.js?v=1.6.1-audit" defer></script>
+  <script src="assets/media-picker.js?v=1.7.0" defer></script>
+  <script src="assets/parameter-schema.js?v=1.7.0" defer></script>
+  <script src="assets/parameter-state.js?v=1.7.0" defer></script>
+  <script src="assets/controls.js?v=1.7.0" defer></script>
+  <script src="assets/generate.js?v=1.7.0" defer></script>
   <script src="assets/models.js" defer></script>
+  <script src="assets/popovers.js?v=1.7.0" defer></script>
+  <script src="assets/dock.js?v=1.7.0" defer></script>
+  <script src="assets/preview.js?v=1.7.0" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -55,7 +63,7 @@
   <main class="main-area">
     <header class="topbar">
       <div class="breadcrumbs"><span>Workspace</span><span class="crumb-sep">/</span><strong id="breadcrumb-current">Workflow</strong></div>
-      <div class="top-actions"><span class="runtime-pill" id="runtime-pill"><i></i> <span id="runtime-pill-text">WanGP runtime</span></span><button class="icon-button" id="refresh-models" title="Refresh model catalog">↻</button><span class="user-button">1.6.1</span></div>
+      <div class="top-actions"><span class="runtime-pill" id="runtime-pill"><i></i> <span id="runtime-pill-text">WanGP runtime</span></span><button class="top-chip" id="gpu-chip" aria-haspopup="dialog" aria-expanded="false" aria-controls="system-popover" title="System resources"><span class="chip-bar" aria-hidden="true"><span id="gpu-chip-bar" style="width:0%"></span></span><b id="gpu-chip-text">GPU —</b></button><button class="icon-button" id="help-button" title="Keyboard shortcuts and help" aria-haspopup="dialog" aria-expanded="false" aria-controls="help-popover">?</button><button class="icon-button" id="refresh-models" title="Refresh model catalog">↻</button><span class="user-button">1.6.1</span></div>
     </header>
 
     <section class="workspace">
@@ -293,28 +301,66 @@
       <header class="gallery-head">
         <div><div class="eyebrow">WORKSPACE</div><h1>Generate</h1><p>Quick submission to the native WanGP queue — no graph building required.</p></div>
       </header>
+      <div class="ctl-notice" id="generate-notice" hidden role="status">
+        <div>
+          <strong id="generate-notice-title">Settings notice</strong>
+          <div id="generate-notice-text"></div>
+          <div class="ctl-notice-actions">
+            <button type="button" id="generate-notice-drop" hidden>Remove unsupported</button>
+            <button type="button" id="generate-notice-revert" hidden>Restore previous</button>
+            <button type="button" id="generate-notice-dismiss">Dismiss</button>
+          </div>
+        </div>
+      </div>
       <div class="studio-grid generate-grid">
         <section class="panel model-panel">
-          <div class="panel-header"><div><span class="panel-kicker">MODEL</span><h2>Pick a model</h2></div><span class="count-chip" id="generate-model-count">—</span></div>
-          <label class="search-box"><span>⌕</span><input id="generate-model-search" type="search" placeholder="Search installed models…"></label>
-          <div class="filter-row" id="generate-model-filters">
-            <button class="filter-chip selected" data-filter="all">All</button><button class="filter-chip" data-filter="video">Video</button><button class="filter-chip" data-filter="image">Image</button><button class="filter-chip" data-filter="audio">Audio</button><button class="filter-chip" data-filter="3d">3D</button>
+          <div class="panel-header"><div><span class="panel-kicker">MODEL</span></div><span class="count-chip" id="generate-model-count">—</span></div>
+          <button type="button" class="model-picker" id="generate-model-card" aria-haspopup="dialog" aria-expanded="false">
+            <span class="model-avatar" id="generate-model-card-avatar" aria-hidden="true">?</span>
+            <span class="model-picker-body">
+              <span class="model-picker-top"><span class="model-picker-name" id="generate-model-card-name">Pick a model</span><span class="model-kind" id="generate-model-card-kind" hidden></span></span>
+              <span class="model-picker-sub" id="generate-model-card-sub">No model selected</span>
+            </span>
+            <span class="model-picker-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="model-pop" id="generate-model-pop" role="dialog" aria-label="Model catalog" hidden>
+            <label class="search-box"><span>⌕</span><input id="generate-model-search" type="search" placeholder="Search installed models…"></label>
+            <div class="filter-row" id="generate-model-filters">
+              <button class="filter-chip selected" data-filter="all">All</button><button class="filter-chip" data-filter="video">Video</button><button class="filter-chip" data-filter="image">Image</button><button class="filter-chip" data-filter="audio">Audio</button><button class="filter-chip" data-filter="3d">3D</button>
+            </div>
+            <div class="model-list" id="generate-model-list"><div class="empty-state">Loading model catalog…</div></div>
           </div>
-          <div class="model-list" id="generate-model-list"><div class="empty-state">Loading model catalog…</div></div>
         </section>
-        <section class="panel generate-form-panel">
+        <section class="panel generate-preview-panel" id="generate-preview-panel" aria-label="Result preview">
+          <div class="preview-head">
+            <div class="preview-kinds" id="preview-kinds" role="tablist" aria-label="Result kind"></div>
+            <div class="preview-head-actions"><span class="preview-name" id="preview-name"></span><button class="button button-quiet" id="preview-open-gallery">Media Center</button></div>
+          </div>
+          <div class="preview-stage" id="preview-stage"></div>
+          <div class="preview-foot"><span id="preview-facts"></span></div>
+          <div class="preview-strip" id="preview-strip" aria-label="Recent results"></div>
+        </section>
+        <section class="panel generate-prompt-panel">
           <div class="panel-header"><div><span class="panel-kicker">SETTINGS</span><h2 id="generate-model-title">No model selected</h2></div><span class="inspector-icon" id="generate-model-state"></span></div>
           <div class="inspector-content" id="generate-form">
             <div class="inspector-empty" id="generate-empty"><div class="inspector-empty-icon">✦</div><strong>Nothing selected</strong><span>Pick a model to load its native WanGP defaults.</span></div>
             <div id="generate-editor" hidden>
               <div class="inspector-section" id="generate-inputs" hidden><div class="section-title"><span>INPUT MEDIA</span></div><div id="generate-input-slots"></div></div>
-              <label class="field-label" for="generate-prompt">Prompt</label>
-              <textarea id="generate-prompt" rows="4" placeholder="Describe the scene…"></textarea>
-              <label class="field-label" for="generate-negative">Negative prompt</label>
-              <textarea id="generate-negative" rows="2" placeholder="What to avoid (kept only if the model supports it)"></textarea>
-              <div class="inspector-section">
-                <div class="section-title"><span>PRESETS &amp; PROFILES</span><span id="generate-preset-count"></span></div>
-                <div class="preset-row"><select id="generate-preset" class="preset-select" disabled><option>No presets available</option></select><button class="button button-quiet preset-load" id="generate-load-preset" disabled>Load</button></div>
+              <div class="prompt-card">
+                <div class="prompt-head"><label class="prompt-label" for="generate-prompt">Prompt <b aria-hidden="true">*</b></label>
+                  <div class="prompt-tools"><button type="button" class="icon-ghost" id="generate-prompt-gear" title="Prompt enhancer settings" aria-label="Prompt enhancer settings">⚙</button><button type="button" class="icon-ghost" id="generate-prompt-copy" title="Copy prompt" aria-label="Copy prompt">⧉</button></div>
+                </div>
+                <textarea id="generate-prompt" rows="3" placeholder="Describe the scene…"></textarea>
+                <div class="prompt-foot"><span id="generate-prompt-count">0 / 2000</span></div>
+              </div>
+              <details class="neg-block" id="generate-negative-block">
+                <summary>Negative prompt<span id="generate-negative-count"></span></summary>
+                <textarea id="generate-negative" rows="2" placeholder="What to avoid (kept only if the model supports it)"></textarea>
+              </details>
+              <div class="params-card">
+                <div class="params-head"><span class="params-title">Parameters</span><div class="params-preset"><span class="params-count" id="generate-preset-count"></span><select id="generate-preset" class="preset-select" disabled><option>No presets available</option></select><button class="icon-ghost" id="generate-load-preset" disabled title="Load preset" aria-label="Load preset">↺</button></div></div>
+              <div class="generate-model-summary" id="generate-model-summary"></div>
+              <div id="generate-inspector"></div>
               </div>
               <div class="inspector-section" id="generate-advanced" hidden>
                 <div class="section-title"><span>ADVANCED ATTACHMENTS</span><button id="generate-advanced-clear" hidden title="Remove this attachment">✕</button></div>
@@ -326,12 +372,27 @@
                 </div>
                 <p class="field-note">Any native WanGP attachment key (image_start, image_refs, video_mask, custom_guide, …). The file is uploaded to the WanGP outputs and its path is written into the settings JSON.</p>
               </div>
-              <div class="settings-toolbar"><span>Full WanGP settings JSON</span><button id="generate-format-json">Format</button></div>
-              <textarea id="generate-settings-json" class="json-editor" spellcheck="false" rows="12"></textarea>
-              <p class="field-note">Advanced parameters are preserved. Edit the JSON for model-specific options; unknown fields are passed through untouched.</p>
+              <details class="generate-advanced" id="generate-json-block" open>
+                <summary>Advanced JSON — every native WanGP setting</summary>
+                <div class="generate-advanced-actions"><span id="generate-unknown-count"></span><button class="button button-quiet" id="generate-format-json">Format</button></div>
+                <textarea id="generate-settings-json" class="json-editor" spellcheck="false" rows="10" aria-label="Full WanGP settings JSON"></textarea>
+                <p class="ctl-error" id="generate-json-error" role="alert" hidden></p>
+                <p class="field-note">Every native parameter stays reachable here. Unknown fields pass through untouched and invalid JSON is never applied.</p>
+                <button class="button button-quiet button-full" id="generate-reset-all">Reset all to model defaults</button>
+              </details>
             </div>
           </div>
-          <div class="inspector-bottom"><span class="save-indicator" id="generate-state" role="status">No model selected</span><button class="button button-primary button-full" id="generate-submit" disabled>Run generation</button></div>
+          <div class="inspector-bottom"><span class="save-indicator" id="generate-state" role="status">No model selected</span>
+            <div class="split-run">
+              <button class="button button-primary" id="generate-submit" disabled>Run generation</button>
+              <button class="button button-primary split-caret" id="generate-submit-menu" aria-haspopup="menu" aria-expanded="false" aria-label="More run actions">▾</button>
+              <div class="split-menu" id="generate-submit-options" role="menu" hidden>
+                <button type="button" role="menuitem" data-run-action="submit">Run generation</button>
+                <button type="button" role="menuitem" data-run-action="reset">Reset all to model defaults</button>
+                <button type="button" role="menuitem" data-run-action="queue">Open queue</button>
+              </div>
+            </div>
+          </div>
         </section>
       </div>
     </section>
@@ -344,6 +405,15 @@
           <button class="button button-quiet" id="queue-refresh">↻ Refresh</button>
         </div>
       </header>
+      <div class="queue-toolbar">
+        <div class="filter-row" id="queue-filters" role="group" aria-label="Filter tasks by state">
+          <button class="filter-chip selected" data-queue-filter="all">All</button>
+          <button class="filter-chip" data-queue-filter="active">Active</button>
+          <button class="filter-chip" data-queue-filter="completed">Completed</button>
+          <button class="filter-chip" data-queue-filter="failed">Failed</button>
+        </div>
+        <span class="queue-summary" id="queue-summary" role="status"></span>
+      </div>
       <div class="queue-list queue-full" id="queue-view-list"><div class="queue-empty">No Studio jobs yet. Run a model or workflow to see execution progress here.</div></div>
       <p class="field-note" id="queue-native-note"></p>
     </section>
@@ -374,6 +444,13 @@
     <section class="queue-panel" id="execution-drawer">
       <div class="queue-heading"><div class="queue-title"><span class="panel-kicker">EXECUTION</span><h2>Active tasks <span id="queue-count">0</span></h2></div><div class="queue-actions"><button class="button button-quiet" id="drawer-open-queue">Open Queue</button><button class="small-tool" id="drawer-toggle" title="Collapse or expand the execution drawer" aria-expanded="true">▴</button><button class="small-tool" id="refresh-queue" aria-label="Refresh Studio tasks">↻</button></div></div>
       <div class="queue-list" id="queue-list"><div class="queue-empty">No Studio jobs yet. Run a model to see execution progress here.</div></div>
+    </section>
+    <section class="media-dock" id="media-dock" aria-label="Media centre">
+      <button class="media-dock-head" id="media-dock-toggle" aria-expanded="false" aria-controls="media-dock-body">
+        <span aria-hidden="true">▣</span> Media centre <span class="dock-count" id="media-dock-count" hidden></span>
+        <span class="dock-chevron" aria-hidden="true">⌄</span>
+      </button>
+      <div class="media-dock-body" id="media-dock-body"></div>
     </section>
     <footer class="main-footer"><span>WanGP Studio <b>1.6.1</b> · Powered by WanGP</span><span id="api-status">Connecting to local runtime…</span></footer>
   </main>
@@ -424,5 +501,22 @@
 </dialog>
 
 <div class="toast-region" id="toast-region" aria-live="polite"></div>
+<div class="system-popover" id="system-popover" role="dialog" aria-label="System resources" hidden>
+  <header><h3>System resources</h3><button class="pop-close" id="system-popover-close" aria-label="Close">✕</button></header>
+  <div class="pop-row"><span>GPU</span><div class="pop-bar"><span id="pop-gpu-bar"></span></div><b id="pop-gpu">…</b></div>
+  <div class="pop-row"><span>VRAM</span><div class="pop-bar"><span id="pop-vram-bar"></span></div><b id="pop-vram">…</b></div>
+  <div class="pop-row"><span>RAM</span><div class="pop-bar"><span id="pop-ram-bar"></span></div><b id="pop-ram">…</b></div>
+  <div class="pop-row"><span>CPU</span><div class="pop-bar"><span id="pop-cpu-bar"></span></div><b id="pop-cpu">…</b></div>
+  <div class="pop-row"><span>Thermals</span><div class="pop-bar"><span></span></div><b id="pop-thermal">…</b></div>
+  <p class="pop-foot" id="pop-foot">Read-only telemetry from WanGP.</p>
+</div>
+<div class="system-popover" id="help-popover" role="dialog" aria-label="Help" hidden>
+  <header><h3>Help</h3><button class="pop-close" id="help-popover-close" aria-label="Close">✕</button></header>
+  <p class="pop-foot">Keyboard</p>
+  <p class="pop-foot"><b>Tab</b> moves focus · <b>Enter</b> selects · <b>Arrows</b> move a node (Shift = 1 px)</p>
+  <p class="pop-foot"><b>Delete</b> removes the selection · <b>Ctrl+G</b> groups · <b>Ctrl+S</b> saves the workflow</p>
+  <p class="pop-foot"><b>/</b> focuses the search box · <b>Esc</b> closes a popover or clears the selection</p>
+  <p class="pop-foot">Studio drives the running WanGP queue; it never starts a second runtime.</p>
+</div>
 </body>
 </html>

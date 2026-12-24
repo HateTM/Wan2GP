@@ -127,7 +127,7 @@
     const source=setting.custom?(settings.custom_settings||{}):settings;
     return Object.prototype.hasOwnProperty.call(source,setting.key)?source[setting.key]:'';
   }
-  function nativeSettingHtml(setting,params){
+  function legacyNativeSettingHtml(setting,params){
     const id=nativeSettingId(setting.key), value=nativeSettingValue(params,setting), label=setting.label||setting.key;
     const disabled=setting.disabled?' disabled':'';
     if(Array.isArray(setting.choices)&&setting.choices.length){
@@ -139,23 +139,90 @@
     const placeholder=!value&&setting.default!=null?` placeholder="${escapeAttr(setting.default)}"`:'';
     return `<label>${escapeHtml(label)}</label><input id="${id}" type="${type}" value="${escapeAttr(value??'')}"${attrs}${placeholder}${disabled}>`;
   }
+  // Kept as the fallback used only when the shared modules failed to load in
+  // this frame (for example a cached canvas.js against a stale asset set).
+  function legacyNativeSettingsHtml(model,params){
+    const settings=model?.native_settings||[];
+    if(!settings.length)return '<div class="hint">This model has no additional native controls exposed by Wan2GP.</div>';
+    return `<details open><summary>Model-native settings</summary><div class="native-settings">${settings.map(setting=>legacyNativeSettingHtml(setting,params)).join('')}</div><div class="hint">These controls come from the selected model metadata. Empty values keep Wan2GP defaults.</div></details>`;
+  }
+  // 1.7: the model-native block is rendered by the shared schema-driven
+  // renderer (parameter-schema.js + parameter-state.js + controls.js, inlined
+  // into this frame by workflow.js), so Generate and Workflow show the same
+  // control for the same parameter. The element ids keep the historical
+  // `editNative_*` scheme so the per-node update() closures keep working.
+  const NATIVE_ID_PREFIX='editNative_';
+  function nativeDescriptor(setting){return {key:setting.key,label:setting.label||setting.key,type:setting.type,min:setting.min,max:setting.max,step:setting.step};}
+  // Keys the generation node form already owns. Repeating them in the native
+  // block would create two controls for one value, so the block shows only what
+  // WanGP exposes *in addition* to the node fields - exactly like 1.6 did.
+  const NODE_OWNED_KEYS=new Set(['prompt','negative_prompt','resolution','resolution_tier','video_length','num_inference_steps','seed','batch_size','duration_seconds','force_fps']);
+  function nativeSchema(model,params){
+    const P=window.WanGPStudioParameters;if(!P||!model)return null;
+    // defaults:{} keeps the workflow convention "empty control = model default":
+    // the node only stores explicit overrides in params.settings.
+    const schema=P.schemaForModel({model:model,settings:params?.settings||{},defaults:{}});
+    const kept=schema.params.filter(param=>!NODE_OWNED_KEYS.has(param.key));
+    const byKey={};kept.forEach(param=>{byKey[param.key]=param;});
+    const groups=schema.groups.map(group=>({id:group.id,label:group.label,hint:group.hint,params:group.params.filter(param=>!NODE_OWNED_KEYS.has(param.key))})).filter(group=>group.params.length);
+    return {params:kept,byKey:byKey,groups:groups};
+  }
   function nativeSettingsHtml(model,params){
     const settings=model?.native_settings||[];
     if(!settings.length)return '<div class="hint">This model has no additional native controls exposed by Wan2GP.</div>';
-    return `<details open><summary>Model-native settings</summary><div class="native-settings">${settings.map(setting=>nativeSettingHtml(setting,params)).join('')}</div><div class="hint">These controls come from the selected model metadata. Empty values keep Wan2GP defaults.</div></details>`;
+    const Controls=window.WanGPStudioControls,Store=window.WanGPStudioParameterState;
+    const schema=nativeSchema(model,params);
+    if(!Controls||!Store||!schema)return legacyNativeSettingsHtml(model,params);
+    const store=Store.create({settings:params?.settings||{},defaults:{},params:schema.params});
+    return `<details open><summary>Model-native settings</summary><div class="native-settings">${Controls.inspectorMarkup(schema.groups,store,NATIVE_ID_PREFIX)}</div><div class="hint">Ranges, steps and choices come from the model definition. An empty control keeps the model default; nothing is pinned until you set it.</div></details>`;
+  }
+  function resetNativeKeys(host,keys){
+    (keys||[]).forEach(key=>{
+      const body=host.querySelector(`[data-field="${CSS.escape(key)}"] .ctl-body`);if(!body)return;
+      const element=body.querySelector('[data-role="mirror"]')||body.querySelector('[data-key]');if(!element)return;
+      if(element.classList.contains('ctl-switch')){element.setAttribute('aria-checked','false');element.textContent='Off';return;}
+      element.value='';
+      // A range cannot hold "unset": park it at its minimum, which is what an
+      // unset slider renders as anyway, while the empty mirror clears the key.
+      const range=body.querySelector('input[type="range"]');
+      if(range)range.value=range.min||0;
+    });
+  }
+  function bindNativeControls(host,update){
+    host.querySelectorAll('.native-settings [data-key]').forEach(element=>{
+      // Ranges: keep the numeric mirror in step while dragging, commit once on
+      // change. Committing on every input would re-render (and kill the drag).
+      if(element.type==='range')element.addEventListener('input',()=>{const mirror=element.parentNode?.querySelector('[data-role="mirror"]');if(mirror)mirror.value=element.value;});
+      element.addEventListener('change',()=>update());
+    });
+  }
+  function bindNativeResets(host,update){
+    host.querySelectorAll('.native-settings [data-action="reset-field"]').forEach(button=>button.addEventListener('click',()=>{resetNativeKeys(host,[button.dataset.key]);update();}));
+    host.querySelectorAll('.native-settings [data-action="reset-group"]').forEach(button=>button.addEventListener('click',()=>{
+      const keys=[...button.closest('.ctl-section')?.querySelectorAll('[data-action="reset-field"]')||[]].map(item=>item.dataset.key);
+      resetNativeKeys(host,keys);update();
+    }));
   }
   function configSetting(model,key,id,value,placeholder){const setting=(model?.native_settings||[]).find(item=>item.key===key);if(setting?.choices?.length){const choices=setting.choices.some(option=>String(option.value)==='')?setting.choices:[{label:'Wan2GP default',value:''},...setting.choices];return `<label>${escapeHtml(setting.label||key)}</label><select id="${id}">${choices.map(option=>`<option value="${escapeAttr(option.value??'')}" ${String(option.value??'')===String(value??'')?'selected':''}>${escapeHtml(option.label??option.value??'')}</option>`).join('')}</select>`;}return `<label>${escapeHtml(setting?.label||key)}</label><input id="${id}" value="${escapeAttr(value??'')}" placeholder="${escapeAttr(placeholder||'Keep model default')}">`;}
   function readNativeSettings(model,params){
     if(!model)return;
     params.settings=params.settings||{};
+    const host=$('inspector'),P=window.WanGPStudioParameters;
     for(const setting of model.native_settings||[]){
-      const element=$(nativeSettingId(setting.key));if(!element)continue;
-      let value=element.value;
-      if(value===''){const target=setting.custom?(params.settings.custom_settings||{}):params.settings;delete target[setting.key];continue;}
-      if(setting.type==='integer')value=Math.round(Number(value));
-      else if(setting.type==='number')value=Number(value);
+      // A slider renders two inputs; the numeric mirror is the one the user
+      // types in (and the one the range input keeps in sync while dragging).
+      const field=host?.querySelector(`[data-field="${CSS.escape(setting.key)}"]`);
+      // Scoped to .ctl-body: the reset button in the field head also carries
+      // data-key and would otherwise shadow the real control.
+      const body=field?.querySelector('.ctl-body');
+      const element=body?.querySelector('[data-role="mirror"]')||body?.querySelector('[data-key]');
+      if(!element)continue;
+      const raw=element.classList.contains('ctl-switch')?(element.getAttribute('aria-checked')==='true'?'true':'false'):element.value;
+      if(raw===''){const target=setting.custom?(params.settings.custom_settings||{}):params.settings;delete target[setting.key];continue;}
+      const parsed=P?P.coerce(nativeDescriptor(setting),raw):{ok:true,value:raw};
+      if(!parsed.ok)continue;
       const target=setting.custom?(params.settings.custom_settings||(params.settings.custom_settings={})):params.settings;
-      target[setting.key]=value;
+      target[setting.key]=parsed.value;
     }
     if(params.settings.custom_settings&&!Object.keys(params.settings.custom_settings).length)delete params.settings.custom_settings;
   }
@@ -174,7 +241,7 @@
     return {x:minX-pad,y:minY-pad-header,w:maxX-minX+pad*2,h:maxY-minY+pad*2+header};
   }
   function updateGroupGeometry(){graph.groups.forEach(group=>{const element=document.querySelector(`[data-group-id="${CSS.escape(group.id)}"]`),rect=groupRect(group);if(!element||!rect)return;element.style.left=`${rect.x}px`;element.style.top=`${rect.y}px`;element.style.width=`${rect.w}px`;element.style.height=`${rect.h}px`;});}
-  function inputOverrideHint(node,port,label){return incomingEdge(node.id,port)?`<div class="hint connected-hint">${escapeHtml(label||port)} comes from a connected node. This inspector value is only a fallback.</div>`:'';}
+  function inputOverrideHint(node,port,label){return incomingEdge(node.id,port)?`<div class="hint connected-hint"><span class="ctl-status ctl-status-inherited">From node</span>${escapeHtml(label||port)} comes from a connected node. This inspector value is only a fallback.</div>`:'';}
   function parseLoraMultipliers(value){return String(value||'').split(/[|;,\s]+/).map(Number).filter(value=>Number.isFinite(value));}
   function loraValues(params){
     const value=params?.activated_loras;
@@ -296,6 +363,9 @@
       const el=document.createElement('section');el.className=`graph-group ${group.id===selectedGroup?'selected':''}${group.enabled===false?' disabled':''}`;el.dataset.groupId=group.id;el.style.left=`${rect.x}px`;el.style.top=`${rect.y}px`;el.style.width=`${rect.w}px`;el.style.height=`${rect.h}px`;el.style.borderColor=group.color||'#395b78';el.style.background=`${group.color||'#395b78'}24`;
       el.innerHTML=`<div class="group-head" style="background:${escapeAttr(group.color||'#395b78')}66"><span>${escapeHtml(group.title||'Group')}</span><small>${group.enabled===false?'OFF':'GROUP'}</small><button class="group-toggle" data-group-action="toggle" title="${group.enabled===false?'Enable':'Disable'} group">${group.enabled===false?'▶':'⏸'}</button></div>`;
       canvas.appendChild(el);
+      el.tabIndex=0;
+      el.setAttribute('role','group');
+      el.setAttribute('aria-label',`${group.title||'Group'}${group.enabled===false?', disabled':''}`);
       el.querySelector('.group-head').addEventListener('pointerdown',event=>startGroupDrag(event,group,el));
       el.addEventListener('click',event=>{if(!event.target.closest('.group-toggle')){selectGroup(group.id);render();}});
       el.querySelector('.group-toggle').addEventListener('click',event=>{event.stopPropagation();group.enabled=group.enabled===false;render();});
@@ -308,6 +378,11 @@
       const state=executionState.nodes?.[node.id]?.state||'';
       el.innerHTML=`<div class="node-head"><span>${escapeHtml(node.title)}</span><small>${escapeHtml(state||node.type)}</small><button class="node-toggle" data-node-action="toggle" title="${node.enabled===false?'Enable':'Disable'} node">${node.enabled===false?'▶':'⏸'}</button></div><div class="node-body"><span class="badge">${escapeHtml(summary)}</span>${configSummary(node)}${previewHtml(node)}${outputHtml(node)}${params.prompt?`<div>${escapeHtml(String(params.prompt).slice(0,80))}</div>`:''}${params.warning?`<div class="warning">${escapeHtml(params.warning)}</div>`:''}</div><div class="ports"><div class="ports-col">${inPorts.map(port=>portHtml(node,port)).join('')}</div><div class="ports-col">${outPorts.map(port=>portHtml(node,port)).join('')}</div></div>`;
       canvas.appendChild(el);
+      el.tabIndex=0;
+      el.setAttribute('role','group');
+      el.setAttribute('aria-label',`${node.title||node.type}, ${summary}${node.enabled===false?', disabled':''}${selectedNodes.includes(node.id)?', selected':''}`);
+      if(selectedNodes.includes(node.id))el.setAttribute('aria-current','true');
+      bindNodeKeyboard(el,node);
       el.addEventListener('click', event=>{if(!event.target.closest('.port,.node-toggle')){selectNode(node.id,event.shiftKey);selectedEdge=null;render();}});
       el.querySelector('.node-head').addEventListener('pointerdown', event=>startNodeDrag(event,node,el));
       el.querySelector('.node-toggle').addEventListener('click',event=>{event.stopPropagation();node.enabled=node.enabled===false;render();});
@@ -317,11 +392,87 @@
         // Some embedded browsers deliver the click but omit pointerdown on
         // sandboxed srcdoc content. Keep click as a deduplicated fallback.
         port.addEventListener('click',event=>{if(port.dataset.pointerHandled){delete port.dataset.pointerHandled;return;}portDown(event,node,port);});
+        bindPortKeyboard(port,node);
       });
     });
     requestAnimationFrame(drawEdges); renderInspector();
   }
-  function portHtml(node,port){const c=typeClass(port.type);return `<div class="port ${port.direction}" data-node="${escapeAttr(node.id)}" data-port="${escapeAttr(port.name)}" data-type="${escapeAttr(port.type)}"><span class="dot ${c}"></span><span>${escapeHtml(port.label||port.name)}</span></div>`;}
+  function portHtml(node,port){
+    const c=typeClass(port.type);
+    const direction=port.direction==='in'?'Input':'Output';
+    const label=`${direction} port ${port.label||port.name} (${port.type})`;
+    return `<button type="button" class="port ${port.direction}" data-node="${escapeAttr(node.id)}" data-port="${escapeAttr(port.name)}" data-type="${escapeAttr(port.type)}" aria-label="${escapeAttr(label)}"><span class="dot ${c}" aria-hidden="true"></span><span>${escapeHtml(port.label||port.name)}</span></button>`;
+  }
+  function focusNode(id){
+    if(!id)return;
+    requestAnimationFrame(()=>{
+      const element=document.querySelector(`[data-node-id="${CSS.escape(String(id))}"]`);
+      if(element)element.focus();
+    });
+  }
+  function moveSelection(dx,dy){
+    selectedNodes.forEach(id=>{
+      const item=nodeById(id);if(!item)return;
+      item.position.x=Math.max(0,item.position.x+dx);
+      item.position.y=Math.max(0,item.position.y+dy);
+      const element=document.querySelector(`[data-node-id="${CSS.escape(String(id))}"]`);
+      if(element){element.style.left=`${item.position.x}px`;element.style.top=`${item.position.y}px`;}
+    });
+    updateGroupGeometry();drawEdges();renderInspector();
+  }
+  // Keyboard contract for one node: Enter/Space selects, arrows move, Delete
+  // removes (focus jumps to the nearest remaining node), Escape clears.
+  function bindNodeKeyboard(element,node){
+    element.addEventListener('keydown',event=>{
+      if(event.target!==element)return;
+      const step=event.shiftKey?1:10;
+      if(event.key==='Enter'||event.key===' '){
+        event.preventDefault();
+        selectNode(node.id,event.shiftKey);selectedEdge=null;render();focusNode(node.id);
+        return;
+      }
+      if(/^Arrow(Left|Right|Up|Down)$/.test(event.key)){
+        event.preventDefault();
+        if(!selectedNodes.includes(node.id))selectNode(node.id,false);
+        const dx=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;
+        const dy=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;
+        moveSelection(dx,dy);
+        return;
+      }
+      if(event.key==='Delete'||event.key==='Backspace'){
+        event.preventDefault();event.stopPropagation();
+        const targets=new Set(selectedNodes.length?selectedNodes:[node.id]);
+        const order=graph.nodes.map(item=>item.id);
+        const index=order.indexOf(node.id);
+        const nextId=order.slice(index+1).concat(order.slice(0,index)).find(id=>!targets.has(id));
+        // deleteSelection() works on the current selection, so a focused but
+        // unselected node has to become the selection first.
+        if(!selectedNodes.length)selectNode(node.id,false);
+        deleteSelection();
+        focusNode(nextId);
+        return;
+      }
+      if(event.key==='Escape'){
+        event.preventDefault();pending=null;selectedEdge=null;selectNode(null);render();
+      }
+    });
+  }
+  // Keyboard connection: Enter on a port starts (output) or completes (input)
+  // a link; after starting, focus jumps to the first compatible input port.
+  function bindPortKeyboard(port,node){
+    port.addEventListener('keydown',event=>{
+      if(event.key!=='Enter'&&event.key!==' ')return;
+      event.preventDefault();event.stopPropagation();
+      portDown(event,node,port);
+      if(pending&&pending.type){
+        const candidate=[...document.querySelectorAll('.port.in')].find(el=>compatible(pending.type,el.dataset.type));
+        if(candidate){candidate.focus();$('status').textContent=`Connecting ${pending.type}: press Enter on the target port (Esc cancels).`;return;}
+        $('status').textContent='No compatible input port on the canvas (Esc cancels).';
+        return;
+      }
+      focusNode(node.id);
+    });
+  }
   function drawEdges(){
     const svg=$('edges'), viewport=$('viewport'), rect=viewport.getBoundingClientRect(); svg.innerHTML=''; svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);
     graph.edges.forEach(edge=>{const a=findPortElement(edge.source.node,edge.source.port),b=findPortElement(edge.target.node,edge.target.port);if(!a||!b)return;const p1=center(a),p2=center(b),dx=Math.max(45,Math.abs(p2.x-p1.x)*.45);const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',`M ${p1.x} ${p1.y} C ${p1.x+dx} ${p1.y}, ${p2.x-dx} ${p2.y}, ${p2.x} ${p2.y}`);path.setAttribute('class',`edge ${typeClass(edge.type)}${edge.id===selectedEdge?' selected':''}`);path.style.pointerEvents='stroke';path.dataset.edgeId=edge.id;path.addEventListener('pointerdown',event=>{event.stopPropagation();selectNode(null);selectedEdge=edge.id;pending=null;render();});svg.appendChild(path);});
@@ -439,9 +590,15 @@
     }
 
     if(['input_image','input_video','input_audio','input_mask_image','input_mask_video','load_media'].includes(node.type)){
-      host.innerHTML=title+`<label>Runtime input slot</label><input id="editSlot" type="number" min="0" value="${escapeAttr(p.slot??0)}"><div class="hint">This node reads the corresponding file from the runtime input list.</div>`;
-      const update=()=>{node.title=$('editTitle').value;p.slot=Math.max(0,Number($('editSlot').value||0));render();};
-      bind(['editTitle','editSlot'],update);return;
+      const mediaKind=node.type==='input_video'||node.type==='input_mask_video'?'video':node.type==='input_audio'?'audio':'image';
+      const currentPath=String(p.path||'');
+      const fileName=currentPath?currentPath.split(/[\\/]/).filter(Boolean).pop():'';
+      host.innerHTML=title+`<label>Media file</label><div class="media-row"><input id="editMediaPath" value="${escapeAttr(fileName)}" placeholder="No file selected" readonly><button id="editMediaPick" data-action="pick-media" class="primary">Choose file...</button><button id="editMediaClear" data-action="clear-media" ${currentPath?'':'disabled'}>Clear</button></div><div class="hint">${currentPath?escapeHtml(currentPath):'Pick an image, video or audio file. It is uploaded into this Studio session and saved with the workflow.'} Set the generation node\u2019s <b>Input mode</b> to Reference image, Reference video, Control video or Continue video to say how Wan2GP uses it.</div><label>Or runtime input slot</label><input id="editSlot" type="number" min="0" value="${escapeAttr(p.slot??0)}" ${currentPath?'disabled':''}><div class="hint">${currentPath?'A selected file wins; the runtime slot is used only when the workflow is called through the API.':'Reads the file supplied by the API call instead of the workflow.'}</div>`;
+      const update=()=>{node.title=$('editTitle').value;if(!String(p.path||'')&&$('editSlot'))p.slot=Math.max(0,Number($('editSlot').value||0));render();};
+      bind(['editTitle','editSlot'],update);
+      $('editMediaPick')?.addEventListener('click',()=>window.parent.postMessage({type:'WAN2GP_WORKFLOWS_V2',action:'pick_media',node_id:node.id,kind:mediaKind},'*'));
+      $('editMediaClear')?.addEventListener('click',()=>{delete p.path;delete p.media_id;render();});
+      return;
     }
 
     if(node.type==='mask_editor'){
@@ -570,7 +727,7 @@
       const nativeControls=(model?.native_settings||[]).map(setting=>nativeSettingId(setting.key));
       const update=()=>{node.title=$('editTitle').value;const previousModel=p.model_type;const previousLoras=readLoraControls(host);if(previousModel)saveLoraState(p,previousModel,previousLoras.values,previousLoras.multipliers);p.model_type=$('editModel').value;const modelChanged=previousModel!==p.model_type;if(modelChanged){p.settings_by_model=p.settings_by_model||{};if(previousModel)p.settings_by_model[previousModel]=clone(p.settings||{});p.settings=clone(p.settings_by_model[p.model_type]||{});const nextLoras=loraState(p,p.model_type);p.activated_loras=nextLoras.activated_loras;p.loras_multipliers=nextLoras.loras_multipliers;delete p.resolution;delete p.resolution_tier;delete p.steps;delete p.num_inference_steps;p.source_mode='auto';modelDefaults(p,modelById(p.model_type));}if($('editPrompt')&&!promptConnected)p.prompt=$('editPrompt').value;if($('editNegative'))p.negative_prompt=$('editNegative').value;p.seed=$('editSeed').value===''?-1:Number($('editSeed').value);if($('editFrames'))p.video_length=$('editFrames').value===''?'':Number($('editFrames').value);if($('editFramePositions'))p.frame_positions=$('editFramePositions').value.trim();if($('editSteps')){if($('editSteps').value===''){p.steps='';p.num_inference_steps='';}else{p.steps=Number($('editSteps').value);p.num_inference_steps=p.steps;}}if($('editSourceMode'))p.source_mode=$('editSourceMode').value;if($('editResolution')){p.resolution_tier=$('editResolution').value||'720p';delete p.resolution;}if($('editAspectRatio')){const ratio=$('editAspectRatio').value;if(ratio)p.aspect_ratio=ratio;else delete p.aspect_ratio;}if(!modelChanged)readNativeSettings(modelById(p.model_type),p);if(!modelChanged){const currentLoras=readLoraControls(host);p.activated_loras=currentLoras.values;p.loras_multipliers=currentLoras.multipliers;saveLoraState(p,p.model_type,currentLoras.values,currentLoras.multipliers);}render();};
       const addLoraUrl=()=>{const input=$('editLoraUrl'),value=String(input?.value||'').trim();if(!value)return;if(!isRemoteLora(value)){input.setCustomValidity('Use an http:// or https:// LoRA URL.');input.reportValidity();return;}const current=readLoraControls(host);if(!current.values.includes(value))current.values.push(value),current.multipliers=current.multipliers?`${current.multipliers}|1`:'1';p.activated_loras=current.values;p.loras_multipliers=current.multipliers;saveLoraState(p,p.model_type,current.values,current.multipliers);render();};
-      bind(['editTitle','editModel','editPrompt','editNegative','editSeed','editFrames','editFramePositions','editSteps','editSourceMode','editResolution','editAspectRatio',...nativeControls],update);$('editModelBase')?.addEventListener('change',()=>{const base=$('editModelBase').value,finetunes=modelsForBase(models,base),next=finetunes[0],modelSel=$('editModel');if(!next){modelSel.value='';update();return;}modelSel.innerHTML=`<option value="">Select compatible model</option>${finetunes.map(item=>`<option value="${escapeAttr(item.model_type)}" ${item.model_type===next.model_type?'selected':''}>${escapeHtml(modelLabel(item))}</option>`).join('')}`;update();});$('editModelSearch')?.addEventListener('input',event=>{const query=event.target.value.toLowerCase();host.querySelectorAll('#editModel option').forEach(option=>{option.hidden=Boolean(query&&!option.textContent.toLowerCase().includes(query));});});$('editRaw')?.addEventListener('change',()=>{rawSettings();render();});host.querySelectorAll('[data-lora-name],[data-lora-strength]').forEach(element=>element.addEventListener('change',event=>{if(event.target.matches('[data-lora-name]')){const strength=host.querySelector(`[data-lora-strength="${CSS.escape(event.target.dataset.loraName)}"]`);if(strength)strength.disabled=!event.target.checked;}update();}));$('editLoraSearch')?.addEventListener('input',event=>{const query=event.target.value.toLowerCase();host.querySelectorAll('[data-lora-row]').forEach(row=>{row.style.display=row.dataset.loraRow.includes(query)?'grid':'none';});});$('editAddLoraUrl')?.addEventListener('click',addLoraUrl);$('editLoraUrl')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addLoraUrl();}});return;
+      bind(['editTitle','editModel','editPrompt','editNegative','editSeed','editFrames','editFramePositions','editSteps','editSourceMode','editResolution','editAspectRatio',...nativeControls],update);bindNativeControls(host,update);bindNativeResets(host,update);$('editModelBase')?.addEventListener('change',()=>{const base=$('editModelBase').value,finetunes=modelsForBase(models,base),next=finetunes[0],modelSel=$('editModel');if(!next){modelSel.value='';update();return;}modelSel.innerHTML=`<option value="">Select compatible model</option>${finetunes.map(item=>`<option value="${escapeAttr(item.model_type)}" ${item.model_type===next.model_type?'selected':''}>${escapeHtml(modelLabel(item))}</option>`).join('')}`;update();});$('editModelSearch')?.addEventListener('input',event=>{const query=event.target.value.toLowerCase();host.querySelectorAll('#editModel option').forEach(option=>{option.hidden=Boolean(query&&!option.textContent.toLowerCase().includes(query));});});$('editRaw')?.addEventListener('change',()=>{rawSettings();render();});host.querySelectorAll('[data-lora-name],[data-lora-strength]').forEach(element=>element.addEventListener('change',event=>{if(event.target.matches('[data-lora-name]')){const strength=host.querySelector(`[data-lora-strength="${CSS.escape(event.target.dataset.loraName)}"]`);if(strength)strength.disabled=!event.target.checked;}update();}));$('editLoraSearch')?.addEventListener('input',event=>{const query=event.target.value.toLowerCase();host.querySelectorAll('[data-lora-row]').forEach(row=>{row.style.display=row.dataset.loraRow.includes(query)?'grid':'none';});});$('editAddLoraUrl')?.addEventListener('click',addLoraUrl);$('editLoraUrl')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();addLoraUrl();}});return;
     }
 
     host.innerHTML=title+`<details><summary>Advanced native settings</summary><textarea id="editRaw">${escapeHtml(JSON.stringify(p.settings||{},null,2))}</textarea></details><div class="hint">${escapeHtml(node.type)} has no model selector. Its ports define the valid connections.</div>`;
@@ -609,6 +766,16 @@
       window.parent.postMessage({type:'WAN2GP_WORKFLOWS_V2', action:'graph', request_id:data.request_id, graph:current}, '*');
     }
     if (data.action === 'rename_graph') graph.name = data.name;
+    if (data.action === 'media_selected') {
+      const mediaNode=nodeById(data.node_id);
+      if(mediaNode){
+        mediaNode.params=mediaNode.params||{};
+        if(data.path){mediaNode.params.path=String(data.path);mediaNode.params.media_id=String(data.media_id||'');}
+        else{delete mediaNode.params.path;delete mediaNode.params.media_id;}
+        render();
+      }
+      return;
+    }
     if (data.action === 'add_media') addMediaNode(data.kind, data.path);
     if (data.action === 'load_graph') {
       graph = data.graph || graph;

@@ -103,7 +103,6 @@
   $("plugins-refresh").addEventListener("click", refresh);
   window.WanGPStudioPlugins = { activate, refresh, load };
   if (location.hash === "#plugins") S.setView("plugins");
-})();
 
   function renderHistory(entries) {
     const host = document.getElementById("plugins-history");
@@ -123,3 +122,4 @@
   function loadHistory() {
     S.api("api/plugins/health/history").then((payload) => renderHistory(payload.history)).catch(() => {});
   }
+})();
