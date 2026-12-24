@@ -308,6 +308,12 @@ def get_video_real_fps(video_path):
 
 def get_video_frame(file_name: str, frame_no: int, return_last_if_missing: bool = False, target_fps = None,  return_PIL = True) -> torch.Tensor:
     """Extract nth frame from video as PyTorch tensor normalized to [-1, 1]."""
+    if isinstance(file_name, Image.Image):
+        # A guide can already be a decoded image: it is its own frame, so there is
+        # nothing to probe or decode, and probing a PIL object raises TypeError.
+        if return_PIL:
+            return file_name
+        return torch.from_numpy(np.array(file_name.convert("RGB"), dtype=np.uint8)).permute(2, 0, 1).float().div_(127.5).sub_(1.0)
     metadata = probe_video_stream_metadata(file_name)
     if metadata is not None and (metadata["needs_sar_fix"] or metadata["needs_tonemap"] or parse_virtual_media_path(file_name) is not None):
         fps_float = metadata["fps_float"] if metadata["fps_float"] > 0 else float(metadata["fps"] or 1)

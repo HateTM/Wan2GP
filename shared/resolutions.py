@@ -389,6 +389,13 @@ def resolve_model_switch_resolution(source_resolution, target_model_def, enable_
     return resolve_resolution_choices(source_resolution, target_model_def, enable_4k_resolutions, block_size)[1]
 
 
+def ensure_resolution_selection(resolution_choices, current_resolution_choice):
+    """A resolution dropdown needs a value that exists in its choices, so fall back to the first one."""
+    if current_resolution_choice is not None:
+        return current_resolution_choice
+    return resolution_choices[0][1] if resolution_choices else None
+
+
 def group_resolution_choices(resolution_choices, selected_resolution):
     grouped_resolutions = {}
     for resolution in resolution_choices:

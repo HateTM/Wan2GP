@@ -52,9 +52,20 @@ def normalize_prompt_enhancer_speculative_decoding(value: Any) -> int | str | di
         return PROMPT_ENHANCER_SPECULATIVE_DECODING_DEFAULT
 
 
+def speculative_method_from_label(method):
+    """Accept a dropdown label such as 'Auto [+0 to ~1 GiB VRAM]' as well as a method name."""
+    text = str(method or "").strip().lower()
+    if text in SPECULATIVE_METHOD_LABELS:
+        return text
+    for name, label in SPECULATIVE_METHOD_LABELS.items():
+        if text.startswith(label.lower()):
+            return name
+    return text
+
+
 def speculative_decoding_config(method, tokens=None):
     """The saved setting. tokens None (or SPECULATIVE_AUTO_TOKENS): the draft count is automatic, chosen when the model loads (resolve_prompt_enhancer_speculative_decoding)."""
-    method = str(method).lower()
+    method = speculative_method_from_label(method)
     if method not in SPECULATIVE_METHOD_LABELS:
         raise ValueError(f"Unknown speculative decoding method: {method}")
     if method in SPECULATIVE_MAX_TOKENS and tokens not in (None, SPECULATIVE_AUTO_TOKENS):

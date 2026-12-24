@@ -19,6 +19,7 @@ from shared.mcp.config import DEFAULT_PORT, server_port
 from shared.gradio.form_sync import GradioForm
 from shared.gradio.app_icons import icon as app_icon
 from shared.utils.form_sync import Saved
+from shared.utils.setting_values import choice_value
 from shared.deepy.config import DEEPY_VOICE_LANGUAGE_KEY, deepy_voice_language_choices, normalize_deepy_voice_language
 from shared.deepy.assets import WHISPER_MODEL_CHOICES, WHISPER_MODEL_KEY
 from shared.deepy.voice import VOICE_MODE_KEY, VOICE_MODE_CHOICES, voice_mode
@@ -1543,6 +1544,9 @@ class ConfigTabPlugin(WAN2GPPlugin):
         if not show_all_model_filter_choice and new_server_config.get(model_dropdowns.MODEL_OUTPUT_FILTER_CONFIG_KEY) == model_dropdowns.MODEL_OUTPUT_FILTER_ALL:
             new_server_config[model_dropdowns.MODEL_OUTPUT_FILTER_CONFIG_KEY] = model_dropdowns.get_model_output_filter_for_model_type(self._get_dropdown_deps(), state["model_type"])
 
+        for kernel_key, kernel_choices in (("kernel_precision", kernel_policy.CHOICES), ("int8_kernels", int8_backend.CHOICES), ("fp8_kernels", fp8_backend.CHOICES)):
+            if kernel_key in new_server_config:
+                new_server_config[kernel_key] = choice_value(kernel_choices, new_server_config[kernel_key])
         updates = {key: value for key, value in new_server_config.items() if key not in old_server_config or value != old_server_config[key]}
         if gen_in_progress and processor_memory.config_values(old_server_config) != processor_memory.config_values(new_server_config):
             raise gr.Error("Wait for the current generation to finish before changing Postprocessor VRAM Usage.")

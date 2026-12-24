@@ -6,6 +6,16 @@ import gradio as gr
 from gradio.blocks import Block, convert_component_dict_to_list
 
 from shared.utils.form_sync import FormConflict, Saved
+from shared.utils.setting_values import choice_value
+
+
+def normalise_field_values(components, indices, values):
+    """Replace a dropdown label with its stored value; every other position keeps its value and the length is unchanged."""
+    values = list(values)
+    for component, index in zip(components, indices):
+        if index < len(values):
+            values[index] = choice_value(getattr(component, "choices", None), values[index])
+    return values
 
 
 class GradioForm:
@@ -82,6 +92,8 @@ class GradioForm:
         indices = [inputs.index(component) for component in self.components]
 
         def submit(baseline, *args):
+            # A dropdown can report its display label instead of the stored value.
+            args = normalise_field_values(self.components, indices, args)
             local = {key: args[index] for key, index in zip(self.keys, indices)}
             baseline = json.loads(baseline)
             submitted = local

@@ -162,10 +162,10 @@ QWEN35_VARIANT_SPECS = {
         "text_repo": None,
         "text_required_files": [],
         "gguf_repo": "YokaiOfDusk/Qwen3.8-9b-distil-ru",
-        "text_gguf_q8_filename": QWEN38_9B_DISTIL_RU_GGUF_FILENAME,
+        "text_gguf_filename": QWEN38_9B_DISTIL_RU_GGUF_FILENAME,
         "vision_filename": QWEN35_VISION_FILENAME,
         "vision_shared": True,  # the Qwen3.5-9B vision tower resolves from the Qwen3_5_9B_Abliterated folder
-        "backend": "gguf_q8",
+        "backend": "gguf",
         "tie_word_embeddings": False,
         "supports_mtp": True,
         "mtp_speculative_tokens": 2,

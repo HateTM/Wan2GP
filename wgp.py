@@ -92,6 +92,7 @@ from shared.utils import notification_sound
 from shared.utils.setting_names import settings_error
 from shared.utils import generation_overrides
 from shared.utils.loras_mutipliers import preparse_loras_multipliers, parse_loras_multipliers
+from shared.utils.setting_values import choice_flag, choice_value
 from shared.utils.utils import convert_tensor_to_image, convert_video_tensor_to_uint8_chunked, save_image, get_video_info, get_video_real_fps, get_file_creation_date, convert_image_to_video, calculate_new_dimensions, convert_image_to_tensor, calculate_dimensions_and_resize_image, rescale_and_crop, get_video_frame, resize_and_remove_background, rgb_bw_to_rgba_mask, image_editor_layer_to_rgb_mask, to_rgb_tensor, get_resampled_video_transparent, get_video_summary_extras
 from shared.utils.utils import calculate_new_dimensions, get_outpainting_dims, get_outpainting_frame_location, get_outpainting_full_area_dimensions, resolve_outpainting_dims
 from shared.utils.utils import has_video_file_extension, has_image_file_extension, has_audio_file_extension, has_mesh_file_extension, has_world_file_extension, has_app_file_extension, MESH_IMPORT_EXTENSIONS, guide_to_float, guide_mask_to_float
@@ -1193,6 +1194,21 @@ def parse_custom_sigmas(value, phases):
     return schedules
 
 
+def resolve_skip_steps_threshold(raw_value, choices=None):
+    """Return the numeric step-skipping threshold; the dropdown can deliver its own display label."""
+    try:
+        return float(raw_value)
+    except (TypeError, ValueError):
+        pass
+    for label, choice_value in choices or []:
+        if str(raw_value) == str(label) or str(raw_value) == str(choice_value):
+            try:
+                return float(choice_value)
+            except (TypeError, ValueError):
+                return None
+    return None
+
+
 def validate_settings(state, model_type, single_prompt, inputs, silent=False):
     def err(error=""):
         error = str(error or "")
@@ -1505,7 +1521,11 @@ def validate_settings(state, model_type, single_prompt, inputs, silent=False):
     if model_def.get("first_block_cache", False): supported_cache_types.add("first_block")
     if skip_steps_cache_type not in supported_cache_types:
         return err(f"This model does not support step-skipping type '{skip_steps_cache_type}'.")
-    if skip_steps_cache_type == "first_block" and float(skip_steps_multiplier) not in model_def["first_block_cache_thresholds"]:
+    if skip_steps_multiplier is not None:
+        skip_steps_threshold = resolve_skip_steps_threshold(skip_steps_multiplier, model_def.get("skip_steps_multiplier_choices"))
+        if skip_steps_threshold is not None:
+            skip_steps_multiplier = inputs["skip_steps_multiplier"] = skip_steps_threshold
+    if skip_steps_cache_type == "first_block" and skip_steps_multiplier not in model_def.get("first_block_cache_thresholds", ()):
         return err(f"Unsupported First Block Cache threshold '{skip_steps_multiplier}'.")
     if not model_def.get("lock_inference_steps", False) and model_type in ["ltxv_13B"] and num_inference_steps < 20:
         return err("The minimum number of steps should be 20")
@@ -3590,6 +3610,7 @@ def fix_settings(model_type, ui_defaults, min_settings_version = 0):
         if settings_version < 2.26:
             if not "K" in video_prompt_type: video_prompt_type = video_prompt_type.replace("I", "KI")
     if remove_background_images_ref is not None:
+        remove_background_images_ref = choice_flag(remove_background_images_ref)
         ui_defaults["remove_background_images_ref"] = remove_background_images_ref
 
     ui_defaults["video_prompt_type"] = video_prompt_type
@@ -5969,7 +5990,9 @@ def format_media_info(file_name, configs):
                 if video_skip_steps_cache_type in ("tea", "mag"):
                     video_skip_steps_cache += f" x{video_skip_steps_multiplier}"
                 elif video_skip_steps_cache_type == "first_block":
-                    video_skip_steps_cache += f" (threshold {float(video_skip_steps_multiplier):g})"
+                    video_skip_steps_threshold = resolve_skip_steps_threshold(video_skip_steps_multiplier)
+                    if video_skip_steps_threshold is not None:
+                        video_skip_steps_cache += f" (threshold {video_skip_steps_threshold:g})"
                 if video_skip_steps_cache_start_step_perc >0:  video_skip_steps_cache += f", Start from {video_skip_steps_cache_start_step_perc}%"
                 values += [ video_skip_steps_cache ]
                 labels += [ "Skip Steps" ]
@@ -7383,7 +7406,7 @@ def resolve_prompt_enhancer_settings(model_type, model_def, prompt_enhancer_mode
 
 def exec_prompt_enhancer_engine(state, model_type, model_def, prompt_enhancer_modes, original_prompts, image_start, original_image_refs, is_image, audio_only, seed, progress, override_profile, send_cmd = None, tools = None, enhancer_kwargs = None, alt_prompts = None, alt_prompt_inherits_prompt_paragraphs = False):
     global enhancer_offloadobj
-    assistant_mode = "A" in prompt_enhancer_modes
+    assistant_mode = "A" in str(prompt_enhancer_modes or "") and " " not in str(prompt_enhancer_modes or "").strip()  # a dropdown label contains spaces
     if assistant_mode:
         return _deepy.run_assistant_prompt_turn(state, model_def, prompt_enhancer_modes, original_prompts, seed, override_profile=override_profile, send_cmd=send_cmd, tools=tools)
 
@@ -7515,6 +7538,13 @@ def enhance_prompt(state, prompt, alt_prompt, prompt_enhancer, multi_images_gen_
     model_type = get_state_model_type(state)
     inputs = get_model_settings(state, model_type)
     model_def = get_model_def(model_type)
+    enhancer_choices, enhancer_default, _enhancer_def = get_prompt_enhancer_choices(model_def, model_def.get("audio_only", False), inputs["image_mode"], include_disabled=True, video_prompt_type=inputs["video_prompt_type"], inputs=inputs)
+    enhancer_values = [value for _label, value in enhancer_choices]
+    requested_enhancer = str(prompt_enhancer or "")
+    resolved_enhancer = choice_value(enhancer_choices, requested_enhancer)
+    if resolved_enhancer not in enhancer_values:
+        resolved_enhancer = prompt_enhancer_chaining.normalize_choice(requested_enhancer, enhancer_values, enhancer_default)
+    prompt_enhancer = prompt_enhancer_chaining.with_thinking(resolved_enhancer, "K" in requested_enhancer and bool(resolved_enhancer))
     original_prompts = inputs["prompt"]
 
     if not model_def.get("skip_prompt_template", False):
@@ -7981,6 +8011,7 @@ def generate_media(
             image_mask = None
 
     if model_def.get("no_background_removal", False): remove_background_images_ref = 0
+    remove_background_images_ref = choice_flag(remove_background_images_ref)
     
     base_model_type = get_base_model_type(model_type)
     model_handler = get_model_handler(base_model_type)
@@ -12782,7 +12813,7 @@ def resolution_mp_label(resolution):
 
 
 def sync_resolution_mp(state, resolution):
-    if resolution is None:
+    if not resolution_utils.is_resolution_value(resolution or ""):
         return gr.update(), gr.update()
     model_def = get_model_def(get_state_model_type(state))
     choices, _ = get_resolution_choices(resolution, model_def)
@@ -13825,6 +13856,9 @@ def generate_media_tab(update_form = False, state_dict = None, ui_defaults = Non
                 else:
                     resolution_choices, current_resolution_choice = get_resolution_choices(current_resolution_choice, model_def)
                     available_groups, selected_group_resolutions, selected_group = resolution_utils.group_resolution_choices(resolution_choices, current_resolution_choice)
+                    if not audio_only:
+                        # Never leave the selector empty: a model limit or a stale saved size can reject the saved value.
+                        current_resolution_choice = resolution_utils.ensure_resolution_selection(selected_group_resolutions, current_resolution_choice)
                 picker_mode = "presets" if model_def.get("lock_resolutions") else state_dict.get("resolution_picker_mode", server_config.get("resolution_picker_mode", "presets"))
                 mp_resolution = current_resolution_choice or selected_group_resolutions[0][1]
                 mp_values = resolution_utils.megapixel_controls(mp_resolution, selected_group_resolutions if audio_only else resolution_choices, model_def, server_config.get("enable_4k_resolutions", 0) == 1)
