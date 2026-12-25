@@ -8,7 +8,7 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > The legacy vanilla UI remains available during transition at `/studio/legacy/` (served with `<base href="/studio/">`
 > and `/studio/assets/*` fallback to `web/assets/`), and rollback tag `studio-v1.8-legacy` points to the pre-SPA state.
 > Deleting legacy `web/index.html`, `web/assets/*`, `workflow_compat.py` and `/api/workflow/*` is intentionally deferred
-> until user acceptance and real GPU acceptance (`scripts/gpu_acceptance.py`), as required by the plan.
+> until user acceptance and real GPU acceptance (`plugins/wan2gp_studio/scripts/gpu_acceptance.py`), as required by the plan.
 > Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard.
 > Stage 2 delivers **Generate**: the parameter triad on `native_settings` (built without `wan2gp-wanflow-ui`, including
 > model `custom_settings` dropdowns and `prompt_enhancer` choices), `Modified` / `From node` / `Not supported` states,
@@ -54,7 +54,7 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > and post-GC JS heap: cold Generate ~106 MiB RSS / 9.5 MiB heap with zero WebGL canvases (plan target 120–180 MiB);
 > Workflow with 30 nodes ~125 MiB RSS / 9.5 MiB heap, zero iframes and no per-node ParameterForm (target 140–220 MiB);
 > Media Center with 2400 items keeps 30 DOM cards and an unchanged 9.5 -> 9.5 MiB heap across far scroll ranges.
-> Real GPU generation acceptance (`scripts/gpu_acceptance.py`) and deletion of legacy files remain gated on model weights
+> Real GPU generation acceptance (`plugins/wan2gp_studio/scripts/gpu_acceptance.py`) and deletion of legacy files remain gated on model weights
 > on disk (CUDA works and exposes an RTX 5070 Ti 12 GB, but checkpoint folders are currently empty) and user sign-off.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
@@ -149,7 +149,7 @@ Run the suites with the repo venv:
 - `env_uv/Scripts/python.exe -m pytest plugins/plugin_manager/tests -q` (version-compare and update fork-guard regressions for `shared/utils/plugins.py`)
 - `env_uv/Scripts/python.exe -m pytest plugins/wan2gp-wanflow-ui/tests -q` (the vendored WanFlow UI fork against current WanGP). CI runs the CPU-safe subset: the graph-runner modules import mmgp, which needs a CUDA-enabled torch, so `tests/cuda_gate.py` skips them only when CUDA is genuinely unavailable - with CUDA present a broken import fails the run instead of hiding behind a skip. A GPU workstation runs the full suite and remains the acceptance gate.
 - `python -m playwright install chromium && python -m pytest plugins/wan2gp_studio/e2e -q` (browser tests in `e2e/`: a real uvicorn server + headless Chromium assert the gallery page-store bounds, scroll-back refetch, upload queue and filters). The separate `Studio E2E` workflow runs them on every Studio change; `WANFLOW_REQUIRE_CUDA=1 python -m pytest plugins/wan2gp-wanflow-ui/tests -q` is the strict GPU acceptance gate.
-- `python scripts/gpu_acceptance.py` — end-to-end GPU acceptance against the live API: run 1 cancels mid-denoise, runs 2–3 switch models back and forth, VRAM must return to the baseline; non-zero exit code on any failed checkpoint.
+- `python plugins/wan2gp_studio/scripts/gpu_acceptance.py` — end-to-end GPU acceptance against the live API: run 1 cancels mid-denoise, runs 2–3 switch models back and forth, VRAM must return to the baseline; non-zero exit code on any failed checkpoint.
 
 - The core CI job installs pinned test dependencies, including `diffusers==0.36.0` — `shared.utils` imports it at package init, so a missing diffusers fails at collection.
 - Tests that need the optional WanFlow UI plugin skip when it is absent. The `studio-integration` job clones the plugin from the repository variables `WANFLOW_UI_REPO` (git URL) and `WANFLOW_UI_REF` (default `main`), sets `WANFLOW_UI_REQUIRED=1`, and then a missing WanFlow import fails the run instead of silently skipping. Set both variables under Settings → Secrets and variables → Actions → Variables to enable it.
