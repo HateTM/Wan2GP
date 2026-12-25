@@ -48,9 +48,10 @@ function RuntimePill() {
       ? `WanGP · session ${health.data?.session ?? "?"}`
       : "WanGP unavailable";
   return (
-    <span className="runtime-pill" title={health.error ? String(health.error) : "WanGP WebUI runtime"}>
+    <span className="runtime-pill" title={health.error ? String(health.error) : `WanGP WebUI runtime · Studio ${health.data?.version ?? ""}`}>
       <i className={ok ? "dot-ok" : "dot-bad"} />
       {text}
+      {health.data?.version ? <small className="muted" data-testid="topbar-plugin-version"> · v{health.data.version}</small> : null}
     </span>
   );
 }

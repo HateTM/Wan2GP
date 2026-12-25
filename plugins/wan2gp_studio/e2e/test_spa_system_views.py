@@ -95,6 +95,9 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         expect(page.get_by_test_id("settings-plugin-version")).not_to_be_empty()
         expect(page.get_by_test_id("settings-api-url")).to_contain_text("/studio/api/")
         expect(page.get_by_test_id("settings-open-wangp")).to_have_attribute("href", "/")
+        classic_href = page.get_by_test_id("settings-open-classic-studio").get_attribute("href")
+        assert classic_href and classic_href.endswith("/studio/legacy/"), f"Unexpected classic link {classic_href}"
+        expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.0.0")
         expect(page.locator("#settings-registry-table, [data-testid='settings-registry-table'] tbody tr").first).to_be_visible()
         page.get_by_test_id("settings-licenses-toggle").click()
         expect(page.get_by_test_id("license-text")).to_contain_text("Apache", timeout=10000)

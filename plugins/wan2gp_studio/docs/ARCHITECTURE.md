@@ -1,6 +1,50 @@
 # WanGP Studio — архитектура
 
-**Дата фиксации:** 2026-12-24.
+> **Актуализация на 2026-12-25 — Studio 2.0.0 (React SPA):**
+> Ниже основная часть документа сохранена как описание ванильной Studio 1.8 (теперь legacy). После этапов 1–7 плана
+> `docs/superpowers/plans/2026-12-25-studio-spa-react-pose-camera-plan.md` действует новая конфигурация:
+>
+> - **Версия:** `2.0.0` (синхронно в `plugin_info.json`, `plugin.py`, топбаре SPA и `SettingsView`).
+> - **Точки входа:** `/studio/` отдаёт собранный React 19 + TypeScript SPA (`web/spa/index.html` с инъекцией
+>   `<meta name="studio-api-base" content="<root_path>/api/">`, статика на `/studio/assets/<hash>`). Прежний ванильный
+>   UI доступен на переходный период по `/studio/legacy/` с `<base href="/studio/">` (маршрут `/studio/assets/{path}`
+>   ищет файл сначала в `web/spa/assets`, затем в `web/assets`). Откат — git-тег `studio-v1.8-legacy`.
+>   Удаление legacy файлов (`web/index.html`, `web/assets/*`, `workflow_compat.py`, `/api/workflow/*`) намеренно отложено
+>   до приёмки пользователя и реальной GPU-приёмки.
+> - **Стек фронтенда:** React 19, TypeScript (strict), Vite (код в `frontend/`, сборка в `web/spa/`, бандлы коммитятся),
+>   TanStack Query 5 (дефолт `gcTime: 60s`, `refetchOnWindowFocus: false`, `refetchIntervalInBackground: false`),
+>   Zustand 5 (`graphStore`, `generateUiStore`, `jobsStore`). Пять тяжёлых экранов (`WorkflowView`, `DashboardView`,
+>   `ModelsView`, `ResourcesView`, `PluginsView`, `SettingsView`) и `PoseCameraModal` (three.js/R3F) подключены через
+>   `React.lazy`, поэтому холодный старт Generate не загружает ни React Flow, ни three.js.
+> - **Разделы SPA:** Generate (параметрическая триада на `native_settings`, медиа-слоты, 3D Pose & Camera, SSE `/api/jobs`),
+>   Workflow (React Flow поверх собственного ядра `graph/` без `wan2gp-wanflow-ui`, инспектор на `ParameterForm` с бейджами
+>   `From node`, импорт/экспорт Studio/ComfyUI JSON, библиотека и блоки, SSE статусов узлов), Queue и Media Center
+>   (виртуальный скроллер, оконный кеш максимум 3 страниц по `PAGE = 200`, Upload Center с 2 параллельными XHR), Models,
+>   Dashboard, Resource Center + SystemPopover (один общий таймер телеметрии 2 с при открытом экране или попапе, SVG-спарклайны
+>   на 60 точек), Plugin Health (ручной refresh, ограниченный опрос до 30 с, без автообновления кода) и Settings
+>   (реестр `/api/environment`, версии, базовый URL API, тексты лицензий из нового маршрута `GET /api/licenses`).
+> - **Собственный графовый движок `graph/`:** `ir.py` (IR `wan2gp-studio-graph` v1, валидация портов/циклов, топологическая
+>   сортировка, нормализация legacy), `store.py` (атомарные JSON-хранилища графов и блоков с защитой от path traversal и slug
+>   regex), `comfy.py` (импорт/экспорт с отчётом `unsupported_nodes`), `native_settings.py` (параметры из `model_def` без форка),
+>   `nodes.py` (`build_task_settings` исключает сервисные ключи вроде `poseCamera`), `executor.py` (исполнение на `Session.submit_task`,
+>   preflight путей только для input-узлов), `runner.py` (`MAX_ACTIVE_RUNS = 3`, `RLock`, сериализованный релиз VRAM только
+>   при отсутствии активных соседних запусков, буфер 400 событий, `partial=True` при отмене, сайдкары `<file>.studio.json` только
+>   внутри `graph_outputs`). Все маршруты `/api/graph/*` работают при отсутствии/выключении `wan2gp-wanflow-ui`; графы Studio
+>   попадают в общий реестр `/api/tasks` с `engine: "studio-native"`, Repeat из Queue ветвится в `/api/graph/runs/{id}/repeat`.
+> - **3D Pose & Camera:** цели портов аудируются на бэкенде (`pose_targets.py`: `image_start`, `image_refs`, а `image_guide`
+>   только для сырого режима `"V"` без переэкстракции). Модалка монтирует `<Canvas frameloop="demand">` только на время открытия,
+>   при закрытии освобождает геометрии/материалы/текстуры/render targets и вызывает `forceContextLoss()`. Экспорт идёт через
+>   `WebGLRenderTarget` (`samples: 4`) в один переиспользуемый буфер пикселей. В Generate результат пишется в `settings` +
+>   `studio_pose_camera`, в Workflow — в `params` узла + `params.poseCamera`.
+> - **SSE:** и `/api/jobs/{id}/events`, и `/api/graph/runs/{id}/events` поддерживают возобновление после обрыва как по
+>   заголовку `Last-Event-ID`, так и по `?cursor=`, отдавая только события строго после курсора и одиночный `event: end`.
+>   Клиент `src/api/sse.ts` передаёт последний `id` в `?cursor=` при ручных переподключениях и закрывает сокет навсегда на `end`.
+>
+> Разделы ниже, описывающие ванильный фронтенд без npm/Vite и исполнение графов исключительно через WanFlow, следует читать
+> применительно к слою legacy (`/studio/legacy/`). Бэкенд-разделы (API `/api/models`, `/api/jobs`, `/api/media`, `/api/tasks`,
+> SendTo, телеметрия, индекс медиа) по-прежнему описывают работающую инфраструктуру.
+
+**Дата фиксации:** 2026-12-24 (блок Studio 2.0.0 добавлен 2026-12-25).
 **Состояние кода:** ветка `main`, после слияния upstream WanGP **v22.02** (`af25c553`, MMGP 5.3.0) и коммита `4ea309fd` (слой Studio 1.7/1.8).
 **Объект описания:** плагин `plugins/wan2gp_studio` (`plugin_info.json`, тип `app`), а также его точки сопряжения с ядром WanGP и опциональным плагином `wan2gp-wanflow-ui`.
 

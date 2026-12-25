@@ -105,3 +105,55 @@ describe("connectSse", () => {
     expect(FakeEventSource.instances.length).toBe(4);
   });
 });
+
+describe("connectSse multiple drop-and-resume cycles", () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("never duplicates event ids across repeated reconnects with ?cursor= and ends exactly once", () => {
+    const received: number[] = [];
+    const onEnd = vi.fn();
+    const close = connectSseWithFactory(
+      "graph/runs/r9/events",
+      { onMessage: (m) => received.push(m.id), onEnd, reconnectMs: 100 },
+      (url) => new FakeEventSource(url),
+    );
+
+    const emitId = (socket: FakeEventSource, id: number) =>
+      socket.onmessage?.({ data: JSON.stringify({ id }), lastEventId: String(id) } as unknown as MessageEvent);
+
+    // Socket 1 receives 10, 11 then drops; socket 2 gets cursor=11 and receives 12, 13 then drops;
+    // socket 3 gets cursor=13 and receives 14 then server end.
+    emitId(FakeEventSource.instances[0], 10);
+    emitId(FakeEventSource.instances[0], 11);
+    FakeEventSource.instances[0].onerror?.(new Event("error"));
+    vi.advanceTimersByTime(120);
+
+    expect(FakeEventSource.instances).toHaveLength(2);
+    expect(FakeEventSource.instances[1].url).toContain("cursor=11");
+
+    emitId(FakeEventSource.instances[1], 12);
+    emitId(FakeEventSource.instances[1], 13);
+    FakeEventSource.instances[1].onerror?.(new Event("error"));
+    vi.advanceTimersByTime(200);
+
+    expect(FakeEventSource.instances).toHaveLength(3);
+    expect(FakeEventSource.instances[2].url).toContain("cursor=13");
+
+    emitId(FakeEventSource.instances[2], 14);
+    FakeEventSource.instances[2].emitEnd();
+    FakeEventSource.instances[2].emitEnd(); // duplicate end frame must not fire onEnd twice
+
+    expect(received).toEqual([10, 11, 12, 13, 14]);
+    expect(new Set(received).size).toBe(received.length);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(FakeEventSource.instances[2].closed).toBe(true);
+    close();
+  });
+});

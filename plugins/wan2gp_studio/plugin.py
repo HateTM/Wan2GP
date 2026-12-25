@@ -361,10 +361,10 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             self.version = (
                 json.loads((Path(__file__).resolve().parent / "plugin_info.json").read_text(encoding="utf-8"))
                 .get("version")
-                or "1.3.3"
+                or "2.0.0"
             )
         except Exception:
-            self.version = "1.3.3"
+            self.version = "2.0.0"
         self.description = "Lightweight full-screen workspace for WanGP models, generation and workflows."
         self.type = ["app"]
         self._session = None
@@ -639,11 +639,46 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 headers={"Cache-Control": "no-store"},
             )
 
-        app.mount(
-            "/assets",
-            StaticFiles(directory=str(spa_assets_dir), check_dir=False),
-            name="studio-spa-assets",
-        )
+        legacy_web_dir = Path(__file__).resolve().parent / "web"
+        legacy_assets_dir = legacy_web_dir / "assets"
+
+        def _asset_file(root_dir: Path, rel_path: str) -> Path | None:
+            candidate = (root_dir / rel_path).resolve()
+            try:
+                candidate.relative_to(root_dir.resolve())
+            except ValueError:
+                return None
+            return candidate if candidate.is_file() else None
+
+        @app.get("/assets/{asset_path:path}", include_in_schema=False)
+        def studio_static_asset(asset_path: str):
+            # SPA bundles first; fall back to legacy web/assets so /studio/legacy/ keeps working.
+            found = _asset_file(spa_assets_dir, asset_path) or _asset_file(legacy_assets_dir, asset_path)
+            if found is None:
+                raise HTTPException(status_code=404, detail="Asset not found")
+            return FileResponse(found, headers={"Cache-Control": "public, max-age=3600"})
+
+        def _render_legacy_html(root_path: str) -> HTMLResponse:
+            legacy_index = legacy_web_dir / "index.html"
+            if not legacy_index.is_file():
+                raise HTTPException(status_code=404, detail="Legacy Studio files are not present.")
+            raw = legacy_index.read_text(encoding="utf-8")
+            base_tag = f'<base href="{root_path}/">'
+            if "<head>" in raw:
+                raw = raw.replace("<head>", "<head>" + base_tag, 1)
+            else:
+                raw = base_tag + raw
+            return HTMLResponse(raw, headers={"Cache-Control": "no-store"})
+
+        @app.get("/legacy", include_in_schema=False)
+        def legacy_index_no_slash(request: Request):
+            root_path = str(request.scope.get("root_path") or "").rstrip("/")
+            return _render_legacy_html(root_path)
+
+        @app.get("/legacy/", include_in_schema=False)
+        def legacy_index_with_slash(request: Request):
+            root_path = str(request.scope.get("root_path") or "").rstrip("/")
+            return _render_legacy_html(root_path)
 
         @app.get("/api/health")
         def health():

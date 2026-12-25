@@ -2,8 +2,13 @@
 
 WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanGP runtime.
 
-> **SPA migration in progress (cutover in place at `/studio/`).**
-> `/studio/` now serves the new React 19 + TypeScript SPA (source in `frontend/`, built output committed in `web/spa/`).
+> **Studio 2.0.0 — React SPA at `/studio/`.**
+> `/studio/` serves the React 19 + TypeScript SPA (source in `frontend/`, built output committed in `web/spa/`).
+> Version is synchronized to `2.0.0` across `plugin_info.json`, `plugin.py`, the SPA top bar and Settings.
+> The legacy vanilla UI remains available during transition at `/studio/legacy/` (served with `<base href="/studio/">`
+> and `/studio/assets/*` fallback to `web/assets/`), and rollback tag `studio-v1.8-legacy` points to the pre-SPA state.
+> Deleting legacy `web/index.html`, `web/assets/*`, `workflow_compat.py` and `/api/workflow/*` is intentionally deferred
+> until user acceptance and real GPU acceptance (`scripts/gpu_acceptance.py`), as required by the plan.
 > Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard.
 > Stage 2 delivers **Generate**: the parameter triad on `native_settings` (built without `wan2gp-wanflow-ui`, including
 > model `custom_settings` dropdowns and `prompt_enhancer` choices), `Modified` / `From node` / `Not supported` states,
@@ -42,7 +47,10 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > to 30 s with a manual-refresh hint, never auto-updates code), and **Settings** (`/api/environment` integration registry with L1/L2
 > levels, licenses and capabilities, core/plugin versions, resolved API base URL, WanGP UI `/` link, and license texts via
 > `/api/licenses`).
-> Only final cutover cleanup and full acceptance remain in stage 7 of the SPA plan.
+> Stage 7 finalizes cutover and acceptance: version `2.0.0`, `/studio/legacy/` transitional route, SSE reconnect on both
+> `Last-Event-ID` header and `?cursor=` for jobs and graph runs (disconnect tests + browser `sse.ts` E2E), responsive
+> `< 1025px` layout without horizontal scroll on Generate/Workflow/Queue/Media Center, and full pytest/Vitest/Playwright
+> regression. Real GPU generation acceptance and deletion of legacy files remain gated on physical GPU access and user sign-off.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.
