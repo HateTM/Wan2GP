@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from packaging.version import InvalidVersion, Version
-from shared.remote_llm.config import ENHANCER_INKLING2_MINI, ENHANCER_QWEN38_9B_DISTIL_RU, ENHANCER_QWEN35_4B, ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_QWEN4_35B_A3B, LM_ENGINE_ENHANCER_IDS, PRIME_ENHANCER_IDS
+from shared.remote_llm.config import ENHANCER_INKLING2_MINI, ENHANCER_QWEN35_4B, ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_QWEN4_35B_A3B, LM_ENGINE_ENHANCER_IDS, PRIME_ENHANCER_IDS
 from shared.utils.config_store import config_lock, read_config
 
 
@@ -182,14 +182,13 @@ DEEPY_CONFIG_FILENAME = "wgp_config.json"
 DEEPY_LONG_TEXT_TOOLS_EXPERIMENT = True
 
 DEEPY_QWEN_ENHANCER_IDS = set(LM_ENGINE_ENHANCER_IDS)  # the local models of the LM engine
-_DEEPY_QWEN_VARIANT_LABELS = {ENHANCER_QWEN35_4B: "Qwen3.5-4B", ENHANCER_QWEN35_9B: "Qwen3.5-9B", ENHANCER_QWEN38_27B: "Qwen3.8-27B", ENHANCER_QWEN38_9B: "Qwen3.8-9B", ENHANCER_QWEN38_9B_DISTIL_RU: "Qwen3.8-9B Distil RU", ENHANCER_QWEN38_FLASH_NEXT: "Qwen3.8 Flash-Next", ENHANCER_INKLING2_MINI: "Inkling 2 Mini",
+_DEEPY_QWEN_VARIANT_LABELS = {ENHANCER_QWEN35_4B: "Qwen3.5-4B", ENHANCER_QWEN35_9B: "Qwen3.5-9B", ENHANCER_QWEN38_27B: "Qwen3.8-27B", ENHANCER_QWEN38_9B: "Qwen3.8-9B", ENHANCER_QWEN38_FLASH_NEXT: "Qwen3.8 Flash-Next", ENHANCER_INKLING2_MINI: "Inkling 2 Mini",
                               ENHANCER_QWEN4_35B_A3B: "Qwen4-35B-A3B"}
 _DEEPY_QWEN_KV_CACHE_SPECS = {
     ENHANCER_QWEN35_4B: {"num_kv_cache_layers": 8, "num_key_value_heads": 4, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256},
     ENHANCER_QWEN35_9B: {"num_kv_cache_layers": 8, "num_key_value_heads": 4, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256},
     ENHANCER_QWEN38_27B: {"num_kv_cache_layers": 16, "num_key_value_heads": 4, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256},
     ENHANCER_QWEN38_9B: {"num_kv_cache_layers": 8, "num_key_value_heads": 4, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256},
-    ENHANCER_QWEN38_9B_DISTIL_RU: {"num_kv_cache_layers": 8, "num_key_value_heads": 4, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256},
     ENHANCER_QWEN38_FLASH_NEXT: {"num_kv_cache_layers": 12, "num_key_value_heads": 2, "head_dim": 256, "dtype_bytes": 2, "kvcache_block_size": 256, "row_rings": True},
     # its 8 full-attention passes are paged; its 40 sliding-window passes keep 1,056 positions each whatever the context (fixed_bytes, BF16)
     ENHANCER_INKLING2_MINI: {"num_kv_cache_layers": 8, "num_key_value_heads": 8, "head_dim": 128, "dtype_bytes": 2, "kvcache_block_size": 256, "fixed_bytes": 40 * 1056 * 2 * 8 * 128 * 2,
@@ -851,6 +850,8 @@ class LocalEngine:
     quantization: str
     context_tokens: int
     speculative_method: str
+    reserved_ram: str | None = None  # None inherits Deepy's setting, including any expert policy.
+    q4_kv_cache: bool = False  # Require four-bit keys and values, preserving a selected Q4 variant and exact window.
 
     def apply(self, config):
         from shared.prompt_enhancer.config import PROMPT_ENHANCER_SPECULATIVE_DECODING_KEY, speculative_decoding_config
@@ -858,6 +859,12 @@ class LocalEngine:
         model = local_enhancer_id(self.engine, fallback=0)
         if model not in PRIME_ENHANCER_IDS:
             raise ValueError(f"Unknown local Deepy Prime engine {self.engine}")
+        if self.reserved_ram is not None:
+            config = {**config, DEEPY_RESERVED_RAM_KEY: normalize_deepy_reserved_ram(self.reserved_ram)}
+        if self.q4_kv_cache:
+            body, exact = split_deepy_kv_cache_quantization(config.get(DEEPY_KV_CACHE_QUANTIZATION_KEY))
+            if body not in ("q4", "q4_1"):
+                config = {**config, DEEPY_KV_CACHE_QUANTIZATION_KEY: join_deepy_kv_cache_quantization("q4", exact)}
         return {**config, LLM_CONFIG_KEY: {**(config.get(LLM_CONFIG_KEY) or {}), "deepy": self.engine},
                 "enhancer_enabled": model, "prompt_enhancer_quantization": self.quantization,
                 DEEPY_CONTEXT_TOKENS_KEY: self.context_tokens, DEEPY_COMPACTION_TYPE_KEY: DEEPY_COMPACTION_TYPE_SUMMARIZE,
@@ -890,7 +897,8 @@ def engine_key(config):
     edit = bool(config.get(DEEPY_QWEN38_UNCENSORED_KEY, True)) if quantization in ("gguf_tq1", "gguf_ptq1_25") else None
     return (resolve_role_engine(config, "deepy"), config.get("enhancer_enabled", 0), quantization,
             normalize_deepy_context_tokens(config.get(DEEPY_CONTEXT_TOKENS_KEY)), config.get(DEEPY_KV_CACHE_QUANTIZATION_KEY, DEEPY_KV_CACHE_QUANTIZATION_DEFAULT),
-            split_speculative_decoding(config.get(PROMPT_ENHANCER_SPECULATIVE_DECODING_KEY, PROMPT_ENHANCER_SPECULATIVE_DECODING_DEFAULT)), edit)
+            split_speculative_decoding(config.get(PROMPT_ENHANCER_SPECULATIVE_DECODING_KEY, PROMPT_ENHANCER_SPECULATIVE_DECODING_DEFAULT)), edit,
+            deepy_reserved_ram(config))  # permanent pins are planned at model load, even for the same checkpoint
 
 
 def get_deepy_runtime_config() -> dict[str, Any]:

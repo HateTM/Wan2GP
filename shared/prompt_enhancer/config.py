@@ -4,14 +4,14 @@ from __future__ import annotations
 import sys
 from typing import Any
 
-from shared.remote_llm.config import ENHANCER_INKLING2_MINI, ENHANCER_QWEN38_9B_DISTIL_RU, ENHANCER_QWEN35_4B, ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_QWEN4_35B_A3B
+from shared.remote_llm.config import ENHANCER_INKLING2_MINI, ENHANCER_QWEN35_4B, ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_QWEN4_35B_A3B
 
 
 PROMPT_ENHANCER_SPECULATIVE_DECODING_KEY = "prompt_enhancer_speculative_decoding"
 PROMPT_ENHANCER_SPECULATIVE_DECODING_AUTO = 2
 PROMPT_ENHANCER_SPECULATIVE_DECODING_DEFAULT = PROMPT_ENHANCER_SPECULATIVE_DECODING_AUTO
-PROMPT_ENHANCER_SPECULATIVE_DECODING_IDS = frozenset((ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_9B_DISTIL_RU, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_INKLING2_MINI, ENHANCER_QWEN4_35B_A3B))
-PROMPT_ENHANCER_SPECULATIVE_DECODING_VRAM_GB = {ENHANCER_QWEN35_9B: 12, ENHANCER_QWEN38_27B: 24, ENHANCER_QWEN38_9B: 8, ENHANCER_QWEN38_FLASH_NEXT: 12, ENHANCER_QWEN38_9B_DISTIL_RU: 8, ENHANCER_INKLING2_MINI: 12, ENHANCER_QWEN4_35B_A3B: 16}  # Auto when the model's fit in VRAM is unknown (resolve_..., fit)
+PROMPT_ENHANCER_SPECULATIVE_DECODING_IDS = frozenset((ENHANCER_QWEN35_9B, ENHANCER_QWEN38_27B, ENHANCER_QWEN38_9B, ENHANCER_QWEN38_FLASH_NEXT, ENHANCER_INKLING2_MINI, ENHANCER_QWEN4_35B_A3B))
+PROMPT_ENHANCER_SPECULATIVE_DECODING_VRAM_GB = {ENHANCER_QWEN35_9B: 12, ENHANCER_QWEN38_27B: 24, ENHANCER_QWEN38_9B: 8, ENHANCER_QWEN38_FLASH_NEXT: 12, ENHANCER_INKLING2_MINI: 12, ENHANCER_QWEN4_35B_A3B: 16}  # Auto when the model's fit in VRAM is unknown (resolve_..., fit)
 
 MTP_AUTO_SLACK = 512 << 20  # Auto: MTP still pays when it leaves this much of the model out of VRAM (with the model in VRAM it decodes about twice as fast)
 MTP_AUTO_FOUR_DRAFTS_VRAM_GB = 24  # Auto on Qwen3.8 27B: 4 draft tokens from this size, from MTP_AUTO_FOUR_DRAFTS_BONSAI_VRAM_GB with Bonsai, 2 otherwise
@@ -279,7 +279,7 @@ def resolve_prompt_enhancer_speculative_decoding(enhancer_enabled: Any, value: A
         long_drafts = block_draft_auto_long_drafts(enhancer_no, "dflash2", drafts)
         return speculative_decoding_config("dflash2", drafts), (f"Speculative Decoding enabled automatically for Qwen4-35B-A3B (DFlash2, {drafts} draft tokens"
                                                                  f"{f', {long_drafts} on predictable text' if long_drafts else ''}): {detected_vram_gb} GB VRAM detected.")
-    model_label = ("Bonsai 2.5 PTQ1" if qwen_backend == "gguf_ptq1_25" else "Bonsai 2.0 PTQ1") if bonsai else {ENHANCER_QWEN35_9B: "Qwen3.5-9B", ENHANCER_QWEN38_9B: "Qwen3.8-9B", ENHANCER_QWEN38_FLASH_NEXT: "Qwen3.8 Flash-Next", ENHANCER_QWEN38_9B_DISTIL_RU: "Qwen3.8-9B Distil RU", ENHANCER_INKLING2_MINI: "Inkling 2 Mini", ENHANCER_QWEN4_35B_A3B: "Qwen4-35B-A3B"}.get(enhancer_no, "Qwen3.8-27B")
+    model_label = ("Bonsai 2.5 PTQ1" if qwen_backend == "gguf_ptq1_25" else "Bonsai 2.0 PTQ1") if bonsai else {ENHANCER_QWEN35_9B: "Qwen3.5-9B", ENHANCER_QWEN38_9B: "Qwen3.8-9B", ENHANCER_QWEN38_FLASH_NEXT: "Qwen3.8 Flash-Next", ENHANCER_INKLING2_MINI: "Inkling 2 Mini", ENHANCER_QWEN4_35B_A3B: "Qwen4-35B-A3B"}.get(enhancer_no, "Qwen3.8-27B")
     if qwen_backend == "gguf_tq1":
         model_label = "Loyal 6GB"
 

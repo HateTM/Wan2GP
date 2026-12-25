@@ -41,7 +41,6 @@ from .assets import (
     QWEN35_VISION_FILENAME,
     QWEN38_VARIANT_27B,
     QWEN38_VARIANT_9B,
-    QWEN38_VARIANT_9B_DISTIL_RU,
     QWEN38_VARIANT_FLASH_NEXT,
     QWEN4_VARIANT_35B_A3B,
 )
@@ -82,8 +81,6 @@ QWEN35_VARIANT_ALIASES = {
     "qwen3.8-27b uncensored": QWEN38_VARIANT_27B,
     "qwen3.8-9b": QWEN38_VARIANT_9B,
     "qwen3.8-9b uncensored": QWEN38_VARIANT_9B,
-    "qwen3.8-9b distil ru": QWEN38_VARIANT_9B_DISTIL_RU,
-    "qwen3.8-9b distil ru uncensored": QWEN38_VARIANT_9B_DISTIL_RU,
     "qwen3.8 flash-next": QWEN38_VARIANT_FLASH_NEXT,
     "inkling 2 mini": INKLING2_VARIANT_MINI,
     "qwen4-35b-a3b": QWEN4_VARIANT_35B_A3B,
@@ -104,7 +101,7 @@ def get_qwen35_assets_dir_name(variant: str | None = None) -> str:
 def get_qwen35_prompt_enhancer_variant(model_no) -> str:
     from shared.remote_llm import config as ids
     return {ids.ENHANCER_QWEN35_4B: QWEN35_VARIANT_4B, ids.ENHANCER_QWEN35_9B: QWEN35_VARIANT_9B, ids.ENHANCER_QWEN38_27B: QWEN38_VARIANT_27B, ids.ENHANCER_QWEN38_9B: QWEN38_VARIANT_9B,
-            ids.ENHANCER_QWEN38_9B_DISTIL_RU: QWEN38_VARIANT_9B_DISTIL_RU, ids.ENHANCER_QWEN38_FLASH_NEXT: QWEN38_VARIANT_FLASH_NEXT,
+            ids.ENHANCER_QWEN38_FLASH_NEXT: QWEN38_VARIANT_FLASH_NEXT,
             ids.ENHANCER_INKLING2_MINI: INKLING2_VARIANT_MINI, ids.ENHANCER_QWEN4_35B_A3B: QWEN4_VARIANT_35B_A3B}[int(model_no)]
 
 
@@ -1251,8 +1248,7 @@ def get_qwen35_vision_path(assets_dir: str, variant: str | None = None) -> str:
     spec = get_qwen35_variant_spec(variant)
     filename = spec["vision_filename"]
     if spec.get("vision_shared"):
-        # the tower lives in the folder of the variant it is shared with (e.g. the Qwen3.5-9B vision
-        # tower of the Qwen3.8-9B Distil RU variant)
+        # the tower lives in the folder of the Qwen3.5-9B variant it is shared with
         shared_dir = _resolve_qwen35_assets_dir(None, variant=QWEN35_VARIANT_9B)
         shared_path = _resolve_qwen35_checkpoint_file(shared_dir, filename, variant=QWEN35_VARIANT_9B, error_if_none=False)
         if shared_path is not None:

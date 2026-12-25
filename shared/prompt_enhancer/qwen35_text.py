@@ -137,10 +137,6 @@ def _resolve_gguf_linear_attention_layout_from_filename(model_path: str) -> tupl
         "qwen3.8-9b-uncensored-heretic-q8-0.gguf",
     }:
         return True, True, False
-    # YokaiOfDusk's pruned-vocab Qwen3.8-9B Distill GGUFs (heretic merges and plain) share the
-    # Noobito45 Heretic tensor layout (identical tensor inventory verified against the Q8_0 Heretic checkpoint)
-    if filename.startswith(("qwen38-9b-ruen-", "qwen38-9b-ru-", "heretic-lora-")):
-        return True, True, False
     if filename in {
         "qwen3.5-9b-abliterated-text-q4-k-m.gguf",
         "qwen3.5-4b-abliterated-text-q4-k-m.gguf",
@@ -822,7 +818,7 @@ def _describe_llm_features(features: dict, kv_cache_int8: bool, speculative: str
         from shared.deepy.config import describe_deepy_kv_cache_quantization
         from shared.llm_engines.lmgp.layers.kv_formats import parse_layout
         layout = parse_layout(kv_cache_layout or "int8")
-        exact = f" with INT8 sink and last {layout.recent_tokens} tokens" if layout.overlay else ""
+        exact = f" with INT8 sink and last {layout.recent_tokens} tokens{', kept at rewind points' if layout.rewind_windows else ''}" if layout.overlay else ""
         parts.append(f"{describe_deepy_kv_cache_quantization(layout.value)} KV cache{exact}" + (" (Triton paged attention)" if features["triton"] else " (dequantized attention)"))
     else:
         parts.append(item("FlashAttention 2", features["flash"], features["flash_reason"]))

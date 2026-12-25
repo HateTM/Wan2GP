@@ -8,7 +8,11 @@ This document covers current command line options for WanGP. Deprecated Wan mode
 # Default launch
 python wgp.py
 
+# The queue of the last session reloaded but waiting: arrange it in Queue Management (every task can be moved or removed), then click Resume
+python wgp.py --paused
 ```
+
+The queue reloaded at startup comes from `queue.zip`, saved when WanGP closes, or with **Configuration > General > Save the Queue: Task by Task** from the `queue_tasks` folder, which also survives a crash.
 
 ## Deepy: Gradio, CLI or Web
 
@@ -35,6 +39,7 @@ Common Deepy launch options:
 | `--deepy-sessions-dir FOLDER` | Persistent-session location; see [session storage](#deepy-session-location) |
 | `--output-dir FOLDER` | Override image, video and audio output folders in CLI or Web mode |
 | `--deepy-voice-language CODE` | Overrides the configured microphone transcription language in Gradio or Web; `fr`, `en`, etc., or `auto` for detection |
+| `--no-deepy-scheduler` | Does not run Deepy's [scheduled jobs](DEEPY.md#scheduler-prime) in this WanGP. Useful for a second or a test WanGP: with one shared sessions folder, only one of them runs the jobs in any case |
 | `--debug-deepy FOLDER` | Deepy debug logs |
 | `--llm-io FOLDER` | LLM input/output transcripts; see [LLM I/O Transcript](#llm-io-transcript) |
 
@@ -186,12 +191,12 @@ Each materialized session keeps its canonical decoder context in `context.json` 
 
 ### Model Configuration
 ```bash
---compile                     # Enable PyTorch compilation (requires Triton)
---attention MODE              # Force attention mode: sdpa, flash, sage, sage2, sage3
---profile NUMBER              # Performance profile 0-5, or 3.5 for 3+, 4.5 for 4+ (forces it for video, image and audio; default: each kind's Configuration profile)
+--quantize-transformer BOOL   # Enable/disable transformer quantization (default: True)
+--compile                     # Use CUDA Graphs even if Transformer Compilation is disabled in the configuration
+--attention MODE              # Force attention mode: sdpa, flash, sage, sage2
+--profile NUMBER              # Performance profile 0-5, or 3.5 for 3+, 4.5 for 4+ (default: 4)
 --preload NUMBER              # Preload N MB of diffusion model in VRAM (Manual VRAM Preload for every kind of output)
 --fp16                        # Force fp16 instead of bf16 models
---bf16                        # Force a bf16 transformer model (the default)
 --save-quantized              # Save an INT8 Quanto checkpoint during model loading
 --convrot                     # With --save-quantized, save INT8 ConvRot instead of Quanto INT8
 --gpu DEVICE                  # Run on specific GPU device (e.g., "cuda:1")
@@ -233,12 +238,11 @@ For Flux dev at 1024x1024, a manual 6000 MB shortened the profile 4 steps by abo
 - Each denoising stage has its own preload: a low resolution first stage (LTX-2, two-pass H3) keeps more of the model in VRAM than the full resolution stage that follows, and each model of a two-model video generator (Wan 2.2) gets its own.
 - What is measured is kept for each model until WanGP closes or its definitions are refreshed (for instance after a finetune is edited), and is measured again with another quantization. Later generations with the same settings bring back at once the parts that were in VRAM.
 - If VRAM runs short anyway (another program took VRAM, or a later step needs more than the first), parts of the model that are quick to transfer leave the VRAM instead of an out of memory error, and the following steps of that resolution keep that much less in VRAM so that it does not happen again. The generated images and videos are the same as with a manual preload.
-- The VRAM stays filled during denoising: other programs that need VRAM at the same time get less. Not used with compilation (*Compile Transformer Model*) or when `--preload` is set.
+- The VRAM stays filled during denoising: other programs that need VRAM at the same time get less. Not used when `--preload` is set.
 
 ### Memory Management
 ```bash
 --perc-reserved-mem-max FLOAT # Share of RAM that pinning may lock, as a fraction (0.4 = 40%)
---vram-safety-coefficient FLOAT # Max share of VRAM (0-1) that preloaded models may occupy (default: 0.8)
 ```
 Pinned ("reserved") RAM makes the transfers to the GPU fast, but nothing else can use it. *Configuration / RAM/VRAM Management / Reserved RAM for Pinning* sets the share of RAM that WanGP may pin, in percent (0 = automatic: 40% on Windows, 60% on Linux and on PCs whose GPU shares the system's memory, such as RTX Spark laptops). `--perc-reserved-mem-max` takes precedence over this setting, which takes precedence over the `perc_reserved_mem_max` environment variable.
 
@@ -354,6 +358,11 @@ JSON entries take precedence over `--loras`. Unlisted keys use the root from `--
 --advanced                   # Launch with advanced mode enabled
 ```
 
+### Advanced Generation
+```bash
+--teacache MULTIPLIER        # TeaCache speed multiplier: 0, 1.5, 1.75, 2.0, 2.25, 2.5
+```
+
 ## Interface and Server Options
 
 ### Server Configuration
@@ -368,7 +377,6 @@ JSON entries take precedence over `--loras`. Unlisted keys use the root from `--
 ### Interface Options
 ```bash
 --lock-config                # Prevent modifying video engine configuration from interface
---lock-model                 # Prevent switching models
 --theme THEME_NAME           # UI theme: "default" or "gradio"
 ```
 
@@ -384,21 +392,14 @@ JSON entries take precedence over `--loras`. Unlisted keys use the root from `--
 
 With `--offline`, WanGP and the libraries it uses never download anything: models, text encoders, LoRAs from links and processing tools must already be in your checkpoints folders. A missing file stops the job with an error naming it, instead of starting a download. Useful on a computer without internet access, on a metered connection, or to make sure a test or a batch runs only with the files you already have.
 
-### Plugin Catalog Maintenance
-```bash
---refresh-catalog            # Refresh local plugin metadata for installed external plugins, then exit
---refresh-full-catalog       # Refresh local plugin metadata for all catalog plugins, then exit
---merge-catalog              # Merge plugins_local.json into plugins.json and remove plugins_local.json, then exit
-```
-
 ## Examples
 
 ### Basic Usage Examples
 ```bash
 # Launch with specific model and loras
-python wgp.py --lora-preset mystyle.lset
+python wgp.py ----lora-preset mystyle.lset
 
-# High-performance setup with compilation
+# High-performance setup
 python wgp.py --compile --attention sage2 --profile 3
 
 # Low VRAM setup
@@ -423,10 +424,19 @@ python wgp.py --lock-config --share
 python wgp.py --compile --attention sage2 --profile 3 --preload 2000
 
 # Optimized for RTX 2080Ti
-python wgp.py --profile 4 --attention sdpa
+python wgp.py --profile 4 --attention sdpa --teacache 2.0
 
 # Memory-efficient setup
 python wgp.py --fp16 --profile 4 --perc-reserved-mem-max 0.3
+```
+
+### TeaCache Configuration
+```bash
+# Different speed multipliers
+python wgp.py --teacache 1.5   # 1.5x speed, minimal quality loss
+python wgp.py --teacache 2.0   # 2x speed, some quality loss
+python wgp.py --teacache 2.5   # 2.5x speed, noticeable quality loss
+python wgp.py --teacache 0     # Disable TeaCache
 ```
 
 ## Attention Modes
@@ -477,15 +487,6 @@ python wgp.py --attention sdpa --profile 4 --fp16
 ```bash
 # Maximum verbosity for troubleshooting
 python wgp.py --verbose 2 --check-loras
-```
-
-Developer and diagnostic flags:
-```bash
---debug-gen-form             # Show form generation and refresh times in the console
---test                       # Load the model, then exit before generating
---betatest                   # Expose unreleased features, such as experimental attention backends
---save-masks                 # Save preprocessed masks for debugging or editing
---save-speakers              # Save the preprocessed audio track with the extracted speakers
 ```
 
 ### Memory Issue Debugging
