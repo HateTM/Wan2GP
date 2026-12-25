@@ -32,6 +32,28 @@ from .workflow_compat import WorkflowCompat, WorkflowImportError, WorkflowLimitE
 from .telemetry import Telemetry
 from .sendto import SendToError, SendToRegistry, inbox_append
 from .graph.native_settings import build_native_settings, build_resolution_choices
+from .graph.ir import (
+    CONFIG_NODE_TYPES,
+    DEFERRED_NODE_REASONS,
+    DEFERRED_NODE_TYPES,
+    GENERATION_NODE_TYPES,
+    INPUT_NODE_TYPES,
+    PROCESS_NODE_TYPES_V1,
+    SCHEMA as GRAPH_SCHEMA,
+    V1_NODE_TYPES,
+    node_ports,
+    normalize_graph,
+    validate_graph,
+)
+from .graph.store import BlockStore, GraphStore
+from .graph.comfy import GraphImportError, export_comfyui_ui, import_payload
+from .graph.runner import (
+    GraphRunConflictError,
+    GraphRunLimitError,
+    GraphRunner,
+    GraphSessionUnavailableError,
+)
+from .graph.templates import build_templates
 from .pose_targets import pose_control_note_for_model, pose_targets_for_model
 
 _SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
@@ -524,6 +546,11 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         workflow_outputs = repo / "plugins" / "wan2gp-wanflow-ui" / "workflow_outputs"
         if workflow_outputs.is_dir():
             roots.append(str(workflow_outputs))
+        workspaces_setting = config.get("workspaces_dir") if isinstance(config, dict) else None
+        graph_ws = Path(workspaces_setting) if isinstance(workspaces_setting, str) and workspaces_setting.strip() else (repo / "workspaces")
+        graph_outputs = graph_ws / "studio" / "graph_outputs"
+        if str(graph_outputs) not in roots:
+            roots.append(str(graph_outputs))
         return roots
 
     def create_web_app(self):
@@ -992,6 +1019,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             # the Queue survives restarts like the generation jobs do
             run_finished_callback=lambda record: _persist_finished_run(record),
         )
+        graph_runner: GraphRunner | None = None
         telemetry = Telemetry(
             jobs_provider=lambda: [record.snapshot() for record in list(jobs.values())],
             workflow_provider=lambda: workflow.recent_runs(),
@@ -1417,9 +1445,33 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 for run in memory_runs.values():
                     if run.get("id") in seen:
                         continue
+                    if run.get("engine") == "studio-native":
+                        continue  # native runs are merged from their own runner below
                     tasks.append({
                         "id": run.get("id"),
                         "kind": "workflow",
+                        "status": run.get("status") or "running",
+                        "name": run.get("name") or "Workflow",
+                        "progress": run.get("progress", 0),
+                        "message": run.get("message") or "",
+                        "phase": run.get("phase") or _running_node_title(run),
+                        "outputs": run.get("outputs") or [],
+                        "errors": run.get("errors") or [],
+                        "has_graph": bool(run.get("graph")),
+                        **({"engine": run["engine"]} if run.get("engine") else {}),
+                        **({} if summary else {"graph": run.get("graph")}),
+                        "created_at": run.get("created_at", 0),
+                    })
+            if graph_runner is not None:
+                native_seen = {item.get("id") for item in tasks if item.get("kind") == "workflow"}
+                for run in graph_runner.all_runs(limit=50):
+                    if run.get("id") in native_seen:
+                        continue
+                    native_seen.add(run.get("id"))
+                    tasks.append({
+                        "id": run.get("id"),
+                        "kind": "workflow",
+                        "engine": "studio-native",
                         "status": run.get("status") or "running",
                         "name": run.get("name") or "Workflow",
                         "progress": run.get("progress", 0),
@@ -1441,7 +1493,9 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             return tasks[:50]
 
         def _run_with_graph(task_id: str):
-            run = workflow.run_record(task_id)
+            run = graph_runner.run_record(task_id) if graph_runner is not None else None
+            if run is None:
+                run = workflow.run_record(task_id)
             if run is None:
                 with _runs_history_lock:
                     try:
@@ -1458,11 +1512,25 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         def task_graph(task_id: str):
             return _run_with_graph(task_id)["graph"]
 
+        def _start_native_graph_run(graph, inputs):
+            if graph_runner is None:
+                raise HTTPException(status_code=503, detail="Studio native graph engine is not initialized.")
+            try:
+                return graph_runner.start_run(graph, inputs)
+            except GraphSessionUnavailableError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except GraphRunLimitError as exc:
+                raise HTTPException(status_code=429, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
         @app.post("/api/tasks/{task_id}/repeat")
         def task_repeat(task_id: str):
             run = _run_with_graph(task_id)
             if run.get("status") not in {"completed", "failed", "cancelled"}:
                 raise HTTPException(status_code=409, detail="Wait for the active workflow to finish before repeating it.")
+            if run.get("engine") == "studio-native":
+                return _start_native_graph_run(run["graph"], run.get("inputs"))
             return start_workflow(run["graph"], run.get("inputs") or [])
 
         @app.get("/api/jobs")
@@ -1676,5 +1744,335 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         # here so every helper already exists
         _migrate_legacy_history("studio_jobs.json")
         _migrate_legacy_history("studio_runs.json")
+
+        # ------------------------------------------------------------------
+        # Studio native graph engine (/api/graph/*) — independent of WanFlow UI.
+        # ------------------------------------------------------------------
+        state_dir = _studio_state_dir()
+        graph_store = GraphStore(state_dir / "graphs")
+        block_store = BlockStore(state_dir / "blocks")
+        graph_outputs_dir = state_dir / "graph_outputs"
+        graph_outputs_dir.mkdir(parents=True, exist_ok=True)
+
+        def _index_graph_output(path: str) -> None:
+            try:
+                media_index.index_file(path)
+            except Exception:
+                pass
+
+        graph_runner = GraphRunner(
+            self,
+            output_root=graph_outputs_dir,
+            session_provider=lambda: self._get_session(),
+            on_finished=lambda record: _persist_finished_run(record),
+            on_output_file=lambda path: _index_graph_output(path),
+        )
+
+        def _graph_model_defs() -> dict[str, dict[str, Any]] | None:
+            try:
+                session = self._get_session()
+            except Exception:
+                return None
+            try:
+                defs = session.list_model_defs(limit=500)
+                out = {}
+                for item in defs if isinstance(defs, list) else []:
+                    if isinstance(item, dict) and item.get("model_type"):
+                        out[str(item["model_type"])] = item
+                return out or None
+            except Exception:
+                return None
+
+        def _graph_models_for_catalog() -> list[dict[str, Any]]:
+            try:
+                session = self._get_session()
+            except Exception:
+                return []
+            out: list[dict[str, Any]] = []
+            try:
+                metas = session.list_model_metadata(include_availability=True, limit=200)
+            except Exception:
+                metas = []
+            for meta in metas if isinstance(metas, list) else []:
+                if not isinstance(meta, dict):
+                    continue
+                mt = str(meta.get("model_type") or "")
+                if not mt:
+                    continue
+                native = []
+                try:
+                    md = session.get_model_def(mt)
+                    native = build_native_settings(md) if isinstance(md, dict) else []
+                except Exception:
+                    native = []
+                res_choices: list[dict[str, Any]] = []
+                try:
+                    defaults = session.get_default_settings(mt) if hasattr(session, "get_default_settings") else {}
+                    res_choices = [
+                        {"label": str(lbl), "value": val}
+                        for lbl, val in (build_resolution_choices(
+                            getattr(self, "get_resolution_choices", None),
+                            defaults.get("resolution") if isinstance(defaults, dict) else None,
+                            None,
+                        ) or [])
+                    ]
+                except Exception:
+                    res_choices = []
+                out.append({
+                    "model_type": mt,
+                    "name": meta.get("name") or mt,
+                    "family": meta.get("family"),
+                    "main_output": meta.get("main_output"),
+                    "inputs": meta.get("inputs"),
+                    "media_inputs": meta.get("media_inputs"),
+                    "capabilities": meta.get("capabilities"),
+                    "native_settings": native,
+                    "resolution_choices": res_choices,
+                })
+            return out
+
+        @app.get("/api/graph/status")
+        def graph_status():
+            return {
+                "state": "available",
+                "engine": "studio-native",
+                "schema": GRAPH_SCHEMA,
+                "version": 1,
+                "node_types_v1": sorted(V1_NODE_TYPES),
+                "node_types_deferred": sorted(DEFERRED_NODE_TYPES),
+            }
+
+        @app.get("/api/graph/catalog")
+        def graph_catalog():
+            type_descriptions = []
+            from .graph.ir import ALL_KNOWN_NODE_TYPES, default_title
+            for ntype in sorted(V1_NODE_TYPES):
+                sample_ports = node_ports({"type": ntype, "params": {}}, None)
+                type_descriptions.append({
+                    "type": ntype,
+                    "title": default_title(ntype),
+                    "category": (
+                        "input" if ntype in INPUT_NODE_TYPES
+                        else "generation" if ntype in GENERATION_NODE_TYPES
+                        else "config" if ntype in CONFIG_NODE_TYPES
+                        else "text"
+                    ),
+                    "available": True,
+                    "ports": sample_ports,
+                })
+            for ntype in sorted(DEFERRED_NODE_TYPES):
+                type_descriptions.append({
+                    "type": ntype,
+                    "title": default_title(ntype),
+                    "category": "deferred",
+                    "available": False,
+                    "deferred": True,
+                    "reason": DEFERRED_NODE_REASONS.get(ntype, "Deferred to a later release."),
+                    "ports": {},
+                })
+            return {
+                "schema": GRAPH_SCHEMA,
+                "version": 1,
+                "node_types": type_descriptions,
+                "models": _graph_models_for_catalog(),
+                "blocks": block_store.list(),
+            }
+
+        @app.get("/api/graph/workflows")
+        def graph_workflows_list():
+            return graph_store.list()
+
+        @app.get("/api/graph/workflows/{slug}")
+        def graph_workflows_load(slug: str):
+            try:
+                record = graph_store.load(slug)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if record is None:
+                raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+            return record
+
+        @app.post("/api/graph/workflows")
+        async def graph_workflows_save(request: Request):
+            payload = await request.json()
+            graph = payload.get("graph") if isinstance(payload, dict) else None
+            if not isinstance(graph, dict):
+                raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+            name = payload.get("name") if isinstance(payload, dict) else None
+            try:
+                return graph_store.save(graph, name=str(name) if name else None)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        @app.put("/api/graph/workflows/{slug}")
+        async def graph_workflows_update(slug: str, request: Request):
+            payload = await request.json()
+            graph = payload.get("graph") if isinstance(payload, dict) else None
+            if not isinstance(graph, dict):
+                raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+            # Validate slug strictly for overwrite-by-slug.
+            from .graph.store import _SAFE_SLUG_RE
+            if not _SAFE_SLUG_RE.match(str(slug)):
+                raise HTTPException(status_code=400, detail=f"Invalid slug '{slug}'.")
+            try:
+                return graph_store.save(graph, name=payload.get("name"), slug=slug)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        @app.delete("/api/graph/workflows/{slug}")
+        def graph_workflows_delete(slug: str):
+            try:
+                ok = graph_store.delete(slug)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if not ok:
+                raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+            return {"deleted": slug}
+
+        @app.get("/api/graph/workflows/{slug}/export")
+        def graph_workflows_export(slug: str, format: str = "studio"):
+            try:
+                record = graph_store.load(slug)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if record is None:
+                raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+            fmt = (format or "studio").strip().lower()
+            data = record["graph"] if fmt == "studio" else export_comfyui_ui(record["graph"]) if fmt == "comfyui" else None
+            if data is None:
+                raise HTTPException(status_code=400, detail="format must be 'studio' or 'comfyui'.")
+            return Response(
+                content=json.dumps(data, ensure_ascii=False, indent=2),
+                media_type="application/json",
+                headers={"Content-Disposition": f'attachment; filename="{slug}.{fmt}.json"'},
+            )
+
+        @app.post("/api/graph/import")
+        async def graph_import(request: Request):
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise HTTPException(status_code=422, detail={"message": "Import body must be a JSON object.", "report": {}})
+            inner_graph = body.get("graph")
+            use_inner = (
+                isinstance(inner_graph, dict)
+                and not any(k in body for k in ("nodes", "links", "prompt", "schema", "class_type"))
+            )
+            source = inner_graph if use_inner else body
+            custom_name = str(body.get("name")) if body.get("name") else None
+            try:
+                graph, report = import_payload(source, name=custom_name, model_defs=_graph_model_defs())
+            except GraphImportError as exc:
+                raise HTTPException(status_code=422, detail={"message": str(exc), "report": exc.report}) from exc
+            return {"graph": graph, "report": report, "name": graph.get("name"), "node_count": len(graph.get("nodes") or [])}
+
+        @app.post("/api/graph/validate")
+        async def graph_validate(request: Request):
+            payload = await request.json()
+            graph = payload.get("graph") if isinstance(payload, dict) else None
+            if not isinstance(graph, dict):
+                raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+            return validate_graph(graph, _graph_model_defs())
+
+        @app.post("/api/graph/blocks")
+        async def graph_blocks_save(request: Request):
+            payload = await request.json()
+            graph = payload.get("graph") if isinstance(payload, dict) else None
+            if not isinstance(graph, dict):
+                raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+            try:
+                return block_store.save(graph, payload.get("name"))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        @app.delete("/api/graph/blocks/{block_id}")
+        def graph_blocks_delete(block_id: str):
+            try:
+                ok = block_store.delete(block_id)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if not ok:
+                raise HTTPException(status_code=404, detail=f"Block '{block_id}' not found.")
+            return {"deleted": block_id}
+
+        @app.get("/api/graph/templates")
+        def graph_templates():
+            return build_templates()
+
+        @app.post("/api/graph/runs")
+        async def graph_runs_start(request: Request):
+            payload = await request.json()
+            graph = payload.get("graph") if isinstance(payload, dict) else None
+            if not isinstance(graph, dict):
+                raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+            inputs = payload.get("inputs")
+            return _start_native_graph_run(graph, inputs)
+
+        @app.get("/api/graph/runs/{run_id}")
+        def graph_runs_snapshot(run_id: str):
+            assert graph_runner is not None
+            snapshot = graph_runner.snapshot(run_id)
+            if snapshot is None:
+                raise HTTPException(status_code=404, detail="Graph run not found.")
+            return snapshot
+
+        @app.get("/api/graph/runs/{run_id}/events")
+        async def graph_runs_events(run_id: str, request: Request):
+            assert graph_runner is not None
+            if graph_runner.snapshot(run_id) is None:
+                raise HTTPException(status_code=404, detail="Graph run not found.")
+            try:
+                cursor = int(request.query_params.get("cursor") or request.headers.get("last-event-id") or 0)
+            except ValueError:
+                cursor = 0
+
+            async def stream():
+                position = max(0, cursor)
+                last_beat = time.monotonic()
+                while True:
+                    bundle = graph_runner.events_after(run_id, position)
+                    if bundle is None:
+                        yield "event: end\ndata: {}\n\n"
+                        return
+                    events, latest = bundle
+                    for event in events:
+                        position = event["id"]
+                        yield f"id: {position}\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+                    snapshot = graph_runner.snapshot(run_id)
+                    if snapshot is None or (snapshot["status"] in {"completed", "failed", "cancelled"} and position >= latest):
+                        yield "event: end\ndata: {}\n\n"
+                        return
+                    if time.monotonic() - last_beat >= 15:
+                        yield ": keep-alive\n\n"
+                        last_beat = time.monotonic()
+                    await asyncio.sleep(0.35)
+
+            return StreamingResponse(
+                stream(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+
+        @app.post("/api/graph/runs/{run_id}/cancel")
+        def graph_runs_cancel(run_id: str):
+            assert graph_runner is not None
+            if not graph_runner.cancel(run_id):
+                raise HTTPException(status_code=404, detail="Graph run not found.")
+            return {"run_id": run_id, "status": "cancellation_requested"}
+
+        @app.post("/api/graph/runs/{run_id}/repeat")
+        def graph_runs_repeat(run_id: str):
+            assert graph_runner is not None
+            try:
+                return graph_runner.repeat_run(run_id)
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Graph run not found.") from exc
+            except GraphRunConflictError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            except GraphSessionUnavailableError as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
+            except GraphRunLimitError as exc:
+                raise HTTPException(status_code=429, detail=str(exc)) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         return app
