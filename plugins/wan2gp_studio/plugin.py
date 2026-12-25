@@ -1530,6 +1530,16 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             def collect_result():
                 try:
                     result = job.result()
+                    # Index produced files synchronously before publishing the terminal
+                    # status or notifying SSE listeners: ordinary refresh() rescans in a
+                    # background thread, so a single cache invalidation right after
+                    # `complete` would otherwise read the pre-scan snapshot.
+                    for output_path in list(result.generated_files or []):
+                        if isinstance(output_path, str) and output_path:
+                            try:
+                                media_index.index_file(output_path)
+                            except Exception:
+                                pass  # non-fatal: the next scheduled rescan reconciles
                     with record._lock:
                         record.generated_files = list(result.generated_files or [])
                         record.errors.extend(str(error) for error in (result.errors or []))

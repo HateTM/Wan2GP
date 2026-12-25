@@ -4,9 +4,14 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 
 > **SPA migration in progress (cutover in place at `/studio/`).**
 > `/studio/` now serves the new React 19 + TypeScript SPA (source in `frontend/`, built output committed in `web/spa/`).
-> Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard. The
-> remaining workspaces (Generate, Workflow, Media Center, etc.) are marked as planned stages on screen and link back to
-> the main WanGP WebUI (`/`). They are being implemented in stages 2–7 of the SPA plan.
+> Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard.
+> Stage 2 delivers **Generate**: the parameter triad on `native_settings` (built without `wan2gp-wanflow-ui`, including
+> model `custom_settings` dropdowns and `prompt_enhancer` choices), `Modified` / `From node` / `Not supported` states,
+> factory-default resets that keep unknown keys and `studio_pose_camera`, presets with undo, media attachment slots
+> (`image_refs` as a path list, `.gif` accepted as image, 512 MiB cap), two-way JSON with draft protection, a split Run
+> button and global `jobsManager` subscriptions on `/api/jobs/{id}/events` with live progress mini-cards, toasts and
+> automatic preview refresh from `/api/media`. Remaining workspaces (Workflow, Media Center, etc.) are marked as planned
+> stages on screen. They are being implemented in stages 3–7 of the SPA plan.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.

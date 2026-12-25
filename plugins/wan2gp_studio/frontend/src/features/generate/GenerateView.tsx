@@ -1,0 +1,450 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getModelDetail, getModelPreset, listModels } from "../../api/models";
+import { submitJob } from "../../api/jobs";
+import { ApiError } from "../../api/client";
+import type { ModelMetadataRecord } from "../../api/types";
+import { buildSchema, reconcileForModel, schemaInputFromDetail, cloneValue, type ParameterDescriptor } from "../parameters/schemaAdapter";
+import {
+  applyPresetSettings,
+  prepareJobSettings,
+  resetAllParameters,
+  resetParameterField,
+  resetParameterGroup,
+  setParameterValue,
+  unknownKeys,
+  unsupportedKeys,
+} from "../parameters/parameterState";
+import { ParameterForm, type UnsupportedItem } from "../parameters/ParameterForm";
+import { ModelPicker } from "./ModelPicker";
+import { PromptCard } from "./PromptCard";
+import { MediaSlotsCard } from "./MediaSlotsCard";
+import { JsonEditor } from "./JsonEditor";
+import { PreviewPanel } from "./PreviewPanel";
+import { promptLimitForDetail } from "./modelUtils";
+import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
+import { JobMiniCard } from "../queue/JobMonitor";
+import "./generate.css";
+
+const MODEL_STORAGE_KEY = "studio.generate.modelType";
+
+interface NoticeBanner {
+  title: string;
+  text: string;
+  revertSnapshot?: Record<string, unknown>;
+  droppableConflicts?: string[];
+}
+
+export function GenerateView() {
+  const modelsQuery = useQuery({
+    queryKey: ["models", "list", "availability"],
+    queryFn: () => listModels({ limit: 500, availability: true }),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  });
+  const models: ModelMetadataRecord[] = useMemo(
+    () => (Array.isArray(modelsQuery.data) ? modelsQuery.data : []),
+    [modelsQuery.data],
+  );
+
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedModel || models.length === 0) return;
+    const types = new Set(models.map((model) => String(model.model_type || "")));
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem(MODEL_STORAGE_KEY);
+    } catch {
+      saved = null;
+    }
+    if (saved && types.has(saved)) setSelectedModel(saved);
+    else if (types.has("qwen_image_21_turbo_7B")) setSelectedModel("qwen_image_21_turbo_7B");
+    else setSelectedModel(String(models[0].model_type || "") || null);
+  }, [models, selectedModel]);
+
+  const detailQuery = useQuery({
+    queryKey: ["models", "detail", selectedModel],
+    queryFn: () => getModelDetail(selectedModel!),
+    enabled: Boolean(selectedModel),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  });
+  const detail = detailQuery.data;
+
+  const [settings, setSettings] = useState<Record<string, unknown>>({});
+  const settingsRef = useRef(settings);
+  const updateSettings = useCallback((updater: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => {
+    const prev = settingsRef.current;
+    const next = typeof updater === "function" ? updater(prev) : updater;
+    settingsRef.current = next;
+    setSettings(next);
+  }, []);
+
+  const schema = useMemo(() => (detail ? buildSchema(schemaInputFromDetail(detail)) : null), [detail]);
+  const defaults = useMemo<Record<string, unknown>>(() => {
+    if (!detail) return {};
+    return { ...cloneValue(detail.defaults || {}), model_type: selectedModel || detail.defaults?.model_type };
+  }, [detail, selectedModel]);
+
+  const loadedModelRef = useRef<string | null>(null);
+  const [readyModel, setReadyModel] = useState<string | null>(null);
+  const [notice, setNotice] = useState<NoticeBanner | null>(null);
+  const [presetId, setPresetId] = useState("");
+  const [presetBusy, setPresetBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [runMenuOpen, setRunMenuOpen] = useState(false);
+  const runMenuRef = useRef<HTMLDivElement>(null);
+
+  // Initialize or reconcile settings when a new model detail arrives.
+  useEffect(() => {
+    if (!detail || !schema || !selectedModel) return;
+    if (loadedModelRef.current === selectedModel) return;
+    loadedModelRef.current = selectedModel;
+    const previous = settingsRef.current;
+    const hasPrevious = Object.keys(previous).length > 0;
+    const reconciled = hasPrevious
+      ? reconcileForModel(previous, schema, defaults)
+      : { settings: cloneValue(defaults), conflicts: [] as string[] };
+    reconciled.settings.model_type = selectedModel;
+    updateSettings(reconciled.settings);
+    setReadyModel(selectedModel);
+    setPresetId("");
+    setSubmitError("");
+    if (reconciled.conflicts.length > 0) {
+      setNotice({
+        title: `Settings carried over from the previous model`,
+        text: `${reconciled.conflicts.slice(0, 8).join(", ")}${reconciled.conflicts.length > 8 ? "…" : ""} — kept in settings so nothing is lost. This model does not declare them.`,
+        droppableConflicts: reconciled.conflicts,
+      });
+    } else {
+      setNotice(null);
+    }
+  }, [detail, schema, selectedModel, defaults, updateSettings]);
+
+  // Close Run split menu on outside click / Escape.
+  useEffect(() => {
+    if (!runMenuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (runMenuRef.current && !runMenuRef.current.contains(event.target as Node)) setRunMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setRunMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [runMenuOpen]);
+
+  const handleSelectModel = (modelType: string) => {
+    if (modelType === selectedModel) return;
+    try {
+      localStorage.setItem(MODEL_STORAGE_KEY, modelType);
+    } catch {
+      // Ignore storage quota / privacy errors; model switch still works.
+    }
+    setSelectedModel(modelType);
+  };
+
+  const handleFieldChange = useCallback((descriptor: ParameterDescriptor, nextValue: unknown) => {
+    updateSettings((prev) => setParameterValue(prev, descriptor, nextValue));
+  }, [updateSettings]);
+
+  const handleResetField = useCallback((descriptor: ParameterDescriptor) => {
+    updateSettings((prev) => resetParameterField(prev, defaults, descriptor));
+  }, [updateSettings, defaults]);
+
+  const handleResetGroup = useCallback((groupId: string) => {
+    if (!schema) return;
+    updateSettings((prev) => resetParameterGroup(prev, defaults, schema.params, groupId));
+  }, [schema, defaults, updateSettings]);
+
+  const handleResetAll = useCallback(() => {
+    if (!schema) return;
+    updateSettings((prev) => resetAllParameters(prev, defaults, schema));
+    setNotice(null);
+  }, [schema, defaults, updateSettings]);
+
+  const dropTokens = (tokens: string[]) => {
+    if (!tokens.length) return;
+    updateSettings((prev) => {
+      const next = { ...prev };
+      const customDeletes: string[] = [];
+      for (const token of tokens) {
+        if (token.startsWith("custom_settings.")) {
+          customDeletes.push(token.slice("custom_settings.".length));
+        } else {
+          delete next[token];
+        }
+      }
+      if (customDeletes.length && next.custom_settings && typeof next.custom_settings === "object") {
+        const cs = { ...(next.custom_settings as Record<string, unknown>) };
+        for (const key of customDeletes) delete cs[key];
+        if (Object.keys(cs).length) next.custom_settings = cs;
+        else delete next.custom_settings;
+      }
+      return next;
+    });
+    setNotice((current) => (current?.droppableConflicts ? null : current));
+  };
+
+  const unsupportedTokens = useMemo(
+    () => (schema ? unsupportedKeys(settings, defaults, schema) : []),
+    [schema, settings, defaults],
+  );
+  const unsupportedItems: UnsupportedItem[] = useMemo(() => {
+    return unsupportedTokens.map((token) => {
+      const value = token.startsWith("custom_settings.")
+        ? (settings.custom_settings as Record<string, unknown> | undefined)?.[token.slice(16)]
+        : settings[token];
+      return { token, label: token, value };
+    });
+  }, [unsupportedTokens, settings]);
+  const unknown = useMemo(() => (schema ? unknownKeys(settings, defaults, schema) : []), [schema, settings, defaults]);
+
+  const presets = detail?.presets && Array.isArray(detail.presets.settings) ? detail.presets.settings : [];
+  const loadPreset = async () => {
+    if (!selectedModel || !presetId || !schema || presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const presetSettings = await getModelPreset(selectedModel, presetId);
+      const before = settingsRef.current;
+      const { settings: next, changedKeys } = applyPresetSettings(before, presetSettings, defaults, schema);
+      updateSettings(next);
+      const preview = changedKeys.slice(0, 8).join(", ");
+      setNotice({
+        title: `Preset applied · ${changedKeys.length} parameter(s) updated`,
+        text: `${preview || "Applied preset values"}${changedKeys.length > 8 ? "…" : ""}. Your other edits were kept.`,
+        revertSnapshot: before,
+      });
+    } catch (err) {
+      jobsStore.getState().pushToast("error", `Preset failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const doSubmit = async () => {
+    if (!selectedModel || !detail || readyModel !== selectedModel || submitting) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const payload = prepareJobSettings(settingsRef.current, selectedModel);
+      const result = await submitJob(payload);
+      if (!result?.job_id) throw new Error("Server response did not include job_id");
+      jobSubscriptions.startTracked(result.job_id, selectedModel);
+      setNotice(null);
+    } catch (err) {
+      const message = err instanceof ApiError || err instanceof Error ? err.message : String(err);
+      setSubmitError(message);
+      jobsStore.getState().pushToast("error", `Submit failed: ${message}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const canRun = Boolean(detail && schema && readyModel === selectedModel && !submitting);
+  const jobs = useJobsStore((state) => state.jobs);
+  const order = useJobsStore((state) => state.order);
+  const recentJobs = order.slice(0, 3).map((id) => jobs[id]).filter(Boolean);
+
+  return (
+    <div className="gen-page" data-testid="generate-view">
+      <div className="gen-page-head">
+        <div>
+          <h2>Generate</h2>
+          <p className="muted">Native WanGP queue submission without building a graph. Model schema comes from Studio's own native_settings.</p>
+        </div>
+        <span className="chip chip-current-model" data-testid="generate-current-model">{selectedModel || "No model selected"}</span>
+      </div>
+
+      <div className="gen-layout">
+        <div className="gen-col gen-col-left">
+          <div className="model-section-wrap">
+            <ModelPicker
+              models={models}
+              selectedModel={selectedModel}
+              loading={modelsQuery.isLoading}
+              onSelect={handleSelectModel}
+            />
+            {modelsQuery.error ? (
+              <p className="error-text model-list-error">Model catalog error: {modelsQuery.error instanceof Error ? modelsQuery.error.message : String(modelsQuery.error)}</p>
+            ) : null}
+          </div>
+
+          <section className="card run-card">
+            <div className="run-split" ref={runMenuRef}>
+              <button
+                type="button"
+                className="btn btn-primary run-main-btn"
+                disabled={!canRun}
+                onClick={() => { void doSubmit(); }}
+                data-testid="generate-run"
+              >
+                {submitting ? "Submitting…" : "Run"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary run-menu-btn"
+                aria-expanded={runMenuOpen}
+                aria-label="Run options"
+                onClick={() => setRunMenuOpen((value) => !value)}
+                data-testid="run-menu-toggle"
+              >
+                ▾
+              </button>
+              {runMenuOpen ? (
+                <div className="run-menu card">
+                  <button type="button" onClick={() => { setRunMenuOpen(false); void doSubmit(); }}>Submit</button>
+                  <button type="button" onClick={() => { setRunMenuOpen(false); handleResetAll(); }}>Reset to defaults</button>
+                  <button type="button" onClick={() => { setRunMenuOpen(false); window.location.hash = "#/queue"; }}>Open Queue</button>
+                </div>
+              ) : null}
+            </div>
+            <div className="run-status muted" data-testid="generate-status">
+              {detailQuery.isLoading
+                ? "Loading model definition…"
+                : submitError
+                  ? <span className="error-text" role="alert" data-testid="submit-error">{submitError}</span>
+                  : readyModel === selectedModel && selectedModel
+                    ? `${detail?.model?.name ? String(detail.model.name) : selectedModel} · settings ready (local until Run)`
+                    : "Select a model to load defaults"}
+            </div>
+          </section>
+
+          {detail ? (
+            <>
+              <PromptCard
+                prompt={String(settings.prompt ?? "")}
+                negativePrompt={String(settings.negative_prompt ?? "")}
+                promptLimit={promptLimitForDetail(detail)}
+                onPromptChange={(value) => updateSettings((prev) => ({ ...prev, prompt: value }))}
+                onNegativeChange={(value) => updateSettings((prev) => ({ ...prev, negative_prompt: value }))}
+                onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+              />
+
+              <section className="card preset-card">
+                <h3>Presets & profiles</h3>
+                <div className="preset-row">
+                  <select
+                    className="pf-select"
+                    value={presetId}
+                    disabled={!presets.length}
+                    onChange={(event) => setPresetId(event.target.value)}
+                    aria-label="Model preset"
+                    data-testid="preset-select"
+                  >
+                    <option value="">{presets.length ? "Choose a preset…" : "No presets available"}</option>
+                    {presets.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.type || "setting"} · {String(entry.name || entry.id.split("/").pop() || entry.id)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn btn-quiet"
+                    disabled={!presetId || presetBusy}
+                    onClick={() => { void loadPreset(); }}
+                    data-testid="load-preset"
+                  >
+                    {presetBusy ? "Loading…" : "Load"}
+                  </button>
+                </div>
+              </section>
+
+              <MediaSlotsCard
+                detail={detail}
+                settings={settings}
+                onChange={(next) => updateSettings(next)}
+                onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+              />
+            </>
+          ) : null}
+        </div>
+
+        <div className="gen-col gen-col-mid">
+          {notice ? (
+            <div className="gen-notice card" role="status" data-testid="generate-notice">
+              <div className="gen-notice-body">
+                <strong>{notice.title}</strong>
+                <p className="muted">{notice.text}</p>
+              </div>
+              <div className="gen-notice-actions">
+                {notice.revertSnapshot ? (
+                  <button type="button" className="btn btn-xs" onClick={() => { updateSettings(cloneValue(notice.revertSnapshot!)); setNotice(null); }}>
+                    Undo
+                  </button>
+                ) : null}
+                {notice.droppableConflicts ? (
+                  <button type="button" className="btn btn-xs" onClick={() => dropTokens(notice.droppableConflicts!)}>
+                    Drop unsupported
+                  </button>
+                ) : null}
+                <button type="button" className="btn btn-xs btn-quiet" onClick={() => setNotice(null)}>Dismiss</button>
+              </div>
+            </div>
+          ) : null}
+
+          <section className="card inspector-card">
+            <h3>Parameters</h3>
+            {detail && schema && readyModel === selectedModel ? (
+              <ParameterForm
+                schema={schema}
+                settings={settings}
+                defaults={defaults}
+                onChange={handleFieldChange}
+                onResetField={handleResetField}
+                onResetGroup={handleResetGroup}
+                onResetAll={handleResetAll}
+                unsupportedItems={unsupportedItems}
+                onDropUnsupported={(token) => dropTokens([token])}
+                showHeader={false}
+              />
+            ) : detailQuery.error ? (
+              <p className="error-text" role="alert">
+                Could not load model: {detailQuery.error instanceof Error ? detailQuery.error.message : String(detailQuery.error)}
+              </p>
+            ) : (
+              <p className="muted">Loading native parameter schema…</p>
+            )}
+            <div className="inspector-footer">
+              <button type="button" className="btn btn-quiet" onClick={handleResetAll} disabled={!schema}>Reset all to defaults</button>
+              {schema ? <span className="muted pf-summary">{schema.params.length} parameters</span> : null}
+            </div>
+          </section>
+
+          {readyModel === selectedModel ? (
+            <JsonEditor
+              settings={settings}
+              modelType={selectedModel || ""}
+              unknownKeys={unknown}
+              onApply={(next) => updateSettings({ ...next, model_type: selectedModel || next.model_type })}
+            />
+          ) : null}
+        </div>
+
+        <div className="gen-col gen-col-right">
+          <section className="card queue-mini-panel" data-testid="generate-active-jobs">
+            <div className="queue-mini-head">
+              <h3>Queue monitor</h3>
+              <a className="link" href="#/queue">Open Queue →</a>
+            </div>
+            {recentJobs.length === 0 ? (
+              <p className="muted queue-mini-empty">No jobs submitted from this browser tab yet. Live progress will stream over SSE here.</p>
+            ) : (
+              <div className="queue-mini-list">
+                {recentJobs.map((job) => <JobMiniCard key={job.id} job={job} />)}
+              </div>
+            )}
+          </section>
+          <PreviewPanel />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -45,6 +45,7 @@ export interface NativeSettingDescriptor {
   custom?: boolean;
   disabled?: boolean;
   default?: unknown;
+  description?: string;
 }
 
 export interface ModelSummary {
@@ -55,26 +56,49 @@ export interface ModelSummary {
   by_family: Record<string, { total: number; available: number }>;
 }
 
+export interface ModelAvailability {
+  available?: boolean;
+  ready?: boolean;
+  status?: string;
+  [key: string]: unknown;
+}
+
 export interface ModelMetadataRecord {
   model_type?: string;
   name?: string;
   family?: string;
   family_label?: string;
-  main_output?: string;
+  base_model_type?: string;
+  architecture?: string;
+  main_output?: string | string[];
   outputs?: string[];
-  availability?: boolean | { available?: boolean; status?: string } | string;
+  inputs?: string[];
+  media_inputs?: Record<string, unknown>;
+  capabilities?: Record<string, unknown>;
+  fixed_resolution?: boolean;
+  fps?: number | null;
+  frames_minimum?: number | null;
+  frames_maximum?: number | null;
+  frames_steps?: number | null;
+  availability?: boolean | ModelAvailability | string;
   [key: string]: unknown;
+}
+
+export interface ModelPresetEntry {
+  id: string;
+  name?: string;
+  type?: string;
 }
 
 export interface ModelDetailResponse {
   model: Record<string, unknown>;
-  metadata: Record<string, unknown>;
-  schema: { metadata?: Record<string, unknown>; [key: string]: unknown };
+  metadata: ModelMetadataRecord & Record<string, unknown>;
+  schema: { metadata?: Record<string, unknown>; inputs?: unknown; [key: string]: unknown };
   defaults: Record<string, unknown>;
   native_settings: NativeSettingDescriptor[];
   resolution_choices: ChoiceItem[];
-  presets: { settings?: Array<{ id: string; name?: string }>; [key: string]: unknown };
-  loras: Record<string, unknown>;
+  presets: { settings?: ModelPresetEntry[]; [key: string]: unknown };
+  loras: { supported?: boolean; [key: string]: unknown };
 }
 
 export type TaskStatus = "submitting" | "queued" | "running" | "completed" | "failed" | "cancelled" | string;
@@ -102,7 +126,28 @@ export interface MediaCard {
   size?: number;
   mtime?: number;
   path?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  model?: string;
+  seed?: number;
+  prompt_hint?: string;
   [key: string]: unknown;
+}
+
+export interface JobSnapshot {
+  id: string;
+  model_type?: string;
+  prompt?: string;
+  status: TaskStatus;
+  progress: number;
+  phase?: string;
+  message?: string;
+  created_at: number;
+  updated_at?: number;
+  generated_files: string[];
+  errors: string[];
+  settings?: Record<string, unknown>;
 }
 
 export interface MediaListResponse {

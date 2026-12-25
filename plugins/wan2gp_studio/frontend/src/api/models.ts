@@ -29,3 +29,10 @@ export function getModelsSummary(): Promise<ModelSummary> {
 export function getModelDetail(modelType: string): Promise<ModelDetailResponse> {
   return apiFetch<ModelDetailResponse>(`models/${encodeURIComponent(modelType)}`, { timeoutMs: 20000 });
 }
+
+export function getModelPreset(modelType: string, settingId: string): Promise<Record<string, unknown>> {
+  const query = new URLSearchParams({ setting_id: settingId });
+  return apiFetch<Record<string, unknown>>(`models/${encodeURIComponent(modelType)}/settings?${query.toString()}`, {
+    timeoutMs: 20000,
+  });
+}

@@ -200,6 +200,11 @@ body {
   color: var(--red);
 }
 
+.preset-card h3 {
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+
 .kv {
   display: grid;
   grid-template-columns: 110px 1fr;

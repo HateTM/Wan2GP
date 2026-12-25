@@ -8,9 +8,12 @@ Lives in Studio so Generate's parameter schema never requires the optional
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from shared import extra_settings
+
+CUSTOM_SETTINGS_MAX = 5
 
 try:
     from shared.attention import get_override_attention_modes
@@ -60,6 +63,19 @@ def build_native_settings(model_def: dict[str, Any]) -> list[dict[str, Any]]:
             "disabled": key == "sliding_window_size" and bool(model_def.get("sliding_window_size_locked")),
             "default": (model_def.get("sliding_window_defaults") or {}).get("window_default") if key == "sliding_window_size" else None,
         })
+
+    positions = {item["key"]: index for index, item in enumerate(result)}
+    for custom_item in _custom_setting_descriptors(model_def):
+        if custom_item["key"] in positions:
+            result[positions[custom_item["key"]]] = custom_item
+        else:
+            positions[custom_item["key"]] = len(result)
+            result.append(custom_item)
+
+    enhancer_item = _prompt_enhancer_descriptor(model_def)
+    if enhancer_item and enhancer_item["key"] not in positions:
+        positions[enhancer_item["key"]] = len(result)
+        result.append(enhancer_item)
 
     sample_solvers = _choices(model_def.get("sample_solvers"))
     if sample_solvers:
@@ -115,6 +131,120 @@ def build_native_settings(model_def: dict[str, Any]) -> list[dict[str, Any]]:
                 "step": sparsity.get("inc", 0.05),
             })
     return result
+
+
+def _custom_id(setting: dict[str, Any], index: int) -> str:
+    for field in ("id", "name", "param"):
+        raw = setting.get(field)
+        if raw is not None and str(raw).strip():
+            normalized = re.sub(r"[^a-z0-9_]+", "_", str(raw).strip().lower()).strip("_")
+            if normalized:
+                return normalized
+    return f"custom_setting_{index + 1}"
+
+
+def _number_or_none(value: Any) -> int | float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def _custom_setting_descriptors(model_def: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_list = model_def.get("custom_settings")
+    if not isinstance(raw_list, list):
+        return []
+    items: list[dict[str, Any]] = []
+    used_ids: set[str] = set()
+    for index, setting in enumerate(raw_list[:CUSTOM_SETTINGS_MAX]):
+        if not isinstance(setting, dict):
+            continue
+        setting_id = _custom_id(setting, index)
+        if setting_id in used_ids:
+            setting_id = f"custom_setting_{index + 1}"
+        used_ids.add(setting_id)
+        label = str(setting.get("label") or setting.get("name") or setting_id)
+        description = str(setting.get("info") or setting.get("description") or "")
+        raw_type = str(setting.get("type") or "text").strip().lower()
+        entry: dict[str, Any] = {
+            "key": setting_id,
+            "label": label,
+            "custom": True,
+            "default": setting.get("default"),
+            "description": description,
+        }
+        if raw_type == "int":
+            entry.update({
+                "type": "integer",
+                "min": _number_or_none(setting.get("min")),
+                "max": _number_or_none(setting.get("max")),
+                "step": _number_or_none(setting.get("inc")) or 1,
+            })
+        elif raw_type == "float":
+            entry.update({
+                "type": "number",
+                "min": _number_or_none(setting.get("min")),
+                "max": _number_or_none(setting.get("max")),
+                "step": _number_or_none(setting.get("inc")),
+            })
+        elif raw_type == "dropdown":
+            choices = _choices(setting.get("choices"))
+            if choices:
+                entry.update({"type": "string", "choices": choices})
+            else:
+                entry.update({"type": "string"})
+        else:
+            entry.update({"type": "string"})
+        if entry["key"] not in CORE_CONTROL_KEYS:
+            items.append(entry)
+    return items
+
+
+def _prompt_enhancer_descriptor(model_def: dict[str, Any]) -> dict[str, Any] | None:
+    enhancer_def = model_def.get("prompt_enhancer_def")
+    default_value: Any = ""
+    if isinstance(enhancer_def, dict) and isinstance(enhancer_def.get("labels"), dict):
+        default_value = enhancer_def.get("default", "") or ""
+        raw_image_mode = model_def.get("image_mode")
+        image_mode = raw_image_mode if isinstance(raw_image_mode, int) and not isinstance(raw_image_mode, bool) else (
+            0 if model_def.get("audio_only") else (1 if model_def.get("image_outputs") else 0)
+        )
+        mode_letter = "P" if image_mode > 0 else "V"
+        choices: list[dict[str, Any]] = [{"label": "Disabled", "value": ""}]
+        seen_values: set[str] = {""}
+        for key, label in enhancer_def["labels"].items():
+            text_key = str(key)
+            modes = "".join(ch for ch in text_key if ch in "VP")
+            if not modes or mode_letter in modes:
+                value = text_key.replace("V", "").replace("P", "")
+                if value not in seen_values:
+                    seen_values.add(value)
+                    choices.append({"label": str(label), "value": value})
+    else:
+        fallback_labels = {
+            "T": "Text prompt",
+            "TI": "Text + image",
+            "V": "Video prompt",
+            "T1": "Edit instruction",
+            "TI1": "Compose from text",
+        }
+        selection = model_def.get("prompt_enhancer_choices_allowed")
+        if not isinstance(selection, list) or not selection:
+            selection = ["T"] if model_def.get("audio_only") else ["T", "TI"]
+        choices = [{"label": "Disabled", "value": ""}]
+        for value in selection:
+            text_value = str(value or "")
+            choices.append({"label": fallback_labels.get(text_value, f"Mode {text_value}"), "value": text_value})
+
+    if len(choices) <= 1:
+        return None
+    return {
+        "key": "prompt_enhancer",
+        "label": "Prompt enhancer",
+        "type": "string",
+        "choices": choices,
+        "default": default_value,
+        "description": "Rewrite the prompt before denoising. Disabled keeps your prompt verbatim.",
+    }
 
 
 def build_resolution_choices(getter: Any, current_resolution: Any, model_def: dict[str, Any]) -> list[dict[str, Any]]:

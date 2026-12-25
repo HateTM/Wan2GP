@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { getEnvironment, getHealth, getTelemetry } from "../api/system";
 import { getModelsSummary } from "../api/models";
+import { GenerateView } from "../features/generate/GenerateView";
+import { ActiveJobsChip, ToastRegion } from "../features/queue/JobMonitor";
 import { ROUTES, useHashRoute, type RouteDef } from "./routes";
 
 function useVisiblePolling(intervalMs: number, enabled = true) {
@@ -130,8 +132,10 @@ function DashboardStageOne() {
           device in your LAN to verify cross-machine reachability.
         </p>
         <p>
+          <a className="link" href="#/generate">Open Generate workspace →</a>
+          {" · "}
           <a className="link" href="/">
-            ← Open main WanGP WebUI
+            Open main WanGP WebUI
           </a>
         </p>
       </section>
@@ -191,14 +195,16 @@ export function App() {
           <strong>{current.label}</strong>
         </div>
         <div className="context-actions">
+          <ActiveJobsChip />
           <RuntimePill />
           <GpuChip />
         </div>
       </div>
 
       <main className="main-content">
-        {current.key === "dashboard" ? <DashboardStageOne /> : <PlannedStage route={current} />}
+        {current.key === "dashboard" ? <DashboardStageOne /> : current.key === "generate" ? <GenerateView /> : <PlannedStage route={current} />}
       </main>
+      <ToastRegion />
     </div>
   );
 }
