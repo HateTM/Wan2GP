@@ -25,7 +25,6 @@ def enabled(server_config, mode):
     return MULTI_IMAGE_PROMPT_ENHANCEMENT and "I" in mode and (enhancer in LM_ENGINE_ENHANCER_IDS or enhancer > 0 and is_remote_engine(resolve_role_engine(server_config, "prompt_enhancer")))
 
 
-
 VISION_MAX_PIXELS = 1024 * 1024  # the reading resolution of a model's vision stage, as Deepy's vision reads images
 VISION_HIGHRES_MAX_PIXELS = 2048 * 2048  # highres: small text stays readable (e.g. the lettering of a 4K poster)
 

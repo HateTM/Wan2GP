@@ -46,7 +46,6 @@ def ensure_prompt_enhancer_assets(process_files_def, enhancer_enabled: int, qwen
         process_files_def(**florence_llama_download_def(enhancer_enabled))
         return
     if enhancer_enabled in LM_ENGINE_ENHANCER_IDS:
-
         from .qwen35_vl import ensure_qwen35_prompt_enhancer_assets, get_qwen35_prompt_enhancer_variant
 
         # Auto: the drafter's files whenever it may run (the choice is made at load, from the model's fit in VRAM)
@@ -154,7 +153,6 @@ def load_prompt_enhancer_runtime(process_files_def, enhancer_enabled: int, qwen_
     ensure_prompt_enhancer_assets(process_files_def, enhancer_enabled=enhancer_enabled, qwen_backend=qwen_backend, speculative_decoding=speculative_decoding)
 
     if enhancer_enabled in LM_ENGINE_ENHANCER_IDS:
-
         kernels_warning = gguf_kernels_warning() if torch.cuda.is_available() else ""  # the kernels exist for NVIDIA and AMD GPUs only
         if kernels_warning:
             tqdm.write(f"\033[91m[Deepy / Prompt Enhancer] {kernels_warning}\033[0m")
