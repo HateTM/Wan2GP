@@ -8,7 +8,7 @@ import torch
 from shared.utils import files_locator as fl
 from shared.utils.hf import build_hf_url
 from shared.utils.gguf_mapping import has_standard_gguf_tensor_names, remap_state_dict_triplet
-from .enhancer import GENERATION, EDITING, EDIT_INSTRUCTION_TEXT, SWAP
+from .enhancer import GENERATION, EDITING, SWAP
 
 
 ENCODER = "Qwen3-VL-8B-Instruct"
@@ -124,14 +124,14 @@ class family_handler:
             "prompt_enhancer_def": {"selection": ["T", "TI", "T1", "TI1"], "labels": {"T": "A New Image Description using existing Text Prompt", "TI": "An Image Edit using existing Text Prompt and {image_inputs}", "T1": "An Editing Instruction using existing Text Prompt", "TI1": "A New Composition using existing Text Prompt and {image_inputs}"}, "default": ""},
             "text_prompt_enhancer_instructions": GENERATION,
             "image_prompt_enhancer_instructions": EDITING,
-            "text_prompt_enhancer_instructions1": EDIT_INSTRUCTION_TEXT,
+            "text_prompt_enhancer_instructions1": EDITING,
             "image_prompt_enhancer_instructions1": EDITING,
             "text_prompt_enhancer_max_tokens": 768,
             "image_prompt_enhancer_max_tokens": 768,
             "text_prompt_enhancer_max_tokens1": 768,
             "image_prompt_enhancer_max_tokens1": 768,
             "vae_block_size": 32,
-            "sample_solvers": [("FlowMatch Euler", "default"), ("Qwen Image 2.1 Turbo", "qwen21_turbo"), ("Viggle Turbo", "viggle_v02"), ("Pruna v0.1", "pruna"), ("Pruna v0.2", "pruna_v02")],
+            "sample_solvers": [("FlowMatch Euler", "default"), ("Qwen Image 2.1 Turbo", "qwen21_turbo"), ("Viggle Turbo", "viggle_v02"), ("Pruna", "pruna")],
             "guidance_max_phases": 1,
             "embedded_guidance": False,
             "NAG": False,
@@ -150,15 +150,11 @@ class family_handler:
             "mask_preprocessing": {"selection": ["", "A"], "visible": True},
             "model_modes": {"choices": [("Masked Denoising", 0), ("LanPaint (2 steps)", 2), ("LanPaint (5 steps)", 3), ("LanPaint (10 steps)", 4), ("LanPaint (15 steps)", 5)], "default": 0, "label": "Inpainting Method", "image_modes": [2]},
             "text_encoder_folder": ENCODER,
-            # W4A8 (Comfy-Org repack) is the default text encoder: it lists first so every
-            # quantization preference without an exact name match falls back to it, and its
-            # name carries no int8/fp8 token that a preference could snap to instead.
-            "text_encoder_URLs": ["https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_w4a8.safetensors",
-                                    build_hf_url(ENCODER_REPO, ENCODER, ENCODER + "_bf16.safetensors")],
+            "text_encoder_URLs": [build_hf_url(ENCODER_REPO, ENCODER, ENCODER + suffix) for suffix in ("_bf16.safetensors", "_int8_convrot.safetensors")],
             "image_ref_choices": {"choices": [("None", ""), ("First Image Is the Main Subject or Landscape", "KI"), ("Reference Images Are People or Objects", "I")], "letters_filter": "KI"},
-            "infos": "**Qwen Image 2.1 (7B)** generates images from text and edits images using up to **10 reference images**. Select reference images in the order you will describe them. Use a control image and a mask for a local edit. For outpainting, select Control Image under Control Image Process (or select a main reference), then enable Spatial Outpainting on Control Image. The same checkbox is available in Image Inpainting. Outpainting replaces red margins with a continuation of the scene. When combined with inpainting, denoising strength applies only to the painted interior. Masked Denoising offers strength controls; LanPaint spends additional time refining masked regions.\n\nFor the base model, start with **40 steps**, **guidance 4** and a square image around **1024 pixels**. Qwen Image 2.1 is native 2K: its recommended sizes are 2048x2048, 2400x1792, 2528x1696, 2752x1536 and their portrait versions, up to about 4.3 MP. Larger images require more memory and time; VAE decoding presets use 1024px tiles for 16GB+, 512px for 8GB+, and 256px for 6GB+, with 25% overlap. Auto chooses by GPU capacity. KV Cache defaults to Disabled to reduce VRAM; enable it for faster denoising, or choose INT8 for the same speedup in about half the memory. The cache stays in VRAM as far as it fits; the rest stays in system RAM and streams to the GPU. The CPU text-embedding cache stays active. The VAE runs in BF16. Text-rendering quality is moderate: prefer short text and proofread spelling. Dense infographics are not a recommended use. RGBA defaults to Disabled: outputs are RGB and use your selected image format. For transparent cutouts or stickers, set RGBA to Enabled and explicitly request an RGBA image, an alpha channel and a transparent background; WanGP saves RGBA output as PNG to preserve transparency. This uses model-generated alpha, not a background-removal toggle. Prompt enhancement is optional and disabled by default.\n\nNAG controls are temporarily hidden. Use guidance above 1 for standard CFG and negative prompts.\n\nViggle Turbo profiles use LoRA strength 1 and guidance 1: v0.1 runs 4 steps, v0.2 runs 5, and v0.2.1 and v0.3 run 6. All use the Viggle Turbo scheduler with the matching sigma schedule and terminal shifting disabled. The built-in Deepy generation and editing recipes use v0.2.1; v0.3 is available in the Qwen Image 2.1 profile picker. Viggle calls these adapters previews; complex edits remain weaker than the base model, and masks, RGBA, more than three references and 2K output have not been validated for them.\n\nPruna v0.1 has separate 5-step and 8-step profiles; 8 steps is the recommended starting point, while 5 steps is faster with lower visual quality. Both use guidance 1, LoRA strength 1, and the Pruna scheduler with the matching sigma nodes and no dynamic or terminal shift. Pruna trained these adapters around 1024x1024 for text-to-image and edits with up to three references; higher resolutions and more references have not been validated. The built-in Deepy Pruna recipes use the recommended 8-step settings.\n\nPruna v0.2 adds two six-step adapters: **6 Steps** for more faithful generation and editing (recommended when preserving source-image content), and **6 Steps Upsampled** for stronger results from short prompts without a separate prompt-upscaling call. Both use LoRA strength 1, guidance 1, and the official raw sigmas 1.0, 0.925, 0.85, 0.625, 0.375, 0.125 with resolution-dependent dynamic shifting enabled and terminal shifting disabled. The v0.2 adapters were trained at 1K resolution with up to three reference images; start at 1024 pixels. Deepy generation and editing recipes are provided for both variants.\n\nUse **Qwen Image 2.1 7B LoRAs** in the dedicated LoRA folder. Older Qwen Image/Edit 20B adapters are incompatible even when their filenames use the same convention. Diffusers/PEFT and Kohya naming are supported.",
+            "infos": "**Qwen Image 2.1 (7B)** generates images from text and edits images using up to **10 reference images**. Select reference images in the order you will describe them. Use a control image and a mask for a local edit. For outpainting, select Control Image under Control Image Process (or select a main reference), then enable Spatial Outpainting on Control Image. The same checkbox is available in Image Inpainting. Outpainting replaces red margins with a continuation of the scene. When combined with inpainting, denoising strength applies only to the painted interior. Masked Denoising offers strength controls; LanPaint spends additional time refining masked regions.\n\nFor the base model, start with **40 steps**, **guidance 4** and a square image around **1024 pixels**. Qwen Image 2.1 is native 2K: its recommended sizes are 2048x2048, 2400x1792, 2528x1696, 2752x1536 and their portrait versions, up to about 4.3 MP. Larger images require more memory and time; VAE decoding presets use 1024px tiles for 16GB+, 512px for 8GB+, and 256px for 6GB+, with 25% overlap. Auto chooses by GPU capacity. KV Cache defaults to Disabled to reduce VRAM; choose INT8 for faster denoising. The cache stays in VRAM as far as it fits; the rest stays in system RAM and streams to the GPU. The CPU text-embedding cache stays active. The VAE runs in BF16. Text-rendering quality is moderate: prefer short text and proofread spelling. Dense infographics are not a recommended use. RGBA defaults to Disabled: outputs are RGB and use your selected image format. For transparent cutouts or stickers, set RGBA to Enabled and explicitly request an RGBA image, an alpha channel and a transparent background; WanGP saves RGBA output as PNG to preserve transparency. This uses model-generated alpha, not a background-removal toggle. Prompt enhancement is optional and disabled by default.\n\nNAG controls are temporarily hidden. Use guidance above 1 for standard CFG and negative prompts.\n\nViggle Turbo profiles use LoRA strength 1 and guidance 1: v0.1 runs 4 steps, v0.2 runs 5, and the recommended v0.2.1 runs 6. Each profile selects the Viggle Turbo scheduler, which applies the matching sigma nodes and disables terminal shift. The built-in Deepy image-generation and editing recipes use the v0.2.1 six-step settings. Viggle calls these adapters previews; complex edits remain weaker than the base model, and masks, RGBA, more than three references and 2K output have not been validated for them.\n\nPruna v0.1 has separate 5-step and 8-step profiles; 8 steps is the recommended starting point, while 5 steps is faster with lower visual quality. Both use guidance 1, LoRA strength 1, and the Pruna scheduler with the matching sigma nodes and no dynamic or terminal shift. Pruna trained these adapters around 1024x1024 for text-to-image and edits with up to three references; higher resolutions and more references have not been validated. The built-in Deepy Pruna recipes use the recommended 8-step settings.\n\nUse **Qwen Image 2.1 7B LoRAs** in the dedicated LoRA folder. Older Qwen Image/Edit 20B adapters are incompatible even when their filenames use the same convention. Diffusers/PEFT and Kohya naming are supported.",
             "prompt_infos": "Describe the finished image, including the subject, composition, lighting and style. Put any exact visible text in quotes. Text-rendering quality is moderate. Prefer short quoted text and proofread spelling and layout; avoid dense infographics.\n\n**Generation:** A red ceramic teapot on a wooden table, soft window light, detailed product photograph.\n\n**Editing:** Change the cat's fur to orange. Keep its pose and the green background unchanged.\n\n**Multiple references:** Put the person from `<image1>` in the jacket from `<image2>`. Keep the person's face and pose. Number references in their selected order.\n\n**Masked editing:** Select the region to replace, then describe what belongs there: Replace the background with a bright blue sky.\n\n**Transparency:** Set RGBA to Enabled, then prompt: This is an RGBA image with transparency. A cartoon dragon sticker. The image has alpha channel and the background is transparent. WanGP saves RGBA output as PNG automatically to retain alpha; JPEG cannot store transparency.\n\nUse the negative prompt to describe unwanted content when guidance is above 1. Keep editing instructions specific about both the requested change and details to preserve.",
-            "deepy_infos": "Generate images from text or edit with up to 10 ordered reference images. Use the main/control image plus a mask for local edits; outpainting extends the canvas. Outpainting uses red canvas margins; combined inpainting applies denoising strength only to painted interior pixels. Base model: start at 40 steps, guidance 4 and roughly 1024 pixels. Viggle Turbo profiles use guidance 1, LoRA strength 1 and the Viggle Turbo scheduler: v0.1 uses 4 steps, v0.2 uses 5, and v0.2.1/v0.3 use 6. The built-in Deepy generation and editing recipes use v0.2.1; v0.3 is available in the profile picker. The scheduler selects the matching nodes and disables terminal shift. Viggle adapters are previews best suited to text-to-image and simple edits with up to 3 references. Complex editing, masks, RGBA and 2K output are not validated for them. Pruna v0.1 profiles use a separate Pruna scheduler at 5 or 8 steps, guidance 1 and LoRA strength 1; 8 steps is recommended for better quality and is available in Deepy generation and editing recipes. Pruna trained at roughly 1024 pixels with up to three references; higher resolutions and more references are outside its training coverage. Pruna v0.2 adds two 6-step adapters using raw sigmas [1.0, 0.925, 0.85, 0.625, 0.375, 0.125], dynamic shifting enabled and terminal shifting disabled. Use the standard 6-step adapter for faithful edits and source preservation; use 6-step-upsampled for better results from short prompts without a separate prompt enhancer. Both were trained at 1K with up to three references; start at 1024 pixels. Dedicated Deepy generation and editing recipes are included. LanPaint adds refinement steps for masked editing. KV Cache defaults to Disabled for lower VRAM; custom_settings.qwen21_kv_cache='Enabled' speeds up denoising, 'INT8' gives the same speedup in about half the memory (near-identical images with SageAttention); layers that do not fit in VRAM stay in RAM and stream, 'INT8_RAM' always streams them (lowest VRAM). VAE Auto tiles larger images; The VAE runs in BF16. Text-rendering quality is moderate, best with short copy; proofread spelling and layout. Do not recommend this model for dense infographics. RGBA defaults to Disabled (RGB in the selected image format). Enable RGBA and explicitly request transparency to preserve alpha in PNG output. Prompt enhancement defaults off. Only Qwen Image 2.1 7B LoRAs are compatible; old Qwen 20B adapters are not.",
+            "deepy_infos": "Generate images from text or edit with up to 10 ordered reference images. Use the main/control image plus a mask for local edits; outpainting extends the canvas. Outpainting uses red canvas margins; combined inpainting applies denoising strength only to painted interior pixels. Base model: start at 40 steps, guidance 4 and roughly 1024 pixels. Viggle Turbo profiles use guidance 1, LoRA strength 1 and the Viggle Turbo scheduler: v0.1 uses 4 steps, v0.2 uses 5, and the recommended v0.2.1 uses 6. The built-in Deepy image-generation and editing recipes use the recommended v0.2.1 six-step settings. The scheduler selects the matching nodes and disables terminal shift. Viggle adapters are previews best suited to text-to-image and simple edits with up to 3 references. Complex editing, masks, RGBA and 2K output are not validated for them. Pruna v0.1 profiles use a separate Pruna scheduler at 5 or 8 steps, guidance 1 and LoRA strength 1; 8 steps is recommended for better quality and is available in Deepy generation and editing recipes. Pruna trained at roughly 1024 pixels with up to three references; higher resolutions and more references are outside its training coverage. LanPaint adds refinement steps for masked editing. KV Cache defaults to Disabled for lower VRAM; custom_settings.qwen21_kv_cache='INT8' speeds up denoising (images differ slightly, as with another attention mode); layers that do not fit in VRAM stay in RAM and stream, 'INT8_RAM' always streams them (lowest VRAM). VAE Auto tiles larger images; The VAE runs in BF16. Text-rendering quality is moderate, best with short copy; proofread spelling and layout. Do not recommend this model for dense infographics. RGBA defaults to Disabled (RGB in the selected image format). Enable RGBA and explicitly request transparency to preserve alpha in PNG output. Prompt enhancement defaults off. Only Qwen Image 2.1 7B LoRAs are compatible; old Qwen 20B adapters are not.",
             "deepy_prompt_infos": "For generation, describe subject, composition, lighting, style and quoted visible text. Text-rendering quality is moderate: prefer short quoted copy and proofread it; avoid dense infographics. For editing, specify what changes and what stays: 'Change the cat fur to orange; keep its pose and background.' Refer to ordered references as `<image1>`, `<image2>`, etc. For masked edits, describe the desired replacement. For transparency, set custom_settings.rgba to Enabled and explicitly request an RGBA image, alpha channel and transparent background. Negative prompts apply with guidance above 1 (CFG). NAG controls are temporarily hidden.",
         }
         if model_def.get("qwen21_variant") == "turbo":
@@ -238,26 +234,6 @@ class family_handler:
             ui_defaults["custom_settings"] = {**custom, "qwen21_kv_cache": "INT8"}
 
     @staticmethod
-    def generative_settings_warning(base_model_type, model_def, inputs):
-        solver = str(inputs.get("sample_solver") or "")
-        if solver not in ("pruna", "pruna_v02", "viggle_v02"):
-            return ""
-        notes = []
-        resolution = str(inputs.get("resolution") or "")
-        try:
-            width, height = (int(value) for value in resolution.lower().split("x"))
-        except (ValueError, TypeError):
-            width = height = 0
-        if width and height and (width * height > 1_200_000 or max(width, height) > 1280):
-            notes.append(f"resolution {resolution} is beyond the ~1K the adapter was trained on")
-        references = inputs.get("image_refs") or []
-        if solver in ("pruna", "pruna_v02") and len(references) > 3:
-            notes.append(f"{len(references)} reference images exceed the three the adapter was validated with")
-        if not notes:
-            return ""
-        return "Accelerator quality is unverified here: " + "; ".join(notes) + ". Expect drift; fall back to the default solver if the result degrades."
-
-    @staticmethod
     def load_model(model_filename, model_type, base_model_type, model_def, text_encoder_filename=None, save_quantized=False, quantizeTransformer=False, **kwargs):
         from mmgp import offload, quant_router, runtime
         from .text_encoder import Qwen3VLForConditionalGeneration
@@ -266,14 +242,8 @@ class family_handler:
         from .vae import AutoencoderKLQwenImage21
 
         config = os.path.join(os.path.dirname(__file__), "configs", "qwen_image_21_7B.json")
-        # AI Toolkit / ComfyUI-fine-tuned checkpoints may pack the SwiGLU up
-        # projections as fused "img_mlp.gate_up" rows ([gate_layer; proj]); the
-        # split_linear_modules_map of the transformer splits them back during
-        # load. Split-layout checkpoints (e.g. RedCraft) are unaffected: the
-        # map simply matches nothing.
         # a DWD model's module (its tail and pixel head) loads into the transformer beside the stock checkpoint
         transformer = offload.fast_load_transformers_model(model_filename, writable_tensors=False, modelClass=QwenImage21Transformer2DModel, defaultConfigPath=config, do_quantize=quantizeTransformer and not save_quantized,
-                                                           fused_split_map=QwenImage21Transformer2DModel.build_gate_up_split_map(),
                                                            configKwargs={"dwd_blocks": model_def.get("qwen21_dwd", 0)})
         if save_quantized:
             from wgp import save_quantized_model
@@ -294,26 +264,7 @@ class family_handler:
             encoder_files.append(fl.locate_file(os.path.join(ENCODER, VISION_FILE)))
         offload.load_model_data(text_encoder, encoder_files, writable_tensors=False, preprocess_sd=encoder_state_dict)
         runtime.lookup_on_cpu(text_encoder.model.language_model.embed_tokens)  # the 1.2 GB token table stays in RAM: mmgp looks up the prompt's rows on the CPU
-        # Variant VAE: a model_def may redirect the autoencoder to an
-        # alternative checkpoint ("VAE_URLs" is the canonical property
-        # preloaded by download_models; "vae_URL"/"vae_URLs" are legacy
-        # aliases), e.g. the vendor texture-fix VAE of the RedCraft / Noct Q
-        # fine-tunes. Native-layout checkpoints are renamed on the fly into
-        # the AutoencoderKLQwenImage21 class layout (see vae_native); the
-        # official file is untouched.
-        vae_override = model_def.get("VAE_URLs", None) or model_def.get("vae_URL", None) or model_def.get("vae_URLs", None)
-        if isinstance(vae_override, dict):
-            vae_override = (vae_override.get("URLs", None) or [None])[0]
-        if isinstance(vae_override, list):
-            vae_override = vae_override[0] if vae_override else None
-        preprocess_sd = None
-        vae_filename = fl.locate_file(PROJECT + "/qwen_image_21_vae.safetensors")
-        if vae_override is not None:
-            from .vae_native import convert_native_qwen21_vae_state_dict, is_native_layout
-            vae_filename = fl.locate_file(vae_override)
-            if is_native_layout(vae_filename):
-                preprocess_sd = convert_native_qwen21_vae_state_dict
-        vae = offload.fast_load_transformers_model(vae_filename, writable_tensors=False, modelClass=AutoencoderKLQwenImage21, defaultConfigPath=fl.locate_file(PROJECT + "/vae_config.json"), default_dtype=torch.float32, preprocess_sd=preprocess_sd)
+        vae = offload.fast_load_transformers_model(fl.locate_file(PROJECT + "/qwen_image_21_vae.safetensors"), writable_tensors=False, modelClass=AutoencoderKLQwenImage21, defaultConfigPath=fl.locate_file(PROJECT + "/vae_config.json"), default_dtype=torch.float32)
         text_encoder.eval().requires_grad_(False)
         pipe = {"transformer": transformer, "text_encoder": text_encoder.model.language_model,
                 "vision_encoder": text_encoder.model.visual, "vae": vae}

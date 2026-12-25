@@ -4,7 +4,7 @@
 import math
 import re
 
-from shared.resolutions import is_resolution_value, parse_resolution
+from shared.resolutions import parse_resolution
 
 
 _PLACEHOLDER = re.compile(r"(\\)?\{\{\s*([a-z][a-z0-9_]*)\s*\}\}")
@@ -17,7 +17,7 @@ def uses_placeholder(template, name):
 def build_context(enhancer_kwargs, is_image, audio_only):
     inputs = enhancer_kwargs or {}
     context = {}
-    if not audio_only and is_resolution_value(inputs.get("resolution") or ""):
+    if not audio_only and inputs.get("resolution") is not None:
         width, height = parse_resolution(inputs["resolution"])
         divisor = math.gcd(width, height)
         context.update(width=width, height=height, resolution=f"{width}x{height}", aspect_ratio=f"{width // divisor}:{height // divisor}", half_width=width / 2, half_height=height / 2)

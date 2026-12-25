@@ -4,7 +4,6 @@
 import torch
 from shared.utils import files_locator as fl
 from shared.utils.download import process_files_def_if_needed
-from shared.utils.setting_values import choice_flag
 
 DEPTH_VARIANT_CHOICES = [
     ("Depth Anything 2 Large (more precise, slower)", "vitl"),
@@ -118,7 +117,7 @@ def prepare_generation_assets(model_def, base_model_type, settings, server_confi
         if refvsr_phase_2(settings):
             from models.minimax_h3.refvsr_bridge import resizer_files
             definitions.append(resizer_files())
-    if settings.get("image_refs") and choice_flag(settings.get("remove_background_images_ref", 0)) and not model_def.get("no_background_removal", False):
+    if settings.get("image_refs") and settings.get("remove_background_images_ref", 0) > 0 and not model_def.get("no_background_removal", False):
         from preprocessing.rembg.assets import ensure_assets, selected_model
         ensure_assets(model_name=selected_model(model_def.get("background_removal_model", "u2net"), server_config))
     if has_guide and not model_def.get("skip_video_guide_preprocess", False):

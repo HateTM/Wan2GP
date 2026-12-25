@@ -59,12 +59,11 @@ For instance if one adds a module *vace_14B* on top of a model with architecture
 - *description*: description of the finetune that will appear at the top
 - *infos*: optional Markdown shown from the small information button next to the model description. Use it for model-level notes: what the finetune is, recommended resolutions or settings, known limitations, license/source notes, or what makes this finetune different from the base model.
 - *prompt_infos*: optional Markdown shown from the small information button next to the prompt label. Use it for prompt-writing guidance: expected prompt syntax, examples, special tags, speaker formats, Prompt Relay syntax, or any model-specific wording rules. If your text explains how to write the prompt, prefer *prompt_infos* over *infos*.
-- *auto_h3_prompt_format*: for an H3 Hybrid finetune using the six-section Ref2VA prompt format, set to `true` to run its H3 `Write` prompt enhancer automatically before video generation, after any configured automatic enhancer chain. When every prompt window is already formatted, the text passes through unchanged. A configured prompt enhancer is required; generation reports an error if it is unavailable or does not produce all six sections.
-- *URLs*: URLs of all the finetune versions (quantized / non quantized). WanGP will pick the version that is the closest to the user preferences. You will need to follow a naming convention to help WanGP identify the content of each version (see next section). WanGP supports 8 bits quantized model that have been quantized using **quanto** and Scaled FP8 models, as well as native ComfyUI **NVFP4** checkpoints whose tensor layout (FP4 weights with FP8 block scales and FP32 per-tensor factors) is detected automatically on load. WanGP offers a command switch to build easily such a quantized model (see below). *URLs* can contain also paths to local file to allow testing.
+- *URLs*: URLs of all the finetune versions (quantized / non quantized). WanGP will pick the version that is the closest to the user preferences. You will need to follow a naming convention to help WanGP identify the content of each version (see next section). WanGP supports 8 bits quantized model that have been quantized using **quanto** and Scaled FP8 models. WanGP offers a command switch to build easily such a quantized model (see below). *URLs* can contain also paths to local file to allow testing.
 - *URLs2*: URLs of all the finetune versions (quantized / non quantized) of the weights used for the second phase of a model. For instance with Wan 2.2, the first phase contains the High Noise model weights and the second phase contains the Low Noise model weights. This feature can be used with other models than Wan 2.2 to combine different model weights during the same video generation.
 - *text_encoder_URLs* : URLs of the text_encoder versions (quantized or not), if specified will override the default text encoder
-- *VAE_URLs* : URL of a VAE (in a list), if specified will override the default VAE (supported with Wan, LTX2 and Qwen Image 2.1 models; the Qwen Image 2.1 handler additionally converts vendor-native VAE tensor layouts on the fly, so vendor texture-fix VAEs can be used unmodified)
-- *configs* defines the finetune's loading choices or names another model whose choices it inherits. The reserved entries `_id`, `_name`, `_default_label` and `_infos` describe the dropdown. Each other key identifies a choice whose dictionary overrides properties of *model*. The UI displays the choice's *name* when present and its key otherwise. WanGP applies the architecture's system configurations first and the selected finetune choice after them.
+- *VAE_URLs* : URL of a VAE (in a list), if specified will override the default VAE (supported so far only with Wan & LTX2 models)
+- *configs* defines the finetune's loading choices or names another model whose choices it inherits. The reserved entries `_id`, `_name`, `_default_label` and `_infos` describe the dropdown. Each other key identifies a choice whose dictionary overrides properties of *model*. The UI displays the choice's *name* when present and its key otherwise. WanGP applies the selected finetune choice after the architecture's choices.
 - *modules*: this a list of modules to be combined with the models referenced by the URLs. A module is a model extension that is merged with a model to expand its capabilities. Supported models so far are : *vace_14B* and *multitalk*. For instance the full Vace model is the fusion of a Wan text 2 video and the Vace module.
 - *preload_URLs* : URLs of files to download no matter what (used to load quantization maps for instance)
 - *loras* : URLs or file paths of LoRAs that will be applied before any LoRA selected by the user. These LoRAs will often be accelerators. For instance if you specify here a FusioniX LoRA you will be able to reduce the number of generation steps to 10.
@@ -199,9 +198,7 @@ Example of **model** subtree
 ## Finetune Model Naming Convention
 If a model is not quantized, it is assumed to be mostly 16 bits (with maybe a few 32 bits weights), so *bf16* or *fp16* should appear somewhere in the name. If you need examples just look at the **ckpts** subfolder, the naming convention for the base models is the same.
 
-If a model is quantized using the built-in **quanto** int8 path, the term *quanto* should also be included, most specically you should replace *fp16* by *quanto_fp16_int8* or *bf6* by *quanto_bf16_int8*.
-
-Native ComfyUI **NVFP4** checkpoints do not use the *quanto* naming: keep *nvfp4* somewhere in the file name (for example *my_finetune_nvfp4.safetensors*). WanGP recognizes them from their tensor layout rather than from the name, and computes them natively on RTX 50xx-class GPUs (Comfy Kitchen / lightx2v kernels) with a slower fallback elsewhere.
+If a model is quantized the term *quanto* should also be included since WanGP supports for the moment only *quanto* quantized model, most specically you should replace *fp16* by *quanto_fp16_int8* or *bf6* by *quanto_bf16_int8*.
 
 Please note it is important than *bf16", "fp16* and *quanto* are all in lower cases letters.
 
@@ -245,11 +242,6 @@ In **Editor** mode:
 4) Click **Save** to update the finetune, **Export** to download/share its JSON definition, or **Delete** to remove it. Delete shows a confirmation row in place of the editor action buttons.
 
 After creation, import, save, or delete, WanGP refreshes the model list automatically.
-
-## Local Notes (this fork)
-
-### Noct Q V4.0 Base (Uncensored Realism)
-`finetunes/qwen_image_21_7B_noct_q_v4.json` resolves the checkpoint locally from `ckpts/qwen_image_21/noct_q_v4_base_nvfp4.safetensors` (NVFP4, from sjoe1244/Noct-Q-V4-Base-NVFP4). The earlier INT8 ConvRot file (`noctQ_V4_int8_convrot.safetensors`) was removed; if the NVFP4 file is missing, download it from https://huggingface.co/sjoe1244/Noct-Q-V4-Base-NVFP4 and place it under `ckpts/qwen_image_21/`.
 
 ---
 

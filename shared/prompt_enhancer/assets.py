@@ -1,8 +1,6 @@
 # Copyright (c) 2026 DeepBeepMeep - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 from __future__ import annotations
 
-import os
-
 from typing import Any
 
 
@@ -406,21 +404,14 @@ def qwen_download_defs(spec, backend, speculative_decoding=False, *, uncensored=
     if spec["root_repo"] == spec["gguf_repo"]:
         weights = [filename, *qwen_split_files(spec, backend), *extras]
         if checkpoint_folder != folder:
-            definition = _files(spec["gguf_repo"], checkpoint_folder, weights)
-            # weights installed beside the tokenizer (the assets folder itself, as downloads used to place them) satisfy the file too
-            definition["extraRelPaths"] = {
-                os.path.join(spec["assets_dir_name"], checkpoint_folder, name): [os.path.join(spec["assets_dir_name"], name), os.path.join(checkpoint_folder, name)]
-                for name in weights
-            }
-            defs.append(definition)
-        if not spec.get("vision_shared"):
-            shared_files.append(spec["vision_filename"])
+            defs.append(_files(spec["gguf_repo"], checkpoint_folder, weights))
+        shared_files.append(spec["vision_filename"])
         if checkpoint_folder == folder:
             shared_files.extend(weights)
         shared_files.extend(draft)
     defs.append(_files(spec["root_repo"], folder, shared_files, None if folder else spec["assets_dir_name"]))
     if spec["root_repo"] != spec["gguf_repo"]:
-        defs.append(_files(spec["gguf_repo"], checkpoint_folder, [*([] if spec.get("vision_shared") else [spec["vision_filename"]]), filename, *qwen_split_files(spec, backend), *extras, *draft]))
+        defs.append(_files(spec["gguf_repo"], checkpoint_folder, [spec["vision_filename"], filename, *qwen_split_files(spec, backend), *extras, *draft]))
     if spec.get("text_required_files"):
         defs.append(_files(spec["text_repo"], folder, spec["text_required_files"]))
     return defs

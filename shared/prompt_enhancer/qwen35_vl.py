@@ -101,8 +101,7 @@ def get_qwen35_assets_dir_name(variant: str | None = None) -> str:
 def get_qwen35_prompt_enhancer_variant(model_no) -> str:
     from shared.remote_llm import config as ids
     return {ids.ENHANCER_QWEN35_4B: QWEN35_VARIANT_4B, ids.ENHANCER_QWEN35_9B: QWEN35_VARIANT_9B, ids.ENHANCER_QWEN38_27B: QWEN38_VARIANT_27B, ids.ENHANCER_QWEN38_9B: QWEN38_VARIANT_9B,
-            ids.ENHANCER_QWEN38_FLASH_NEXT: QWEN38_VARIANT_FLASH_NEXT,
-            ids.ENHANCER_INKLING2_MINI: INKLING2_VARIANT_MINI, ids.ENHANCER_QWEN4_35B_A3B: QWEN4_VARIANT_35B_A3B}[int(model_no)]
+            ids.ENHANCER_QWEN38_FLASH_NEXT: QWEN38_VARIANT_FLASH_NEXT, ids.ENHANCER_INKLING2_MINI: INKLING2_VARIANT_MINI, ids.ENHANCER_QWEN4_35B_A3B: QWEN4_VARIANT_35B_A3B}[int(model_no)]
 
 
 def get_qwen35_quantization(backend: str, variant: str | None = None) -> str:
@@ -181,7 +180,6 @@ def _resolve_qwen35_checkpoint_file(
     filename: str,
     variant: str | None = None,
     error_if_none: bool = True,
-    repo_subfolder: str | None = None,
 ) -> str | None:
     del variant
     if assets_dir is None:
@@ -189,13 +187,6 @@ def _resolve_qwen35_checkpoint_file(
     # the downloads' relative path (folder/file) in the first root that has it, so that a model's files may be spread over the roots
     resolved = fl.locate_file(filename, error_if_none=False) or fl.locate_file(os.path.join(os.path.basename(os.path.normpath(assets_dir)), filename), error_if_none=False) \
         or fl.locate_file(filename, error_if_none=False, extra_paths=[assets_dir])
-    if resolved is None and repo_subfolder:
-        # GGUF downloads nest the repo's subfolder inside the assets folder (e.g. the 9B Heretic checkpoint that shares
-        # the Qwen3.5 assets with the 27B's subfolder)
-        resolved = fl.locate_file(
-            os.path.join(os.path.basename(os.path.normpath(assets_dir)), repo_subfolder, filename),
-            error_if_none=False,
-        )
     if resolved is not None:
         return resolved
     fallback_path = os.path.join(assets_dir, filename)
@@ -305,10 +296,10 @@ def get_qwen35_text_gguf_path(assets_dir: str, variant: str | None = None, backe
             return experts  # the model by components: its experts file stands for the set (split_components gives the others)
     # where the download puts it (the 9B: the GGUF folder of the 27B, beside the 27B's), else beside the tokenizer or at a checkpoint root
     downloaded = fl.locate_file(f"{spec['gguf_repo_subfolder']}/{filename}", error_if_none=False) if "gguf_repo_subfolder" in spec else None
-    path = downloaded or _resolve_qwen35_checkpoint_file(assets_dir, filename, variant=variant, error_if_none=False, repo_subfolder=spec.get("gguf_repo_subfolder"))
-    if quantization == "gguf_tq1" and (not path or not os.path.isfile(path)):
+    path = downloaded or _resolve_qwen35_checkpoint_file(assets_dir, filename, variant=variant, error_if_none=False)
+    if quantization == "gguf_tq1" and not os.path.isfile(path):
         original = _resolve_qwen35_checkpoint_file(assets_dir, LOYAL_6GB_ORIGINAL, error_if_none=False)
-        if original and os.path.isfile(original):
+        if os.path.isfile(original):
             return original
     return path
 
@@ -1245,14 +1236,7 @@ def _unload_prompt_enhancer_vl_runtime(self):
 
 
 def get_qwen35_vision_path(assets_dir: str, variant: str | None = None) -> str:
-    spec = get_qwen35_variant_spec(variant)
-    filename = spec["vision_filename"]
-    if spec.get("vision_shared"):
-        # the tower lives in the folder of the Qwen3.5-9B variant it is shared with
-        shared_dir = _resolve_qwen35_assets_dir(None, variant=QWEN35_VARIANT_9B)
-        shared_path = _resolve_qwen35_checkpoint_file(shared_dir, filename, variant=QWEN35_VARIANT_9B, error_if_none=False)
-        if shared_path is not None:
-            return shared_path
+    filename = get_qwen35_variant_spec(variant)["vision_filename"]
     return _resolve_qwen35_checkpoint_file(assets_dir, filename, variant=variant, error_if_none=False)
 
 

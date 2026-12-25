@@ -93,7 +93,6 @@ from shared.utils import queue_tasks
 from shared.utils.setting_names import settings_error
 from shared.utils import generation_overrides
 from shared.utils.loras_mutipliers import preparse_loras_multipliers, parse_loras_multipliers
-from shared.utils.setting_values import choice_flag, choice_value
 from shared.utils.utils import convert_tensor_to_image, convert_video_tensor_to_uint8_chunked, save_image, get_video_info, get_video_real_fps, get_file_creation_date, convert_image_to_video, calculate_new_dimensions, convert_image_to_tensor, calculate_dimensions_and_resize_image, rescale_and_crop, get_video_frame, resize_and_remove_background, rgb_bw_to_rgba_mask, image_editor_layer_to_rgb_mask, to_rgb_tensor, get_resampled_video_transparent, get_video_summary_extras
 from shared.utils.utils import calculate_new_dimensions, get_outpainting_dims, get_outpainting_frame_location, get_outpainting_full_area_dimensions, resolve_outpainting_dims
 from shared.utils.utils import has_video_file_extension, has_image_file_extension, has_audio_file_extension, has_mesh_file_extension, has_world_file_extension, has_app_file_extension, MESH_IMPORT_EXTENSIONS, guide_to_float, guide_mask_to_float
@@ -1221,21 +1220,6 @@ def parse_custom_sigmas(value, phases):
     return schedules
 
 
-def resolve_skip_steps_threshold(raw_value, choices=None):
-    """Return the numeric step-skipping threshold; the dropdown can deliver its own display label."""
-    try:
-        return float(raw_value)
-    except (TypeError, ValueError):
-        pass
-    for label, choice_value in choices or []:
-        if str(raw_value) == str(label) or str(raw_value) == str(choice_value):
-            try:
-                return float(choice_value)
-            except (TypeError, ValueError):
-                return None
-    return None
-
-
 def validate_settings(state, model_type, single_prompt, inputs, silent=False):
     def err(error=""):
         error = str(error or "")
@@ -1553,11 +1537,7 @@ def validate_settings(state, model_type, single_prompt, inputs, silent=False):
     if model_def.get("first_block_cache", False): supported_cache_types.add("first_block")
     if skip_steps_cache_type not in supported_cache_types:
         return err(f"This model does not support step-skipping type '{skip_steps_cache_type}'.")
-    if skip_steps_multiplier is not None:
-        skip_steps_threshold = resolve_skip_steps_threshold(skip_steps_multiplier, model_def.get("skip_steps_multiplier_choices"))
-        if skip_steps_threshold is not None:
-            skip_steps_multiplier = inputs["skip_steps_multiplier"] = skip_steps_threshold
-    if skip_steps_cache_type == "first_block" and skip_steps_multiplier not in model_def.get("first_block_cache_thresholds", ()):
+    if skip_steps_cache_type == "first_block" and float(skip_steps_multiplier) not in model_def["first_block_cache_thresholds"]:
         return err(f"Unsupported First Block Cache threshold '{skip_steps_multiplier}'.")
     if not model_def.get("lock_inference_steps", False) and model_type in ["ltxv_13B"] and num_inference_steps < 20:
         return err("The minimum number of steps should be 20")
@@ -1908,10 +1888,6 @@ def validate_settings(state, model_type, single_prompt, inputs, silent=False):
         error = model_handler.validate_generative_settings(model_type, model_def, inputs)
         if error is not None and len(error) > 0:
             return err(error)
-    if not silent and hasattr(model_handler, "generative_settings_warning"):
-        settings_warning = model_handler.generative_settings_warning(model_type, model_def, inputs)
-        if settings_warning:
-            gr.Warning(settings_warning)
     if model_def.get("custom_sigmas", False):
         # A mode may force one phase, or restore its usual distilled step count.
         # Check the effective phase count and retain explicit schedule precedence.
@@ -3708,7 +3684,6 @@ def fix_settings(model_type, ui_defaults, min_settings_version = 0):
         if settings_version < 2.26:
             if not "K" in video_prompt_type: video_prompt_type = video_prompt_type.replace("I", "KI")
     if remove_background_images_ref is not None:
-        remove_background_images_ref = choice_flag(remove_background_images_ref)
         ui_defaults["remove_background_images_ref"] = remove_background_images_ref
 
     ui_defaults["video_prompt_type"] = video_prompt_type
@@ -3935,7 +3910,7 @@ text_encoder_quantization =server_config.get("text_encoder_quantization", "int8"
 attention_mode = server_config["attention_mode"]
 if len(args.attention)> 0:
     args.attention = generation_overrides.ATTENTION_MODE_ALIASES.get(args.attention, args.attention)
-    if args.attention in ["auto", "sdpa", "sage", "sage2", "sage3", "sageadaptative", "flash", "sol3"]:
+    if args.attention in ["auto", "sdpa", "sage", "sage2", "flash"]:
         attention_mode = args.attention
         server_config["attention_mode"] = attention_mode
         lock_ui_attention = True
@@ -4187,10 +4162,10 @@ def get_loras_preprocessor(transformer, model_type):
     return preprocessor_wrapper    
 
 
-def process_files_def(repoId = None, sourceFolderList = None, fileList = None, targetFolderList = None, gen=None, show_filename=True, extraRelPaths=None):
+def process_files_def(repoId = None, sourceFolderList = None, fileList = None, targetFolderList = None, gen=None, show_filename=True):
     from shared.utils.download import process_files_def as shared_process_files_def
 
-    return shared_process_files_def(repoId=repoId, sourceFolderList=sourceFolderList, fileList=fileList, targetFolderList=targetFolderList, gen=gen, show_filename=show_filename, extraRelPaths=extraRelPaths)
+    return shared_process_files_def(repoId=repoId, sourceFolderList=sourceFolderList, fileList=fileList, targetFolderList=targetFolderList, gen=gen, show_filename=show_filename)
 
 def release_flashvsr_vram():
     upsampler_api.require_upsampler_by_method("flashvsr").release_vram()
@@ -6126,9 +6101,7 @@ def format_media_info(file_name, configs):
                 if video_skip_steps_cache_type in ("tea", "mag"):
                     video_skip_steps_cache += f" x{video_skip_steps_multiplier}"
                 elif video_skip_steps_cache_type == "first_block":
-                    video_skip_steps_threshold = resolve_skip_steps_threshold(video_skip_steps_multiplier)
-                    if video_skip_steps_threshold is not None:
-                        video_skip_steps_cache += f" (threshold {video_skip_steps_threshold:g})"
+                    video_skip_steps_cache += f" (threshold {float(video_skip_steps_multiplier):g})"
                 if video_skip_steps_cache_start_step_perc >0:  video_skip_steps_cache += f", Start from {video_skip_steps_cache_start_step_perc}%"
                 values += [ video_skip_steps_cache ]
                 labels += [ "Skip Steps" ]
@@ -7528,23 +7501,11 @@ def resolve_prompt_enhancer_settings(model_type, model_def, prompt_enhancer_mode
         prompt_max_tokens_key = f"text_prompt_enhancer_max_tokens{prompt_profile_suffix}"
         prompt_enhancer_instructions = model_def.get(prompt_instructions_key, model_def.get("text_prompt_enhancer_instructions", prompt_enhancer_instructions))
         text_encoder_max_tokens = model_def.get(prompt_max_tokens_key, model_def.get("text_prompt_enhancer_max_tokens", text_encoder_max_tokens))
-    if model_def.get("auto_h3_prompt_format") and enhancer_kwargs is not None:
-        has_source = enhancer_kwargs.get("h3_has_source_media")
-        if has_source is None:
-            has_source = any(str(enhancer_kwargs.get(key) or "") for key in ("image_prompt_type", "video_prompt_type", "audio_prompt_type"))
-        if not has_source:
-            prompt_enhancer_instructions = (prompt_enhancer_instructions or "") + (
-                "\n\nThis is text-to-video generation with no source images, video, or audio. "
-                "Begin summary with [text-to-video generation]. Write retention_analysis: N/A. "
-                "Do not describe this as reference generation, video continuation, video editing, or audio reuse. "
-                "Do not invent <Picture N>, <Video N>, or <Audio N> assets or labels. "
-                "Preserve every requested subject, color, garment, prop, location, action, and camera instruction."
-            )
     return prompt_enhancer_instructions, int(text_encoder_max_tokens)
 
 def exec_prompt_enhancer_engine(state, model_type, model_def, prompt_enhancer_modes, original_prompts, image_start, original_image_refs, is_image, audio_only, seed, progress, override_profile, send_cmd = None, tools = None, enhancer_kwargs = None, alt_prompts = None, alt_prompt_inherits_prompt_paragraphs = False):
     global enhancer_offloadobj
-    assistant_mode = "A" in str(prompt_enhancer_modes or "") and " " not in str(prompt_enhancer_modes or "").strip()  # a dropdown label contains spaces
+    assistant_mode = "A" in prompt_enhancer_modes
     if assistant_mode:
         return _deepy.run_assistant_prompt_turn(state, model_def, prompt_enhancer_modes, original_prompts, seed, override_profile=override_profile, send_cmd=send_cmd, tools=tools)
 
@@ -7676,13 +7637,6 @@ def enhance_prompt(state, prompt, alt_prompt, prompt_enhancer, multi_images_gen_
     model_type = get_state_model_type(state)
     inputs = get_model_settings(state, model_type)
     model_def = get_model_def(model_type)
-    enhancer_choices, enhancer_default, _enhancer_def = get_prompt_enhancer_choices(model_def, model_def.get("audio_only", False), inputs["image_mode"], include_disabled=True, video_prompt_type=inputs["video_prompt_type"], inputs=inputs)
-    enhancer_values = [value for _label, value in enhancer_choices]
-    requested_enhancer = str(prompt_enhancer or "")
-    resolved_enhancer = choice_value(enhancer_choices, requested_enhancer)
-    if resolved_enhancer not in enhancer_values:
-        resolved_enhancer = prompt_enhancer_chaining.normalize_choice(requested_enhancer, enhancer_values, enhancer_default)
-    prompt_enhancer = prompt_enhancer_chaining.with_thinking(resolved_enhancer, "K" in requested_enhancer and bool(resolved_enhancer))
     original_prompts = inputs["prompt"]
     if enhancer_error := prompt_enhancer_images.missing_control_video(model_def, prompt_enhancer, inputs["video_prompt_type"], inputs["video_guide"]):
         gr.Info(enhancer_error)
@@ -8076,6 +8030,7 @@ def generate_media(
         edit_media(send_cmd, state, mode, video_source, seed, temporal_upsampling, spatial_upsampling, film_grain_intensity, film_grain_saturation, postprocess_audio, postprocess_audio_prompt, postprocess_audio_neg_prompt, repeat_generation, audio_source, replace_voice_method, replace_voice_sample, replace_voice_sample2, prompt=prompt, image_refs=image_refs, image_refs_relative_size=image_refs_relative_size, spatial_postprocessing_parameters=spatial_postprocessing_parameters, temporal_postprocessing_parameters=temporal_postprocessing_parameters, postprocessing_reference_images=postprocessing_reference_images, client_id=client_id, plugin_data=plugin_data)
         return True
     enhancer_mode = server_config.get("enhancer_mode", 1)
+    auto_prompt_enhancer_requested = server_config.get("enhancer_enabled", 0) > 0 and enhancer_mode == 0 and prompt_enhancer is not None and len(prompt_enhancer) > 0
     postprocess_audio = audio_processor_api.normalize_method(postprocess_audio or "")
     replace_voice_method = audio_processor_api.normalize_method(replace_voice_method or "")
     postprocess_audio_meta = audio_processor_api.method_metadata(postprocess_audio)
@@ -8101,37 +8056,6 @@ def generate_media(
         film_grain_intensity = 0
         if world_only or model_def.get("mesh_postprocessing", True) is False:
             spatial_upsampling, temporal_upsampling = "", ""
-
-    def has_h3_source(value):
-        if value is None:
-            return False
-        if isinstance(value, (str, list, tuple, dict)):
-            return bool(value)
-        return True
-    h3_has_source_media = any(has_h3_source(value) for value in (
-        image_start, image_end, image_refs, video_source, video_guide, video_guide2,
-        video_guide3, image_guide, video_mask, audio_guide, audio_guide2, audio_guide3,
-    ))
-    auto_h3_prompt_format = False
-    if model_def.get("auto_h3_prompt_format") and not is_image and not audio_only:
-        from models.minimax_h3.prompt_enhancer import is_ref2va_formatted_prompt, normalize_ref2va_formatted_prompt
-        prompt_units = prompt_parser.split_prompt_units(prompt, multi_prompts_gen_type)
-        auto_h3_prompt_format = any(not is_ref2va_formatted_prompt(unit) for unit in prompt_units)
-        if auto_h3_prompt_format:
-            if server_config.get("enhancer_enabled", 0) <= 0:
-                raise ValueError("H3 automatic prompt formatting requires a configured prompt enhancer")
-            preceding_modes = str(prompt_enhancer or "") if enhancer_mode == 0 else ""
-            format_mode = "TI" if any(has_h3_source(value) for value in (image_start, image_end, image_refs)) else "T"
-            modes = prompt_enhancer_chaining.split_mode(preceding_modes)
-            if modes and modes[-1].replace("K", "") in ("T", "TI"):
-                modes[-1] = format_mode
-            else:
-                modes.append(format_mode)
-            prompt_enhancer = ",".join(modes)
-    auto_h3_text_only = auto_h3_prompt_format and not h3_has_source_media
-    auto_prompt_enhancer_requested = server_config.get("enhancer_enabled", 0) > 0 and (
-        auto_h3_prompt_format or (enhancer_mode == 0 and bool(prompt_enhancer) and not model_def.get("auto_h3_prompt_format"))
-    )
     duration_def = model_def.get("duration_slider", None)
 
     set_video_prompt_type = model_def.get("set_video_prompt_type", None)
@@ -8169,7 +8093,6 @@ def generate_media(
             image_mask = None
 
     if model_def.get("no_background_removal", False): remove_background_images_ref = 0
-    remove_background_images_ref = choice_flag(remove_background_images_ref)
     
     base_model_type = get_base_model_type(model_type)
     model_handler = get_model_handler(base_model_type)
@@ -8772,15 +8695,11 @@ def generate_media(
         start_time = generation_clock(gen)
         prompt_was_enhanced = prompt_has_history
         alt_prompt_was_enhanced = alt_prompt_has_history
-        metadata_original_prompts = original_prompts
-        if auto_h3_prompt_format and prompt_has_history:
-            original_prompts = prompts.copy()
         if auto_prompt_enhancer_requested:
             send_cmd("progress", [0, get_latest_status(state, "Enhancing Prompt")])
             enhancer_kwargs = {"image_prompt_type":  image_prompt_type, "video_prompt_type":  video_prompt_type, "audio_prompt_type":  audio_prompt_type}
             enhancer_kwargs["resolution"] = resolution
             enhancer_kwargs["duration_seconds"] = duration_seconds
-            enhancer_kwargs["h3_has_source_media"] = h3_has_source_media
             enhancer_kwargs["control_image"] = video_guide if is_image and "V" in video_prompt_type and not video_guides_shown(model_def, image_mode) else None if is_image else prompt_enhancer_images.control_video_frame(camera_guide or video_guide, video_prompt_type, model_def)
             enhancer_kwargs["generation_callbacks"] = {"stop_requested": lambda: gen.get("abort", False), "enhancement_progress": EnhancementProgress(lambda value, desc, total, unit: send_cmd("progress", [value, get_latest_status(state, desc), total, unit]))}
             if not is_image and not audio_only:
@@ -8818,7 +8737,7 @@ def generate_media(
                 results = []  # whether each enhanced field came back usable, as in enhance_prompt
                 if routed:
                     if enhanced.prompt_changed:
-                        enhanced_prompts, usable = usable_enhanced_prompts([normalize_ref2va_formatted_prompt(value, text_only=auto_h3_text_only) if auto_h3_prompt_format else normalize_generated_prompt_lines(value, multi_prompts_gen_type, multi_prompt_output=multi_prompt_output) for value in enhanced.prompts], prompts)
+                        enhanced_prompts, usable = usable_enhanced_prompts([normalize_generated_prompt_lines(value, multi_prompts_gen_type, multi_prompt_output=multi_prompt_output) for value in enhanced.prompts], prompts)
                         results.append(usable)
                         if usable:
                             prompts = enhanced_prompts
@@ -8839,7 +8758,7 @@ def generate_media(
                         enhanced_prompt = normalize_generated_prompt_lines(enhanced_prompts[0] if enhanced_prompts else "", multi_prompts_gen_type, multi_prompt_output=True)
                         enhanced_prompts = prompt_parser.split_prompt_units(enhanced_prompt, multi_prompts_gen_type)
                     else:
-                        enhanced_prompts = [normalize_ref2va_formatted_prompt(one_prompt, text_only=auto_h3_text_only) if auto_h3_prompt_format else normalize_generated_prompt_lines(one_prompt, multi_prompts_gen_type) for one_prompt in enhanced_prompts]
+                        enhanced_prompts = [normalize_generated_prompt_lines(one_prompt, multi_prompts_gen_type) for one_prompt in enhanced_prompts]
                     enhanced_prompts, usable = usable_enhanced_prompts(enhanced_prompts, prompts)
                     results.append(usable)
                     if usable:
@@ -8857,12 +8776,6 @@ def generate_media(
                         window["prompt"] = prompt_enhancer_images.strip_window_commands([prompts[idx] if idx < len(prompts) else prompts[-1]])[0][0]
                     frame_scheduler["prompts"] = [window["prompt"] for window in scheduled_windows]
                 abort = gen.get("abort", False)
-        if auto_h3_prompt_format and not all(is_ref2va_formatted_prompt(one_prompt) for one_prompt in prompts):
-            raise ValueError("H3 prompt enhancer did not produce the required six-section format")
-        if auto_h3_prompt_format:
-            original_prompts = metadata_original_prompts
-            auto_h3_prompt_format = False
-            auto_prompt_enhancer_requested = False
 
  
         while not abort and not stop_current_sample:
@@ -13054,7 +12967,7 @@ def resolution_mp_label(resolution):
 
 
 def sync_resolution_mp(state, resolution):
-    if not resolution_utils.is_resolution_value(resolution or ""):
+    if resolution is None:
         return gr.update(), gr.update()
     model_def = get_model_def(get_state_model_type(state))
     choices, _ = get_resolution_choices(resolution, model_def)
@@ -14120,9 +14033,6 @@ def generate_media_tab(update_form = False, state_dict = None, ui_defaults = Non
                 else:
                     resolution_choices, current_resolution_choice = get_resolution_choices(current_resolution_choice, model_def)
                     available_groups, selected_group_resolutions, selected_group = resolution_utils.group_resolution_choices(resolution_choices, current_resolution_choice)
-                    if not audio_only:
-                        # Never leave the selector empty: a model limit or a stale saved size can reject the saved value.
-                        current_resolution_choice = resolution_utils.ensure_resolution_selection(selected_group_resolutions, current_resolution_choice)
                 picker_mode = "presets" if model_def.get("lock_resolutions") else state_dict.get("resolution_picker_mode", server_config.get("resolution_picker_mode", "presets"))
                 mp_resolution = current_resolution_choice or selected_group_resolutions[0][1]
                 mp_values = resolution_utils.megapixel_controls(mp_resolution, selected_group_resolutions if audio_only else resolution_choices, model_def, server_config.get("enable_4k_resolutions", 0) == 1)

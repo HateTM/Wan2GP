@@ -20,18 +20,6 @@
 
 - **Krea 2 Edit v2**: **General Edit** for changes to colors, lighting, objects and style; **Identity Edit** for changing poses, outfits and scenes while preserving likeness. Both use **Krea 2 Turbo**, support **two reference images** and start at **8 steps**.
 
-- **First Block Cache threshold fix**: choosing a **First Block Cache** threshold could make **Generate** fail with `could not convert string to float: 'Balanced (0.08, upstream default)'`, because the dropdown can hand back its display label instead of the numeric threshold. The value is now resolved to its number before validation and stored that way, so the task, the queue entry and the generation all use the threshold itself.
-
-- **Resolution guard fix**: an empty or stale **Resolution Budget** value could stop the enhancer and the resolution helpers with `resolution must be a positive "WIDTHxHEIGHT" string.` The resolution controls and the prompt enhancer now skip that value instead of failing, and **Generate** reports *Select a resolution before generating.* so the choice can be fixed in the panel.
-
-- **Reference background removal fix**: choosing the reference-image background option could stop a queued job with `'>' not supported between instances of 'str' and 'int'`, because that dropdown can report its label instead of its numeric value. The option is now read as a flag wherever it is used, so the saved task and the queue keep working.
-
-- **Settings save fix**: applying the configuration could fail with `'Unknown non-INT8 kernel precision'` because a dropdown can report its label instead of its stored value. Submitted settings now resolve every choice back to its value before validation, so kernel precision and the INT8 / FP8 kernel selections save as before.
-
-- **Prompt Enhancer Write fix**: the **Write** button could stop with `Assistant mode requires a command stream and a tool registry.` because a mode dropdown can report its label, and labels such as *A New Image Description…* contain the `A` that selects the assistant path. The requested mode is now resolved to a real enhancer mode first, and a label can no longer select assistant mode.
-
-- **Speculative decoding setting fix**: opening or saving the configuration could fail with `Unknown speculative decoding method: auto [+0 to ~1 gib vram]`, because the method dropdown can report its label. A label is now read as its method, so the Deepy notice and the saved setting stay consistent.
-
 *Update v18.17*: added MOSS Image\
 *Update v18.19*: lots of bugs fixes, MOSS TTS, Krea Edit v2
 
