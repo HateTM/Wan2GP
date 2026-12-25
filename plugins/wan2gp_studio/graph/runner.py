@@ -142,6 +142,7 @@ class GraphRunner:
                     for node in norm.get("nodes") or []
                 },
                 "node_progress": {node["id"]: 0.0 for node in norm.get("nodes") or []},
+                "node_files": {},
                 "outputs": [],
                 "variables": {},
                 "errors": [],
@@ -216,16 +217,22 @@ class GraphRunner:
                         self._release_vram_safely()
                     if model_type:
                         last_seen_model["type"] = model_type
+                file_name = ""
                 if state in ("done", "error", "cancelled") and isinstance(result, dict):
                     for val in result.values():
-                        if _is_media_file_str(val) and val not in record["outputs"]:
-                            record["outputs"].append(val)
-                            self._index_output(val)
+                        if _is_media_file_str(val):
+                            if val not in record["outputs"]:
+                                record["outputs"].append(val)
+                                self._index_output(val)
+                            if not file_name:
+                                file_name = os.path.basename(val)
+                                record["node_files"][node_id] = file_name
                 self._emit(record, "node", {
                     "node_id": node_id,
                     "state": state,
                     "status": state,
                     "progress": record["node_progress"].get(node_id, 0),
+                    "file_name": file_name or record["node_files"].get(node_id, ""),
                 })
 
             def on_between_nodes(node: dict[str, Any], _out: Any) -> None:
@@ -367,6 +374,7 @@ class GraphRunner:
                 "phase": record.get("phase", ""),
                 "nodes": dict(record["nodes"]),
                 "node_progress": dict(record["node_progress"]),
+                "node_files": dict(record.get("node_files") or {}),
                 "outputs": list(record["outputs"]),
                 "variables": dict(record["variables"]),
                 "errors": list(record["errors"]),

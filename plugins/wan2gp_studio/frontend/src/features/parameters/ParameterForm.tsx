@@ -301,6 +301,7 @@ export interface ParameterFormProps {
   onResetAll: () => void;
   unsupportedItems?: UnsupportedItem[];
   onDropUnsupported?: (token: string) => void;
+  inheritedKeys?: string[];
   showHeader?: boolean;
 }
 
@@ -314,11 +315,13 @@ export function ParameterForm({
   onResetAll,
   unsupportedItems = [],
   onDropUnsupported,
+  inheritedKeys = [],
   showHeader = true,
 }: ParameterFormProps) {
   const unsupportedTokens = unsupportedItems.map((item) => item.token);
+  const statusOpts = { unsupportedKeys: unsupportedTokens, inheritedKeys };
   const modifiedTotal = schema.params.filter((param) => {
-    const st = parameterStatus(settings, defaults, param, { unsupportedKeys: unsupportedTokens });
+    const st = parameterStatus(settings, defaults, param, statusOpts);
     return st === "modified";
   }).length;
 
@@ -358,7 +361,7 @@ export function ParameterForm({
 
       {schema.groups.map((group) => {
         const groupModified = group.params.some(
-          (param) => parameterStatus(settings, defaults, param, { unsupportedKeys: unsupportedTokens }) === "modified",
+          (param) => parameterStatus(settings, defaults, param, statusOpts) === "modified",
         );
         return (
           <details className="pf-group" key={group.id} open data-group={group.id}>
@@ -382,13 +385,14 @@ export function ParameterForm({
             <div className="pf-grid">
               {group.params.map((descriptor) => {
                 const value = getParameterValue(settings, defaults, descriptor);
-                const status = parameterStatus(settings, defaults, descriptor, { unsupportedKeys: unsupportedTokens });
+                const status = parameterStatus(settings, defaults, descriptor, statusOpts);
                 return (
                   <ParameterField
                     key={descriptor.key}
                     descriptor={descriptor}
                     value={value}
                     status={status}
+                    inherited={status === "inherited"}
                     onChange={onChange}
                     onReset={onResetField}
                   />

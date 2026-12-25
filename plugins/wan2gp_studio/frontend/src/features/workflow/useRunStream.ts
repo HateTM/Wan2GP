@@ -1,0 +1,114 @@
+import { useEffect } from "react";
+import { connectSse } from "../../api/sse";
+import { getGraphRun, graphRunEventsPath, type GraphRunSnapshot } from "../../api/graphs";
+import { graphStore } from "./graphStore";
+
+const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "error"]);
+
+export function applyRunSnapshot(snapshot: GraphRunSnapshot): void {
+  const store = graphStore.getState();
+  store.setRunInfo({
+    status: snapshot.status,
+    progress: snapshot.progress,
+    message: snapshot.message,
+    outputs: snapshot.outputs || [],
+    errors: snapshot.errors || [],
+    partial: Boolean(snapshot.partial),
+  });
+  const progressMap = snapshot.node_progress || {};
+  const nodeFiles = snapshot.node_files || {};
+  for (const [nodeId, state] of Object.entries(snapshot.nodes || {})) {
+    store.setNodeStatus(nodeId, state, progressMap[nodeId], nodeFiles[nodeId]);
+  }
+}
+
+/**
+ * Subscribes to SSE for the active graph run and updates only changed nodes
+ * in the Zustand graph store (never replaces node params / selections).
+ */
+export function useRunStream(runId: string | null): void {
+  useEffect(() => {
+    if (!runId) return;
+    let disposed = false;
+    let closedByUs = false;
+    let closeStream: (() => void) | null = null;
+    let finalFetched = false;
+
+    const syncFinal = () => {
+      if (disposed || finalFetched) return;
+      finalFetched = true;
+      void getGraphRun(runId)
+        .then((snapshot) => {
+          if (!disposed) applyRunSnapshot(snapshot);
+        })
+        .catch(() => {
+          finalFetched = false;
+        });
+    };
+
+    void getGraphRun(runId)
+      .then((snapshot) => {
+        if (disposed) return;
+        applyRunSnapshot(snapshot);
+        if (!TERMINAL_STATUSES.has(snapshot.status)) openStream();
+      })
+      .catch(() => {
+        if (!disposed) openStream();
+      });
+
+    function openStream() {
+      if (closedByUs || disposed) return;
+      closeStream = connectSse(graphRunEventsPath(runId as string), {
+      onMessage: (event) => {
+        if (disposed) return;
+        const envelope = event.data as { kind?: string; data?: Record<string, unknown> } | null;
+        if (!envelope || typeof envelope !== "object") return;
+        const kind = envelope.kind;
+        const data = envelope.data || {};
+        const store = graphStore.getState();
+        if (kind === "node") {
+          const nodeId = String(data.node_id || "");
+          const state = String(data.state || data.status || "running");
+          const progress = typeof data.progress === "number" ? data.progress : undefined;
+          const fileName = typeof data.file_name === "string" ? data.file_name : undefined;
+          if (nodeId) store.setNodeStatus(nodeId, state, progress, fileName);
+        } else if (kind === "progress") {
+          store.setRunInfo({
+            progress: typeof data.progress === "number" ? data.progress : undefined,
+            message: typeof data.message === "string" ? data.message : undefined,
+          });
+        } else if (kind === "complete") {
+          const status = typeof data.status === "string" ? data.status : "completed";
+          store.setRunInfo({
+            status,
+            outputs: Array.isArray(data.outputs) ? (data.outputs as string[]) : undefined,
+            partial: typeof data.partial === "boolean" ? data.partial : undefined,
+          });
+          finalFetched = false;
+          syncFinal();
+        } else if (kind === "error") {
+          store.setRunInfo({
+            status: "failed",
+            errors: Array.isArray(data.errors) ? (data.errors as string[]) : [String(data.message || "Graph failed")],
+          });
+          finalFetched = false;
+          syncFinal();
+        }
+      },
+      onEnd: () => {
+        if (!disposed) syncFinal();
+      },
+      });
+    }
+
+    return () => {
+      disposed = true;
+      closedByUs = true;
+      closeStream?.();
+    };
+  }, [runId]);
+}
+
+export function isRunTerminal(status: string | null | undefined): boolean {
+  return Boolean(status && TERMINAL_STATUSES.has(status));
+}

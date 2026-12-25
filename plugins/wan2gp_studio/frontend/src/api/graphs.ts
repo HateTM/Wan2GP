@@ -1,0 +1,220 @@
+import { apiFetch, apiUrl, postJson, deleteJson } from "./client";
+import type { ChoiceItem, NativeSettingDescriptor } from "./types";
+
+export interface GraphIRNode {
+  id: string;
+  type: string;
+  title: string;
+  enabled: boolean;
+  position: { x: number; y: number };
+  params: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface GraphIREdge {
+  id: string;
+  source: { node: string; port: string };
+  target: { node: string; port: string };
+}
+
+export interface GraphIR {
+  schema: string;
+  version: number;
+  id?: string;
+  name: string;
+  nodes: GraphIRNode[];
+  edges: GraphIREdge[];
+  groups?: unknown[];
+  graph_settings?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface GraphIRPort {
+  direction: "in" | "out" | string;
+  type: string;
+  optional?: boolean;
+  variadic?: boolean;
+  attachment?: string;
+  config_kind?: string;
+}
+
+export interface GraphNodeTypeInfo {
+  type: string;
+  title: string;
+  category: string;
+  available: boolean;
+  deferred?: boolean;
+  reason?: string;
+  ports: Record<string, GraphIRPort>;
+}
+
+export interface CatalogModelEntry {
+  model_type: string;
+  name: string;
+  family?: string;
+  main_output?: string | string[];
+  inputs?: string[];
+  media_inputs?: Record<string, unknown>;
+  capabilities?: Record<string, unknown>;
+  native_settings?: NativeSettingDescriptor[];
+  resolution_choices?: ChoiceItem[];
+}
+
+export interface GraphBlockEntry {
+  id: string;
+  name: string;
+  updated_at?: number;
+  graph: GraphIR;
+}
+
+export interface GraphCatalogResponse {
+  schema: string;
+  version: number;
+  node_types: GraphNodeTypeInfo[];
+  models: CatalogModelEntry[];
+  blocks: GraphBlockEntry[];
+}
+
+export interface GraphWorkflowSummary {
+  slug: string;
+  id: string;
+  name: string;
+  updated_at: number;
+  node_count: number;
+}
+
+export interface GraphSavedWorkflow {
+  slug: string;
+  id: string;
+  name: string;
+  updated_at: number;
+  graph: GraphIR;
+}
+
+export interface GraphImportReport {
+  format?: string;
+  migrated?: boolean;
+  partial?: boolean;
+  unsupported_nodes?: Array<{ id?: string; type?: string; class_type?: string; reason?: string }>;
+  warnings?: string[];
+  validation_errors?: string[];
+  node_count?: number;
+  edge_count?: number;
+  [key: string]: unknown;
+}
+
+export interface GraphImportResponse {
+  graph: GraphIR;
+  report: GraphImportReport;
+  name?: string;
+  node_count?: number;
+}
+
+export interface GraphValidationResult {
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+}
+
+export interface GraphTemplateEntry {
+  id: string;
+  name: string;
+  description?: string;
+  graph: GraphIR;
+}
+
+export interface GraphRunSnapshot {
+  id: string;
+  engine?: string;
+  status: string;
+  progress: number;
+  message: string;
+  phase?: string;
+  nodes: Record<string, string>;
+  node_progress?: Record<string, number>;
+  node_files?: Record<string, string>;
+  outputs: string[];
+  variables?: Record<string, string>;
+  errors: string[];
+  partial?: boolean;
+  graph_name?: string;
+  graph?: GraphIR;
+  created_at?: number;
+  updated_at?: number;
+}
+
+export function getGraphStatus(): Promise<{ state: string; engine: string; version: number }> {
+  return apiFetch("graph/status", { timeoutMs: 10000 });
+}
+
+export function getGraphCatalog(): Promise<GraphCatalogResponse> {
+  return apiFetch("graph/catalog", { timeoutMs: 30000 });
+}
+
+export function listGraphWorkflows(): Promise<GraphWorkflowSummary[]> {
+  return apiFetch("graph/workflows", { timeoutMs: 15000 });
+}
+
+export function loadGraphWorkflow(slug: string): Promise<GraphSavedWorkflow> {
+  return apiFetch(`graph/workflows/${encodeURIComponent(slug)}`, { timeoutMs: 15000 });
+}
+
+export function saveGraphWorkflow(graph: GraphIR, name?: string): Promise<GraphSavedWorkflow> {
+  return postJson("graph/workflows", { graph, ...(name ? { name } : {}) }, 20000);
+}
+
+export function updateGraphWorkflow(slug: string, graph: GraphIR, name?: string): Promise<GraphSavedWorkflow> {
+  return apiFetch(`graph/workflows/${encodeURIComponent(slug)}`, {
+    method: "PUT",
+    body: JSON.stringify({ graph, ...(name ? { name } : {}) }),
+    timeoutMs: 20000,
+  });
+}
+
+export function deleteGraphWorkflow(slug: string): Promise<{ deleted: string }> {
+  return deleteJson(`graph/workflows/${encodeURIComponent(slug)}`);
+}
+
+export function graphExportUrl(slug: string, format: "studio" | "comfyui"): string {
+  return apiUrl(`graph/workflows/${encodeURIComponent(slug)}/export?format=${format}`);
+}
+
+export function importGraph(payload: unknown, name?: string): Promise<GraphImportResponse> {
+  return postJson("graph/import", name ? { graph: payload, name } : payload, 30000);
+}
+
+export function validateGraph(graph: GraphIR): Promise<GraphValidationResult> {
+  return postJson("graph/validate", { graph }, 20000);
+}
+
+export function saveGraphBlock(graph: GraphIR, name?: string): Promise<GraphBlockEntry> {
+  return postJson("graph/blocks", { graph, ...(name ? { name } : {}) }, 20000);
+}
+
+export function deleteGraphBlock(blockId: string): Promise<{ deleted: string }> {
+  return deleteJson(`graph/blocks/${encodeURIComponent(blockId)}`);
+}
+
+export function listGraphTemplates(): Promise<GraphTemplateEntry[]> {
+  return apiFetch("graph/templates", { timeoutMs: 15000 });
+}
+
+export function startGraphRun(graph: GraphIR, inputs: unknown = []): Promise<{ run_id: string; status: string; nodes: Record<string, string> }> {
+  return postJson("graph/runs", { graph, inputs }, 60000);
+}
+
+export function getGraphRun(runId: string): Promise<GraphRunSnapshot> {
+  return apiFetch(`graph/runs/${encodeURIComponent(runId)}`, { timeoutMs: 15000 });
+}
+
+export function graphRunEventsPath(runId: string): string {
+  return `graph/runs/${encodeURIComponent(runId)}/events`;
+}
+
+export function cancelGraphRun(runId: string): Promise<{ run_id: string; status: string }> {
+  return postJson(`graph/runs/${encodeURIComponent(runId)}/cancel`, {}, 15000);
+}
+
+export function repeatGraphRun(runId: string): Promise<{ run_id: string; status: string }> {
+  return postJson(`graph/runs/${encodeURIComponent(runId)}/repeat`, {}, 30000);
+}

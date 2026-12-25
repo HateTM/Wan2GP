@@ -23,7 +23,16 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > selection ≤ 1000, filters/sort/search, lightbox with metadata + SendTo handoff links + "В Generate" / "В Workflow",
 > Upload Center with 2 parallel XHR, preflight validation, retry/cancel and drain-triggered refresh, MediaPickerDialog
 > on Generate slots, and a click-to-expand bottom media dock that loads 24 items once without self-polling).
-> Remaining workspaces are implemented in stages 5–7 of the SPA plan.
+> Stage 5A/5B deliver the native **Workflow** engine and editor: own graph IR/validator/topological sort, safe JSON
+> stores (`graphs`/`blocks`), ComfyUI import/export with `unsupported_nodes` reports, executor on `Session.submit_task`
+> (`native_settings`, service keys like `poseCamera` excluded from task settings), `GraphRunner` (`MAX_ACTIVE_RUNS = 3`,
+> serialized VRAM release under lock, `partial` outputs on cancel, 400-event buffer and SSE `event: end`), full
+> `/api/graph/*` routes independent of `wan2gp-wanflow-ui`, and a lazy-loaded React Flow editor (`WorkflowView` chunk)
+> with typed colored `Handle` ports, cycle/type guard `isValidConnection`, `ParameterForm` inspector with `From node`
+> badges for connected ports/config ports, node-level 3D Pose & Camera (`params.poseCamera`), Validate jump-to-node,
+> library/blocks/templates CRUD, Studio/ComfyUI export, JSON import report, SSE `useRunStream` per-node status badges,
+> Cancel/Repeat and run outputs panel.
+> Remaining workspaces are implemented in stages 6–7 of the SPA plan.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.

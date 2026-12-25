@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getEnvironment, getHealth, getTelemetry } from "../api/system";
 import { getModelsSummary } from "../api/models";
@@ -8,6 +9,10 @@ import { MediaDock } from "../features/media/MediaDock";
 import { MediaLightboxHost } from "../features/media/Lightbox";
 import { ActiveJobsChip, ToastRegion } from "../features/queue/JobMonitor";
 import { ROUTES, useHashRoute, type RouteDef } from "./routes";
+
+const WorkflowView = lazy(() =>
+  import("../features/workflow/WorkflowView").then((module) => ({ default: module.WorkflowView })),
+);
 
 function useVisiblePolling(intervalMs: number, enabled = true) {
   return {
@@ -214,7 +219,13 @@ export function App() {
               ? <QueueView />
               : current.key === "gallery"
                 ? <MediaCenterView />
-                : <PlannedStage route={current} />}
+                : current.key === "workflow"
+                  ? (
+                    <Suspense fallback={<section className="card"><p className="muted">Loading Workflow editor…</p></section>}>
+                      <WorkflowView />
+                    </Suspense>
+                  )
+                  : <PlannedStage route={current} />}
       </main>
       <MediaDock />
       <MediaLightboxHost />
