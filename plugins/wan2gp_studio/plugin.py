@@ -1089,6 +1089,22 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 "plugins": entries,
             }
 
+        @app.get("/api/licenses")
+        def plugin_licenses():
+            base_dir = Path(__file__).resolve().parent
+            items = []
+            for key, title, filename in (
+                ("apache-2.0", "Apache License 2.0 (Studio code)", "LICENSE-APACHE-2.0.txt"),
+                ("third-party", "Third-party notices", "THIRD_PARTY_NOTICES.md"),
+            ):
+                path = base_dir / filename
+                try:
+                    text = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else f"{filename} not found."
+                except OSError as exc:
+                    text = f"Unable to read {filename}: {exc}"
+                items.append({"id": key, "title": title, "filename": filename, "text": text})
+            return {"licenses": items}
+
         @app.get("/api/telemetry")
         def telemetry_snapshot():
             try:

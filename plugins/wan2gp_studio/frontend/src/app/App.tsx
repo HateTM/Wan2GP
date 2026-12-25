@@ -1,22 +1,39 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getEnvironment, getHealth, getTelemetry } from "../api/system";
-import { getModelsSummary } from "../api/models";
+import { getHealth, getTelemetry } from "../api/system";
 import { GenerateView } from "../features/generate/GenerateView";
 import { QueueTasksPoller, QueueView } from "../features/queue/QueueView";
 import { MediaCenterView } from "../features/media/MediaCenterView";
 import { MediaDock } from "../features/media/MediaDock";
 import { MediaLightboxHost } from "../features/media/Lightbox";
 import { ActiveJobsChip, ToastRegion } from "../features/queue/JobMonitor";
-import { ROUTES, useHashRoute, type RouteDef } from "./routes";
+import { TelemetryLivePoller } from "../features/system/telemetryLive";
+import { SystemPopover } from "../features/system/SystemPopover";
+import { visibleIntervalMs } from "./visiblePolling";
+import { ROUTES, useHashRoute } from "./routes";
 
 const WorkflowView = lazy(() =>
   import("../features/workflow/WorkflowView").then((module) => ({ default: module.WorkflowView })),
 );
+const DashboardView = lazy(() =>
+  import("../features/dashboard/DashboardView").then((module) => ({ default: module.DashboardView })),
+);
+const ModelsView = lazy(() =>
+  import("../features/models/ModelsView").then((module) => ({ default: module.ModelsView })),
+);
+const ResourcesView = lazy(() =>
+  import("../features/system/ResourcesView").then((module) => ({ default: module.ResourcesView })),
+);
+const PluginsView = lazy(() =>
+  import("../features/plugins/PluginsView").then((module) => ({ default: module.PluginsView })),
+);
+const SettingsView = lazy(() =>
+  import("../features/settings/SettingsView").then((module) => ({ default: module.SettingsView })),
+);
 
 function useVisiblePolling(intervalMs: number, enabled = true) {
   return {
-    refetchInterval: intervalMs,
+    refetchInterval: visibleIntervalMs(intervalMs),
     refetchIntervalInBackground: false,
     enabled,
   } as const;
@@ -38,145 +55,44 @@ function RuntimePill() {
   );
 }
 
-function GpuChip() {
+function GpuChip({ onClick }: { onClick: () => void }) {
   const telemetry = useQuery({
     queryKey: ["system", "telemetry-chip"],
     queryFn: getTelemetry,
     ...useVisiblePolling(15_000),
+    staleTime: 10_000,
   });
   const gpu = telemetry.data?.gpu;
-  const label = gpu?.available ? `GPU ${Math.round(gpu.utilization_percent ?? 0)}%` : "GPU —";
+  const util = gpu?.utilization_percent;
+  const dotColor =
+    gpu?.available
+      ? (util ?? 0) < 60
+        ? "#3fcf9b"
+        : (util ?? 0) < 85
+          ? "#e0a95f"
+          : "#ef6f7a"
+      : "#6b768c";
+  const label = gpu?.available ? `GPU ${Math.round(util ?? 0)}%` : "GPU —";
   const title = gpu?.available
-    ? `${gpu.name ?? "GPU"} · VRAM ${Math.round(gpu.vram_percent ?? 0)}%${gpu.vram_used_mb ? ` (${Math.round(gpu.vram_used_mb)} / ${Math.round(gpu.vram_total_mb ?? 0)} MiB)` : ""}`
-    : "GPU telemetry unavailable";
+    ? `${gpu.name ?? "GPU"} · VRAM ${Math.round(gpu.vram_percent ?? 0)}% — click for live telemetry`
+    : "GPU telemetry unavailable — click for system status";
   return (
-    <span className="gpu-chip" title={title}>
+    <button type="button" className="gpu-chip vw-gpu-btn" onClick={onClick} title={title} data-testid="gpu-chip">
+      <span className="gpu-chip-dot" style={{ display: "inline-block", width: 7, height: 7, borderRadius: "50%", background: dotColor, marginRight: 5 }} />
       {label}
       {gpu?.available && gpu.vram_percent !== undefined ? <small> · VRAM {Math.round(gpu.vram_percent)}%</small> : null}
-    </span>
-  );
-}
-
-function DashboardStageOne() {
-  const health = useQuery({ queryKey: ["system", "health"], queryFn: getHealth });
-  const summary = useQuery({ queryKey: ["models", "summary"], queryFn: getModelsSummary });
-  const environment = useQuery({ queryKey: ["system", "environment"], queryFn: getEnvironment });
-
-  return (
-    <div className="page-stack">
-      <div className="cards-grid">
-        <section className="card">
-          <h3>Runtime API</h3>
-          {health.isLoading ? (
-            <p className="muted">Checking /api/health…</p>
-          ) : health.error ? (
-            <p className="error-text">Health check failed: {String(health.error)}</p>
-          ) : (
-            <dl className="kv">
-              <dt>Status</dt>
-              <dd>{health.data?.status}</dd>
-              <dt>Core / runtime</dt>
-              <dd>
-                {environment.data?.core.version ?? "?"} · {environment.data?.core.runtime ?? health.data?.runtime}
-              </dd>
-              <dt>Session</dt>
-              <dd>{health.data?.session}</dd>
-              <dt>Plugin version</dt>
-              <dd>{health.data?.version}</dd>
-            </dl>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>Model catalog</h3>
-          {summary.isLoading ? (
-            <p className="muted">Loading /api/models/summary…</p>
-          ) : summary.error ? (
-            <p className="error-text">Summary failed: {String(summary.error)}</p>
-          ) : (
-            <>
-              <div className="stat-row">
-                <strong>{summary.data?.total ?? 0}</strong>
-                <span>models · {summary.data?.available ?? 0} available</span>
-              </div>
-              <div className="pill-list">
-                {Object.entries(summary.data?.by_output ?? {}).map(([kind, bucket]) => (
-                  <span className="chip" key={kind}>
-                    {kind}: {bucket.available}/{bucket.total}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-
-        <section className="card">
-          <h3>Environment / plugins</h3>
-          {environment.isLoading ? (
-            <p className="muted">Loading /api/environment…</p>
-          ) : environment.error ? (
-            <p className="error-text">Environment failed: {String(environment.error)}</p>
-          ) : (
-            <>
-              <p className="muted">
-                {environment.data?.plugins.filter((p) => p.state === "enabled").length ?? 0} enabled plugins reported by WanGP
-              </p>
-              <div className="pill-list">
-                {(environment.data?.plugins ?? []).slice(0, 16).map((p) => (
-                  <span className={`chip chip-${p.state}`} key={p.id} title={`${p.integration} · ${p.license ?? "n/a"}`}>
-                    {p.id}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      </div>
-
-      <section className="card">
-        <h2>Stage 1 foundation — live from LAN</h2>
-        <p className="muted">
-          This screen is served by the new React SPA at <code>/studio/</code> directly. API requests go to{" "}
-          <code>&lt;meta name="studio-api-base"&gt;</code> (never to root <code>/api/...</code>). Open this URL from another
-          device in your LAN to verify cross-machine reachability.
-        </p>
-        <p>
-          <a className="link" href="#/generate">Open Generate workspace →</a>
-          {" · "}
-          <a className="link" href="/">
-            Open main WanGP WebUI
-          </a>
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function PlannedStage({ route }: { route: RouteDef }) {
-  return (
-    <section className="card placeholder-card" data-testid="planned-stage">
-      <span className="stage-badge">Stage {route.stage} of 7</span>
-      <h2>{route.label}</h2>
-      <p className="muted">
-        The {route.label} workspace is scheduled for implementation stage {route.stage}. The runtime API and routing
-        shell are already active.
-      </p>
-      <p>
-        <a className="link" href="/">
-          Use main WanGP WebUI for this section right now →
-        </a>
-      </p>
-    </section>
+    </button>
   );
 }
 
 export function App() {
-  const [current, navigate] = useHashRoute();
+  const [current] = useHashRoute();
+  const [sysPopoverOpen, setSysPopoverOpen] = useState(false);
 
   return (
     <div className="app-root">
       <header className="top-strip">
-        <a className="brand" href="#/dashboard" onClick={() => navigate(ROUTES[0])}>
+        <a className="brand" href="#/dashboard">
           <span className="brand-mark">W</span>
           <span>
             <strong>WanGP</strong>
@@ -206,30 +122,37 @@ export function App() {
         <div className="context-actions">
           <ActiveJobsChip />
           <RuntimePill />
-          <GpuChip />
+          <GpuChip onClick={() => setSysPopoverOpen((v) => !v)} />
         </div>
       </div>
 
+      {sysPopoverOpen ? <SystemPopover onClose={() => setSysPopoverOpen(false)} /> : null}
+
       <main className="main-content" style={{ paddingBottom: 48 }}>
-        {current.key === "dashboard"
-          ? <DashboardStageOne />
-          : current.key === "generate"
-            ? <GenerateView />
-            : current.key === "queue"
-              ? <QueueView />
-              : current.key === "gallery"
-                ? <MediaCenterView />
-                : current.key === "workflow"
-                  ? (
-                    <Suspense fallback={<section className="card"><p className="muted">Loading Workflow editor…</p></section>}>
-                      <WorkflowView />
-                    </Suspense>
-                  )
-                  : <PlannedStage route={current} />}
+        <Suspense fallback={<section className="card"><p className="muted">Loading workspace…</p></section>}>
+          {current.key === "dashboard"
+            ? <DashboardView enabled={current.key === "dashboard"} />
+            : current.key === "generate"
+              ? <GenerateView />
+              : current.key === "queue"
+                ? <QueueView />
+                : current.key === "gallery"
+                  ? <MediaCenterView />
+                  : current.key === "workflow"
+                    ? <WorkflowView />
+                    : current.key === "models"
+                      ? <ModelsView />
+                      : current.key === "resources"
+                        ? <ResourcesView />
+                        : current.key === "plugins"
+                          ? <PluginsView />
+                          : <SettingsView />}
+        </Suspense>
       </main>
       <MediaDock />
       <MediaLightboxHost />
       <QueueTasksPoller activeOnScreen={current.key === "queue"} />
+      <TelemetryLivePoller active={current.key === "resources" || sysPopoverOpen} />
       <ToastRegion />
     </div>
   );

@@ -32,7 +32,17 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > badges for connected ports/config ports, node-level 3D Pose & Camera (`params.poseCamera`), Validate jump-to-node,
 > library/blocks/templates CRUD, Studio/ComfyUI export, JSON import report, SSE `useRunStream` per-node status badges,
 > Cancel/Repeat and run outputs panel.
-> Remaining workspaces are implemented in stages 6–7 of the SPA plan.
+> Stage 6 delivers the remaining workspaces, each lazy-loaded: **Models** (30 s staleTime catalog cache, search/family/output/availability
+> filters, manual Refresh, detail panel with file availability, presets and LoRA inventory, Open in Generate and Use in Workflow),
+> **Dashboard** (runtime/model output/GPU/environment cards, active tasks and latest 8 media with thumbnails, 5 s visibility-gated
+> polling active only on screen), **Resource Center** + **SystemPopover** (CPU/RAM/VRAM/GPU/temperature cards with `unavailable` badges
+> and own SVG sparklines of the last 60 samples, one shared 2 s poller only while Resources is open or the popover is open, 15 s GPU chip
+> with colour indicator, full `visibilityState === "hidden"` suppression), **Plugin Health** (`/api/plugins/health` table with state
+> badges and `wangp_compatible`, background scan indicator, manual refresh via `/api/plugins/health/refresh` and 2 s polling bounded
+> to 30 s with a manual-refresh hint, never auto-updates code), and **Settings** (`/api/environment` integration registry with L1/L2
+> levels, licenses and capabilities, core/plugin versions, resolved API base URL, WanGP UI `/` link, and license texts via
+> `/api/licenses`).
+> Only final cutover cleanup and full acceptance remain in stage 7 of the SPA plan.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.
