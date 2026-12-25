@@ -31,6 +31,21 @@ from .media_index import (
 from .workflow_compat import WorkflowCompat, WorkflowImportError, WorkflowLimitError, WorkflowUnavailable
 from .telemetry import Telemetry
 from .sendto import SendToError, SendToRegistry, inbox_append
+from .graph.native_settings import build_native_settings, build_resolution_choices
+
+_SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
+
+
+def _render_spa_html(index_path: Path, api_base: str) -> str:
+    import html as _html
+
+    text = index_path.read_text(encoding="utf-8")
+    meta = f'<meta name="studio-api-base" content="{_html.escape(api_base, quote=True)}">'
+    if _SPA_BOOT_META_MARKER in text:
+        return text.replace(_SPA_BOOT_META_MARKER, meta, 1)
+    if "</head>" in text:
+        return text.replace("</head>", f"  {meta}\n</head>", 1)
+    return meta + text
 
 
 #: Injected into the WanGP UI. It turns ``?studio_sendto=<handoff id>`` into a real
@@ -512,7 +527,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
 
     def create_web_app(self):
         from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-        from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+        from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
         from fastapi.staticfiles import StaticFiles
         from starlette.concurrency import run_in_threadpool
 
@@ -573,12 +588,34 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             except Exception as exc:
                 raise HTTPException(status_code=503, detail=f"WanGP web session is not ready: {exc}") from exc
 
-        @app.get("/", include_in_schema=False)
-        def index():
-            return FileResponse(web_dir / "index.html")
+        spa_dir = Path(__file__).resolve().parent / "web" / "spa"
+        spa_assets_dir = spa_dir / "assets"
 
-        if assets_dir.is_dir():
-            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="studio-assets")
+        @app.get("/", include_in_schema=False)
+        def index(request: Request):
+            index_file = spa_dir / "index.html"
+            root_path = str(request.scope.get("root_path") or "").rstrip("/")
+            api_base = f"{root_path}/api/"
+            if not index_file.is_file():
+                return HTMLResponse(
+                    "<!doctype html><html><body style='font-family:sans-serif;padding:32px;color:#e9eef8;background:#0b0e14'>"
+                    "<h2>WanGP Studio SPA is not built yet</h2>"
+                    "<p>Build it once with <code>cd plugins/wan2gp_studio/frontend &amp;&amp; npm ci &amp;&amp; npm run build</code>.</p>"
+                    "<p>Rollback tag before cutover: <code>studio-v1.8-legacy</code>.</p>"
+                    "</body></html>",
+                    status_code=503,
+                    headers={"Cache-Control": "no-store"},
+                )
+            return HTMLResponse(
+                _render_spa_html(index_file, api_base),
+                headers={"Cache-Control": "no-store"},
+            )
+
+        app.mount(
+            "/assets",
+            StaticFiles(directory=str(spa_assets_dir), check_dir=False),
+            name="studio-spa-assets",
+        )
 
         @app.get("/api/health")
         def health():
@@ -686,11 +723,23 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 metadata = metadata_records[0] if metadata_records else session.get_model_metadata(model_type)
                 if metadata is not None:
                     metadata.update(session.get_model_selection_metadata(model_type))
+                defaults = session.get_default_settings(model_type)
+                try:
+                    native_settings = build_native_settings(model_def)
+                except Exception:
+                    native_settings = []
+                resolution_choices = build_resolution_choices(
+                    getattr(self, "get_resolution_choices", None),
+                    defaults.get("resolution") if isinstance(defaults, dict) else None,
+                    model_def,
+                )
                 return {
                     "model": model_def,
                     "metadata": metadata,
                     "schema": session.get_model_schema(model_type),
-                    "defaults": session.get_default_settings(model_type),
+                    "defaults": defaults,
+                    "native_settings": native_settings,
+                    "resolution_choices": resolution_choices,
                     "presets": presets,
                     "loras": loras,
                 }
@@ -996,8 +1045,10 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     "capabilities": [],
                     "license": None,
                 })
+            repo_root = str(Path(__file__).resolve().parents[2])
+            core_version = host_wan2gp_version(repo_root) or getattr(self, "wan2gp_version", None) or "unknown"
             return {
-                "core": {"version": getattr(self, "wan2gp_version", None) or "unknown", "runtime": "WanGP WebUI"},
+                "core": {"version": core_version, "runtime": "WanGP WebUI"},
                 "plugins": entries,
             }
 

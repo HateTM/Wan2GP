@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectSseWithFactory } from "../sse";
+
+class FakeEventSource {
+  static instances: FakeEventSource[] = [];
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  closed = false;
+  private listeners: Record<string, Array<() => void>> = {};
+
+  constructor(public readonly url: string) {
+    FakeEventSource.instances.push(this);
+  }
+
+  addEventListener(type: string, listener: () => void): void {
+    (this.listeners[type] ||= []).push(listener);
+  }
+
+  emitEnd(): void {
+    for (const fn of this.listeners["end"] || []) fn();
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}
+
+describe("connectSse", () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reconnects with cursor query param and closes permanently on server end", () => {
+    const onEnd = vi.fn();
+    const ids: number[] = [];
+    const close = connectSseWithFactory(
+      "jobs/j1/events",
+      {
+        onMessage: (event) => ids.push(event.id),
+        onEnd,
+        reconnectMs: 1000,
+      },
+      (url) => new FakeEventSource(url),
+    );
+
+    expect(FakeEventSource.instances).toHaveLength(1);
+    const first = FakeEventSource.instances[0];
+    expect(first.url.endsWith("jobs/j1/events?cursor=0")).toBe(true);
+
+    first.onmessage?.({ data: JSON.stringify({ kind: "progress" }), lastEventId: "7" } as unknown as MessageEvent);
+    expect(ids).toEqual([7]);
+
+    first.onerror?.(new Event("error"));
+    expect(first.closed).toBe(true);
+    expect(FakeEventSource.instances).toHaveLength(1);
+
+    vi.advanceTimersByTime(1000);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    const second = FakeEventSource.instances[1];
+    expect(second.url).toContain("cursor=7");
+
+    second.emitEnd();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(second.closed).toBe(true);
+
+    second.onerror?.(new Event("error"));
+    vi.advanceTimersByTime(60000);
+    expect(FakeEventSource.instances).toHaveLength(2);
+    close();
+  });
+
+  it("uses &cursor= when path already has query and stops timer on dispose", () => {
+    const close = connectSseWithFactory(
+      "graph/runs/r1/events?full=1",
+      { onMessage: () => undefined, reconnectMs: 500 },
+      (url) => new FakeEventSource(url),
+    );
+    const first = FakeEventSource.instances[0];
+    expect(first.url).toContain("?full=1&cursor=0");
+    first.onerror?.(new Event("error"));
+
+    close();
+    vi.advanceTimersByTime(10000);
+    expect(FakeEventSource.instances).toHaveLength(1);
+  });
+
+  it("stops reconnecting after maxReconnectAttempts", () => {
+    connectSseWithFactory(
+      "jobs/j2/events",
+      { onMessage: () => undefined, reconnectMs: 100, maxReconnectAttempts: 3 },
+      (url) => new FakeEventSource(url),
+    );
+    // Initial + up to 3 reconnect attempts that all immediately fail with no message in between
+    for (let i = 0; i < 10; i++) {
+      const latest = FakeEventSource.instances[FakeEventSource.instances.length - 1];
+      latest.onerror?.(new Event("error"));
+      vi.advanceTimersByTime(60000);
+    }
+    // 1 initial open + 3 reconnect opens
+    expect(FakeEventSource.instances.length).toBe(4);
+  });
+});

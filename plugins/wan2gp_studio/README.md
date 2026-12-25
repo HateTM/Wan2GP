@@ -2,6 +2,15 @@
 
 WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanGP runtime.
 
+> **SPA migration in progress (cutover in place at `/studio/`).**
+> `/studio/` now serves the new React 19 + TypeScript SPA (source in `frontend/`, built output committed in `web/spa/`).
+> Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard. The
+> remaining workspaces (Generate, Workflow, Media Center, etc.) are marked as planned stages on screen and link back to
+> the main WanGP WebUI (`/`). They are being implemented in stages 2–7 of the SPA plan.
+> - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
+> - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
+> - Rollback point before cutover: git tag `studio-v1.8-legacy`.
+
 ## Design constraints
 
 - Does not call shared.api.init() and does not start a second generation runtime.
