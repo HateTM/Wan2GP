@@ -107,7 +107,7 @@ def _make_plugin(tmp_path, monkeypatch, wanflow_enabled=False):
     return plugin
 
 
-def test_graph_api_without_wanflow_and_legacy_status_200(tmp_path, monkeypatch):
+def test_graph_api_without_wanflow_and_legacy_workflow_gone(tmp_path, monkeypatch):
     plugin = _make_plugin(tmp_path, monkeypatch, wanflow_enabled=False)
     app = plugin.create_web_app()
     client = TestClient(app)
@@ -118,10 +118,8 @@ def test_graph_api_without_wanflow_and_legacy_status_200(tmp_path, monkeypatch):
     assert body["state"] == "available" and body["engine"] == "studio-native" and body["version"] == 1
     assert "generate_image" in body["node_types_v1"]
 
-    # Legacy /api/workflow/status still returns 200 and its honest state for legacy UI.
-    legacy_status = client.get("/api/workflow/status")
-    assert legacy_status.status_code == 200
-    assert "state" in legacy_status.json() and legacy_status.json()["state"] != "available"
+    # Legacy WanFlow-backed workflow API is removed alongside the legacy UI.
+    assert client.get("/api/workflow/status").status_code == 404
 
     catalog = client.get("/api/graph/catalog")
     assert catalog.status_code == 200

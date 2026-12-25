@@ -6,11 +6,11 @@
 >
 > - **Версия:** `2.0.0` (синхронно в `plugin_info.json`, `plugin.py`, топбаре SPA и `SettingsView`).
 > - **Точки входа:** `/studio/` отдаёт собранный React 19 + TypeScript SPA (`web/spa/index.html` с инъекцией
->   `<meta name="studio-api-base" content="<root_path>/api/">`, статика на `/studio/assets/<hash>`). Прежний ванильный
->   UI доступен на переходный период по `/studio/legacy/` с `<base href="/studio/">` (маршрут `/studio/assets/{path}`
->   ищет файл сначала в `web/spa/assets`, затем в `web/assets`). Откат — git-тег `studio-v1.8-legacy`.
->   Удаление legacy файлов (`web/index.html`, `web/assets/*`, `workflow_compat.py`, `/api/workflow/*`) намеренно отложено
->   до приёмки пользователя и реальной GPU-приёмки.
+>   `<meta name="studio-api-base" content="<root_path>/api/">`, статика на `/studio/assets/<hash>` — только из `web/spa/assets`).
+> - **Удаление legacy выполнено:** после успешной реальной GPU-приёмки (`scripts/gpu_acceptance.py` -> PASS на RTX 5070 Ti,
+>   дрейф VRAM <= 0.02 GiB) и подтверждения владельцем работы по LAN с физического второго устройства удалены
+>   `web/index.html`, `web/assets/*`, `workflow_compat.py`, маршруты `/studio/legacy*` и `/api/workflow/*`, а также
+>   зависимость от `wan2gp-wanflow-ui`. Откат к классической Studio — git-тег `studio-v1.8-legacy`.
 > - **Стек фронтенда:** React 19, TypeScript (strict), Vite (код в `frontend/`, сборка в `web/spa/`, бандлы коммитятся),
 >   TanStack Query 5 (дефолт `gcTime: 60s`, `refetchOnWindowFocus: false`, `refetchIntervalInBackground: false`),
 >   Zustand 5 (`graphStore`, `generateUiStore`, `jobsStore`). Пять тяжёлых экранов (`WorkflowView`, `DashboardView`,
@@ -40,9 +40,9 @@
 >   заголовку `Last-Event-ID`, так и по `?cursor=`, отдавая только события строго после курсора и одиночный `event: end`.
 >   Клиент `src/api/sse.ts` передаёт последний `id` в `?cursor=` при ручных переподключениях и закрывает сокет навсегда на `end`.
 >
-> Разделы ниже, описывающие ванильный фронтенд без npm/Vite и исполнение графов исключительно через WanFlow, следует читать
-> применительно к слою legacy (`/studio/legacy/`). Бэкенд-разделы (API `/api/models`, `/api/jobs`, `/api/media`, `/api/tasks`,
-> SendTo, телеметрия, индекс медиа) по-прежнему описывают работающую инфраструктуру.
+> **Важно:** основной текст ниже (до обновлённых разделов о SPA) сохранён как архивное описание ванильной Studio 1.8.
+> Упомянутые в нём `web/index.html`, `web/assets/*`, `workflow_compat.py`, `/studio/legacy/` и `/api/workflow/*` удалены из кода
+> и приведены здесь только для исторического контекста. Актуальная инфраструктура — SPA, `/api/graph/*` и нативный `graph/`.
 
 **Дата фиксации:** 2026-12-24 (блок Studio 2.0.0 добавлен 2026-12-25).
 **Состояние кода:** ветка `main`, после слияния upstream WanGP **v22.02** (`af25c553`, MMGP 5.3.0) и коммита `4ea309fd` (слой Studio 1.7/1.8).

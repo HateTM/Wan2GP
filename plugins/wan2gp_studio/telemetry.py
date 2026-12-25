@@ -21,7 +21,7 @@ class Telemetry:
     def __init__(
         self,
         jobs_provider: Callable[[], list[dict[str, Any]]],
-        workflow_provider: Callable[[], list[dict[str, Any]]],
+        workflow_provider: Callable[[], list[dict[str, Any]]] | None = None,
         cache_seconds: float = 1.5,
     ) -> None:
         self._jobs_provider = jobs_provider
@@ -99,7 +99,7 @@ class Telemetry:
         memory = psutil.virtual_memory()
         process_memory = process.memory_info()
         jobs = list(self._jobs_provider() or [])
-        runs = list(self._workflow_provider() or [])
+        runs = list(self._workflow_provider() or []) if self._workflow_provider is not None else []
 
         terminal = {"completed", "failed", "cancelled"}
         active_jobs = [job for job in jobs if str(job.get("status")) not in terminal]
@@ -157,7 +157,7 @@ class Telemetry:
                 "cpu": "psutil",
                 "gpu": gpu.get("source", "unavailable"),
                 "jobs": "studio-session",
-                "workflows": "workflow-compat",
+                "workflows": "studio-native",
             },
         }
         with self._lock:

@@ -24,13 +24,6 @@ export function SettingsView() {
     // keep raw base
   }
   const studioHref = typeof window !== "undefined" ? window.location.href.split("#")[0] : "/studio/";
-  const legacyStudioHref = (() => {
-    try {
-      return new URL("legacy/", studioHref).href;
-    } catch {
-      return `${studioHref.replace(/\/$/, "")}/legacy/`;
-    }
-  })();
   const coreVersion = environment.data?.core.version || "?";
   const pluginVersion = health.data?.version || "?";
   const plugins = environment.data?.plugins || [];
@@ -62,13 +55,10 @@ export function SettingsView() {
         <section className="card" data-testid="settings-links-card">
           <h3>Interface links</h3>
           <p className="muted" style={{ fontSize: 12 }}>
-            <code>/studio/</code> serves this React SPA. The transitional classic UI is kept at <code>/studio/legacy/</code> until removal sign-off; WanGP Gradio lives at <code>/</code>.
+            <code>/studio/</code> serves this React SPA. WanGP Gradio lives at <code>/</code>.
           </p>
           <div className="vw-btn-row">
             <a className="btn btn-secondary btn-sm" href="/" data-testid="settings-open-wangp">Open WanGP UI (/)</a>
-            <a className="btn btn-secondary btn-sm" href={legacyStudioHref} target="_blank" rel="noopener noreferrer" data-testid="settings-open-classic-studio">
-              Open classic Studio (/studio/legacy/)
-            </a>
             <a className="btn btn-secondary btn-sm" href={studioHref} target="_blank" rel="noopener noreferrer" data-testid="settings-open-studio-tab">
               Open /studio/ in new tab
             </a>

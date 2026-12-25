@@ -5,10 +5,9 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > **Studio 2.0.0 — React SPA at `/studio/`.**
 > `/studio/` serves the React 19 + TypeScript SPA (source in `frontend/`, built output committed in `web/spa/`).
 > Version is synchronized to `2.0.0` across `plugin_info.json`, `plugin.py`, the SPA top bar and Settings.
-> The legacy vanilla UI remains available during transition at `/studio/legacy/` (served with `<base href="/studio/">`
-> and `/studio/assets/*` fallback to `web/assets/`), and rollback tag `studio-v1.8-legacy` points to the pre-SPA state.
-> Deleting legacy `web/index.html`, `web/assets/*`, `workflow_compat.py` and `/api/workflow/*` is intentionally deferred
-> until user acceptance and real GPU acceptance (`plugins/wan2gp_studio/scripts/gpu_acceptance.py`), as required by the plan.
+> Legacy removal completed after GPU acceptance (`plugins/wan2gp_studio/scripts/gpu_acceptance.py` -> PASS on RTX 5070 Ti)
+> and LAN acceptance from a second physical device confirmed by the owner: `web/index.html`, `web/assets/*`,
+> `workflow_compat.py` and `/api/workflow/*` are removed. Rollback tag `studio-v1.8-legacy` points to the pre-SPA state.
 > Stage 1 delivers the application shell, navigation, live health/telemetry chips, and a live status Dashboard.
 > Stage 2 delivers **Generate**: the parameter triad on `native_settings` (built without `wan2gp-wanflow-ui`, including
 > model `custom_settings` dropdowns and `prompt_enhancer` choices), `Modified` / `From node` / `Not supported` states,
@@ -47,17 +46,13 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > to 30 s with a manual-refresh hint, never auto-updates code), and **Settings** (`/api/environment` integration registry with L1/L2
 > levels, licenses and capabilities, core/plugin versions, resolved API base URL, WanGP UI `/` link, and license texts via
 > `/api/licenses`).
-> Stage 7 finalizes cutover and acceptance: version `2.0.0`, `/studio/legacy/` transitional route, SSE reconnect on both
-> `Last-Event-ID` header and `?cursor=` for jobs and graph runs (disconnect tests + browser `sse.ts` E2E), responsive
-> `< 1025px` layout without horizontal scroll on Generate/Workflow/Queue/Media Center, and full pytest/Vitest/Playwright
-> regression. Memory budget verification (`e2e/test_spa_memory_budgets.py`) measured real Chromium renderer WorkingSet
-> and post-GC JS heap: cold Generate ~106 MiB RSS / 9.5 MiB heap with zero WebGL canvases (plan target 120–180 MiB);
-> Workflow with 30 nodes ~125 MiB RSS / 9.5 MiB heap, zero iframes and no per-node ParameterForm (target 140–220 MiB);
-> Media Center with 2400 items keeps 30 DOM cards and an unchanged 9.5 -> 9.5 MiB heap across far scroll ranges.
-> Real GPU generation acceptance (`plugins/wan2gp_studio/scripts/gpu_acceptance.py`) and deletion of legacy files remain gated on model weights
-> on disk (CUDA works and exposes an RTX 5070 Ti 12 GB, but checkpoint folders are currently empty) and user sign-off.
+> Stage 7 completes cutover and acceptance: version `2.0.0`, SSE reconnect on both `Last-Event-ID` header and `?cursor=`
+> for jobs and graph runs, responsive `< 1025px` layout without horizontal scroll on Generate/Workflow/Queue/Media Center,
+> real GPU acceptance and LAN sign-off, and legacy removal. Memory budget verification (`e2e/test_spa_memory_budgets.py`)
+> measured real Chromium renderer WorkingSet and post-GC JS heap: cold Generate ~106 MiB RSS / 9.5 MiB heap with zero
+> WebGL canvases (plan target 120-180 MiB); Workflow with 30 nodes ~125 MiB RSS / 9.5 MiB heap, zero iframes and no per-node
+> ParameterForm (target 140-220 MiB); Media Center with 2400 items keeps 30 DOM cards and an unchanged 9.5 -> 9.5 MiB heap.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
-> - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.
 
 ## Design constraints
@@ -95,15 +90,8 @@ WanGP Studio 1.6.1 covers the Dashboard, Workflow (node canvas with graph editin
 - Upload Center: drop/browse uploads run as a bounded-parallelism queue (2 concurrent), with per-file XHR progress, per-file failure reasons, retry, cancel and a gallery refresh once the queue drains.
 - Real SendTo hand-off: Studio reads the target plugin's `sendto.json` manifest (the same contract the SendTo plugin uses), parks a one-shot hand-off id, and opens the WanGP UI with `?studio_sendto=<id>`. A hidden Studio control in the main Gradio UI receives the live session `state`, appends `{"path", "slot"}` to the manifest's `inbox_key`, and the injected JS selects the target tab so the plugin drains the frame into the chosen slot (Image Suite: Img2Img / MultiCanvas / Modify). No code is copied from the target plugin; without the bridge or the plugin the UI degrades to a copied path. Targets are filtered by the manifest's `accepts` kinds and the plugin's enabled state on both the UI and the API side.
 
-The first frontend was deliberately a lightweight bootstrap; the later milestones replaced that scope. As of 1.3 the visual node canvas supports graph editing, workflow persistence and multi-node execution through `/api/workflow/*`, the Media Center is a real gallery browser (lightbox, upload, Worlds) with an incremental index, and Resources shows live RAM/VRAM telemetry. Image editing happens through SendTo into the enabled editor plugin (Image Suite) rather than a built-in editor. The Plugins view is a health board: every installed plugin is compared with its upstream repository (version, behind/ahead, local commits, dead remotes) without ever auto-updating a fork. The queue panel shows Studio-submitted jobs, not every task submitted from the native WanGP UI. The current-state architecture reference is [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (covers the V4.5 and ST17/ST18 layers). The earlier v1.6.1 state (2026-11-15) is kept for reference in docs/superpowers/specs/STUDIO_INTEGRATION_ARCHITECTURE.md (Part 2).
-
-### v1.7 in progress - Generate inspector
-
-Generate now renders a visual parameter form built from the model's own metadata (`web/assets/parameter-schema.js`, `parameter-state.js`, `controls.js`): API-declared ranges, steps and choices, per-field and per-section reset, a Modified state, unknown-key preservation and a two-way advanced JSON editor. The contract the adapter relies on, and what WanGP does not expose, is documented in `docs/STUDIO_PARAMETER_SCHEMA.md`. Model-specific node forms (LoRA stack, processor parameters) keep their dedicated controls; the shared renderer covers the native settings block.
-
-The Workflow inspector now renders its model-native block with the same adapter (`schemaForModel`), so one parameter has one control, one range and one reset in both views. The canvas is keyboard operable: nodes and ports are focusable with an accessible name, arrows move the selection, Delete removes it and hands focus on, and a connection can be started and finished with Enter. Typography is driven by CSS tokens in `studio.css` (no more 7-9px labels), and the stacked layout below 1025px keeps a usable canvas instead of collapsing it.
-
-The shell now follows the 1.7 visual system: a single top navigation bar instead of the left sidebar, graphite surfaces with a violet accent driven by design tokens, a floating **System resources** popover behind the GPU chip, a compact full-width queue, and a collapsible **Media centre** strip at the bottom. The visual and layout acceptance evidence (8 target resolutions, overflow and overlap checks) lives in `docs/STUDIO_17_UI_REPORT.md`.
+> Historical pre-2.0 notes (v1.7 vanilla Generate inspector, vendored WanFlow canvas and classic views) were removed
+> from this README along with the legacy files; see tag `studio-v1.8-legacy` for their original descriptions.
 
 ## API routes
 
@@ -129,30 +117,31 @@ The shell now follows the 1.7 visual system: a single top navigation bar instead
 - GET /studio/api/environment (capability registry: plugin states, integration levels, licenses)
 - GET /studio/api/plugins/health[?wait=1] (installed-vs-upstream state per plugin: version, fork/divergence flags, local commits, remote reachability; `wait=1` also contacts remotes once)
 - POST /studio/api/plugins/health/refresh (background upstream scan, cooldown-limited)
-- GET /studio/api/workflow/status | /catalog | /workflows[/{slug}] (GET, PUT, DELETE)
-- POST /studio/api/workflow/validate (normalize + cycle/topology check)
-- POST /studio/api/workflow/runs with {graph, inputs}; GET /runs/{run_id}; GET /runs/{run_id}/events (SSE); POST /runs/{run_id}/cancel
+- GET /studio/api/graph/status | /catalog | /templates
+- GET /studio/api/graph/workflows | POST /studio/api/graph/workflows | PUT /studio/api/graph/workflows/{slug} | DELETE .../{slug}
+- GET /studio/api/graph/workflows/{slug}/export?format=studio|comfyui
+- POST /studio/api/graph/import | /validate | /blocks (DELETE /blocks/{block_id})
+- POST /studio/api/graph/runs with {graph, inputs}; GET /runs/{run_id}; GET /runs/{run_id}/events (SSE); POST /runs/{run_id}/cancel and /repeat
 
-## Vendored canvas assets
+Legacy `/studio/api/workflow/*` routes are removed (404).
 
-`web/assets/canvas.{html,css,js}` are the WanFlow UI editor assets (Apache-2.0, © Javier) vendored unchanged to serve the Studio workflow canvas through `register_web_app`; the license text is kept in `web/assets/WANFLOW-LICENSE.txt`. The Studio-side host (`web/assets/workflow.js`) replaces WanFlow's Gradio hidden-button bridge with the `/studio/api/workflow/*` facade.
+## Workflow editor and engine
 
-The vendored `canvas.js` carries one documented Studio patch: it answers host `get_graph` requests with the current graph (`WAN2GP_WORKFLOWS_V2` `graph` reply) and ignores messages that do not come from `window.parent`. Re-vendoring a newer WanFlow release must re-apply this patch (see `tests/test_frontend_static.py`).
-
-The full WanFlow UI plugin itself is vendored at `plugins/wan2gp-wanflow-ui` — the reconciled fork (0.2.0; see `RECONCILIATION.md` there): a verified superset of upstream with result cache/resume, resource preflight, the Compare A/B node and the FFmpeg 9 fix. Its tests run in CI by default; the `studio-integration` job stays opt-in for checking Studio against an alternate WanFlow version via the `WANFLOW_UI_REPO` variable. Never update that folder with `git pull` — it carries local git history; re-run the content-level reconciliation instead. `tests/test_vendored_sync.py` fails loudly when the fork and the vendored snapshot drift apart in either direction.
+The Workflow view is a React Flow editor (`@xyflow/react`) backed by Studio's own graph engine in `graph/` and the
+`/studio/api/graph/*` routes. It does not require `wan2gp-wanflow-ui` and vendors no external canvas code. Graphs use
+Studio IR (`wan2gp-studio-graph` v1) stored in `<workspaces>/studio/graphs/`, with user blocks in `<workspaces>/studio/blocks/`
+and runs persisted in `<workspaces>/studio/studio_runs.json` (`engine: "studio-native"`). ComfyUI JSON import/export is
+built in; old WanFlow-era JSON is normalized on import by the IR layer.
 
 ## Testing
 
 Run the suites with the repo venv:
 
 - `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q`
-- `env_uv/Scripts/python.exe -m pytest plugins/plugin_manager/tests -q` (version-compare and update fork-guard regressions for `shared/utils/plugins.py`)
-- `env_uv/Scripts/python.exe -m pytest plugins/wan2gp-wanflow-ui/tests -q` (the vendored WanFlow UI fork against current WanGP). CI runs the CPU-safe subset: the graph-runner modules import mmgp, which needs a CUDA-enabled torch, so `tests/cuda_gate.py` skips them only when CUDA is genuinely unavailable - with CUDA present a broken import fails the run instead of hiding behind a skip. A GPU workstation runs the full suite and remains the acceptance gate.
-- `python -m playwright install chromium && python -m pytest plugins/wan2gp_studio/e2e -q` (browser tests in `e2e/`: a real uvicorn server + headless Chromium assert the gallery page-store bounds, scroll-back refetch, upload queue and filters). The separate `Studio E2E` workflow runs them on every Studio change; `WANFLOW_REQUIRE_CUDA=1 python -m pytest plugins/wan2gp-wanflow-ui/tests -q` is the strict GPU acceptance gate.
-- `python plugins/wan2gp_studio/scripts/gpu_acceptance.py` — end-to-end GPU acceptance against the live API: run 1 cancels mid-denoise, runs 2–3 switch models back and forth, VRAM must return to the baseline; non-zero exit code on any failed checkpoint.
+- `python -m playwright install chromium && python -m pytest plugins/wan2gp_studio/e2e -q` (SPA browser E2E: a real uvicorn server + headless Chromium covering Generate, Workflow, Queue/Media, Pose & Camera, system views, SSE cutover/resume and memory budgets).
+- `python plugins/wan2gp_studio/scripts/gpu_acceptance.py` — end-to-end GPU acceptance against the live API (defaults: `flux2_klein_4b` and `flux2_klein_base_4b`, 4 steps): run 1 cancels mid-denoise, runs 2–3 switch models back and forth, VRAM must return to the baseline; non-zero exit code on any failed checkpoint. Last verified PASS on RTX 5070 Ti Laptop 12 GB with VRAM drift <= 0.02 GiB.
 
-- The core CI job installs pinned test dependencies, including `diffusers==0.36.0` — `shared.utils` imports it at package init, so a missing diffusers fails at collection.
-- Tests that need the optional WanFlow UI plugin skip when it is absent. The `studio-integration` job clones the plugin from the repository variables `WANFLOW_UI_REPO` (git URL) and `WANFLOW_UI_REF` (default `main`), sets `WANFLOW_UI_REQUIRED=1`, and then a missing WanFlow import fails the run instead of silently skipping. Set both variables under Settings → Secrets and variables → Actions → Variables to enable it.
+- The core test run installs pinned test dependencies, including `diffusers==0.36.0` — `shared.utils` imports it at package init, so a missing diffusers fails at collection.
 
 ## Documentation
 

@@ -14,7 +14,6 @@ Studio is an integration shell. It reaches optional plugins only through documen
 
 | Plugin | Level | License | Notes |
 |---|---|---|---|
-| `wan2gp-wanflow-ui` | L2 (workflow engine) + vendored canvas | Apache-2.0 | No public upstream: treated as a fork we maintain. Canvas assets vendored unchanged into `web/assets/canvas.*` with `WANFLOW-LICENSE.txt` |
 | `wan2gp-status-pro` | L2 (data only) | Public domain | Studio reads the same sources; it does not depend on the plugin's UI injections |
 | `models_manager` | L2 (bundled) | WanGP Community License 2.0 | Bundled plugin, not a third-party dependency; destructive file operations stay in its own UI |
 | `ImageSuite-Wan2GP` | **L1** | WanGP Community License 2.0 | Deep link plus a real SendTo hand-off driven by its `sendto.json` manifest (see below). No code copying: only the documented manifest is read |
@@ -29,7 +28,8 @@ Studio is an integration shell. It reaches optional plugins only through documen
 {
   "core": {"version": "18.84", "runtime": "WanGP WebUI"},
   "plugins": [
-    {"id": "wan2gp-wanflow-ui", "state": "enabled", "version": "0.1.0",
+    {"id": "wan2gp-status-pro", "state": "enabled", "version": "1.0",
+     "integration": "L2 (data)", "capabilities": ["telemetry.sources"], "license": "public-domain"}
      "integration": "L2", "capabilities": ["workflow.catalog", "workflow.run"], "license": "Apache-2.0"}
   ]
 }
@@ -51,25 +51,21 @@ States: `enabled`, `disabled`, `not_installed` (plus `unlicensed` reserved for t
 ## Degradation rules
 
 1. No optional plugin is imported at module import time; adapters import lazily.
-2. A missing plugin turns its section into a status message, never into a crash:
-   - workflow routes → `503 {"state": "not_installed"}`;
-   - `/api/workflow/status` still answers `200` with the reason;
-   - the canvas shows the message instead of an iframe.
-3. Private WanGP bindings (`_ui_local`, `_process_inline_queue`, `server_config`) live only in `workflow_compat.py` and are wrapped in guards.
+2. A missing plugin turns its SendTo target list or integration registry entry into a status entry, never into a crash. The Studio Workflow engine (`/api/graph/*`) is native and has no optional-plugin dependency.
+3. Private WanGP bindings (`server_config`, session release helpers) are isolated in guarded plugin helpers.
 4. Studio never duplicates the runtime, the queue, the allocator, the thumbnail engine or the telemetry collector.
 
 ## Compatibility
 
 | Component | Verified against |
 |---|---|
-| WanGP core | 18.84 (`shared/api.py` surface used by the plugin) |
+| WanGP core | 24.01 (`shared/api.py` surface used by the plugin) |
 | Python | 3.11 (uv environment in this repository) |
 | Gradio / FastAPI | versions shipped with WanGP 18.84 |
-| `wan2gp-wanflow-ui` | 0.1.0 (local fork, license Apache-2.0) |
 | Windows | verified on Windows 11, RTX 5070 Ti Laptop 12 GB, 32 GB RAM |
 | Linux / Docker | not exercised in this repository; no platform-specific paths in Studio code |
 
-After a WanGP update, re-run `python -m pytest plugins/wan2gp_studio/tests` and open `/studio/` once to check that the private adapter points still exist.
+After a WanGP update, re-run `python -m pytest plugins/wan2gp_studio/tests` and open `/studio/` once to check that native session hooks still exist.
 
 ## Adding a new optional integration
 

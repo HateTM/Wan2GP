@@ -28,7 +28,6 @@ from .media_index import (
     media_id_for,
     thumbnail_bytes,
 )
-from .workflow_compat import WorkflowCompat, WorkflowImportError, WorkflowLimitError, WorkflowUnavailable
 from .telemetry import Telemetry
 from .sendto import SendToError, SendToRegistry, inbox_append
 from .graph.native_settings import build_native_settings, build_resolution_choices
@@ -221,7 +220,6 @@ def _unique_destination(directory: str, name: str) -> str:
 
 
 KNOWN_PLUGINS = {
-    "wan2gp-wanflow-ui": {"integration": "L2", "capabilities": ["workflow.catalog", "workflow.run"], "license": "Apache-2.0"},
     "wan2gp-status-pro": {"integration": "L2 (data)", "capabilities": ["telemetry.sources"], "license": "public-domain"},
     "models_manager": {"integration": "L2 (bundled)", "capabilities": ["models.inventory"], "license": "project"},
     "ImageSuite-Wan2GP": {"integration": "L1", "capabilities": [], "license": "WanGP-Community-2.0"},
@@ -421,7 +419,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         if callable(release):
             release()
 
-    def _wanflow_enabled(self) -> bool:
         """WanFlow UI counts as enabled only when the Plugin Manager loaded it."""
         manager = getattr(getattr(self, "app", None), "plugin_manager", None)
         if manager is None:
@@ -559,8 +556,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         from fastapi.staticfiles import StaticFiles
         from starlette.concurrency import run_in_threadpool
 
-        web_dir = Path(__file__).resolve().parent / "web"
-        assets_dir = web_dir / "assets"
         app = FastAPI(
             title="WanGP Studio",
             version=self.version,
@@ -639,9 +634,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 headers={"Cache-Control": "no-store"},
             )
 
-        legacy_web_dir = Path(__file__).resolve().parent / "web"
-        legacy_assets_dir = legacy_web_dir / "assets"
-
         def _asset_file(root_dir: Path, rel_path: str) -> Path | None:
             candidate = (root_dir / rel_path).resolve()
             try:
@@ -652,33 +644,10 @@ class WanGPStudioPlugin(WAN2GPPlugin):
 
         @app.get("/assets/{asset_path:path}", include_in_schema=False)
         def studio_static_asset(asset_path: str):
-            # SPA bundles first; fall back to legacy web/assets so /studio/legacy/ keeps working.
-            found = _asset_file(spa_assets_dir, asset_path) or _asset_file(legacy_assets_dir, asset_path)
+            found = _asset_file(spa_assets_dir, asset_path)
             if found is None:
                 raise HTTPException(status_code=404, detail="Asset not found")
             return FileResponse(found, headers={"Cache-Control": "public, max-age=3600"})
-
-        def _render_legacy_html(root_path: str) -> HTMLResponse:
-            legacy_index = legacy_web_dir / "index.html"
-            if not legacy_index.is_file():
-                raise HTTPException(status_code=404, detail="Legacy Studio files are not present.")
-            raw = legacy_index.read_text(encoding="utf-8")
-            base_tag = f'<base href="{root_path}/">'
-            if "<head>" in raw:
-                raw = raw.replace("<head>", "<head>" + base_tag, 1)
-            else:
-                raw = base_tag + raw
-            return HTMLResponse(raw, headers={"Cache-Control": "no-store"})
-
-        @app.get("/legacy", include_in_schema=False)
-        def legacy_index_no_slash(request: Request):
-            root_path = str(request.scope.get("root_path") or "").rstrip("/")
-            return _render_legacy_html(root_path)
-
-        @app.get("/legacy/", include_in_schema=False)
-        def legacy_index_with_slash(request: Request):
-            root_path = str(request.scope.get("root_path") or "").rstrip("/")
-            return _render_legacy_html(root_path)
 
         @app.get("/api/health")
         def health():
@@ -1045,36 +1014,11 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 payload["handoff"] = handoff.as_dict(include_path=False)
             return payload
 
-        workflow = WorkflowCompat(
-            self,
-            plugins_root=os.environ.get("STUDIO_PLUGINS_ROOT") or None,
-            enabled_provider=self._wanflow_enabled,
-            min_version="0.1.0",
-            # V4.5 audit: terminal runs join the persisted task registry so
-            # the Queue survives restarts like the generation jobs do
-            run_finished_callback=lambda record: _persist_finished_run(record),
-        )
         graph_runner: GraphRunner | None = None
         telemetry = Telemetry(
             jobs_provider=lambda: [record.snapshot() for record in list(jobs.values())],
-            workflow_provider=lambda: workflow.recent_runs(),
+            workflow_provider=lambda: graph_runner.all_runs(limit=50) if graph_runner is not None else [],
         )
-
-        def workflow_gate():
-            state = workflow.state()
-            if state != "available":
-                messages = {
-                    "not_installed": "WanFlow UI is not installed. Install it from the WanGP Plugin Manager, then restart.",
-                    "disabled": "WanFlow UI is installed but disabled. Enable it in the Plugin Manager and restart WanGP.",
-                    "incompatible": f"WanFlow UI {workflow.version()} is older than the supported minimum {workflow.min_version}. Update the plugin.",
-                }
-                raise HTTPException(status_code=503, detail={
-                    "state": state,
-                    "plugin": "wan2gp-wanflow-ui",
-                    "message": messages[state],
-                    "fallback": {"href": "/", "label": "Open WanFlow UI (native tab)"},
-                })
-            return workflow
 
         @app.get("/api/environment")
         def environment():
@@ -1146,200 +1090,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 return telemetry.snapshot()
             except Exception as exc:
                 raise HTTPException(status_code=500, detail=f"Telemetry unavailable: {exc}") from exc
-
-        @app.get("/api/workflow/status")
-        def workflow_status():
-            return workflow.info()
-
-        @app.get("/api/workflow/catalog")
-        def workflow_catalog():
-            workflow_gate()
-            try:
-                return workflow.catalog()
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-            except Exception as exc:
-                raise HTTPException(status_code=500, detail=f"Could not build the workflow catalog: {exc}") from exc
-
-        @app.get("/api/workflow/workflows")
-        def workflow_list():
-            workflow_gate()
-            return workflow.workflows()
-
-        @app.get("/api/workflow/templates")
-        def workflow_templates():
-            workflow_gate()
-            try:
-                return {"templates": workflow.templates()}
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-
-        @app.get("/api/workflow/workflows/{slug}/export")
-        def workflow_export(slug: str, format: str = "wanflow"):
-            workflow_gate()
-            try:
-                payload = workflow.export_workflow(slug, format)
-            except FileNotFoundError:
-                raise HTTPException(status_code=404, detail=f"Workflow not found: {slug}") from None
-            except WorkflowImportError as exc:
-                raise HTTPException(status_code=400, detail={"message": str(exc), "report": exc.report}) from exc
-            suffix = "comfyui" if str(format).lower().startswith("comfyui") else "wanflow"
-            return JSONResponse(
-                payload,
-                headers={"Content-Disposition": f'attachment; filename="{slug}.{suffix}.json"'},
-            )
-
-        @app.post("/api/workflow/import")
-        async def workflow_import(request: Request):
-            workflow_gate()
-            payload = await request.json()
-            name = payload.get("name") if isinstance(payload, dict) else None
-            try:
-                return workflow.import_workflow(payload, name)
-            except WorkflowImportError as exc:
-                raise HTTPException(status_code=422, detail={"message": str(exc), "report": exc.report}) from exc
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-
-        @app.post("/api/workflow/blocks")
-        async def workflow_save_block(request: Request):
-            workflow_gate()
-            payload = await request.json()
-            graph = payload.get("graph") if isinstance(payload, dict) else None
-            if not isinstance(graph, dict):
-                raise HTTPException(status_code=400, detail="Request must contain a graph object.")
-            try:
-                return workflow.save_block(graph, payload.get("name"))
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-            except (ValueError, KeyError) as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-        @app.delete("/api/workflow/blocks/{block_id}")
-        def workflow_delete_block(block_id: str):
-            workflow_gate()
-            try:
-                return workflow.delete_block(block_id)
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-            except KeyError as exc:
-                raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-        @app.get("/api/workflow/workflows/{slug}")
-        def workflow_get(slug: str):
-            workflow_gate()
-            try:
-                return workflow.load(slug)
-            except FileNotFoundError:
-                raise HTTPException(status_code=404, detail=f"Workflow not found: {slug}") from None
-
-        async def _save_workflow(request: Request, slug: str | None = None):
-            workflow_gate()
-            payload = await request.json()
-            graph = payload.get("graph") if isinstance(payload, dict) else None
-            if not isinstance(graph, dict):
-                raise HTTPException(status_code=400, detail="Request must contain a graph object.")
-            try:
-                return workflow.save(graph, payload.get("name"), workflow_id=slug)
-            except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"Invalid workflow: {exc}") from exc
-
-        @app.post("/api/workflow/workflows")
-        async def workflow_create(request: Request):
-            return await _save_workflow(request)
-
-        @app.put("/api/workflow/workflows/{slug}")
-        async def workflow_save(slug: str, request: Request):
-            return await _save_workflow(request, slug)
-
-        @app.delete("/api/workflow/workflows/{slug}")
-        def workflow_delete(slug: str):
-            workflow_gate()
-            workflow.delete(slug)
-            return {"deleted": slug}
-
-        @app.post("/api/workflow/validate")
-        async def workflow_validate(request: Request):
-            workflow_gate()
-            payload = await request.json()
-            graph = payload.get("graph") if isinstance(payload, dict) else None
-            if not isinstance(graph, dict):
-                raise HTTPException(status_code=400, detail="Request must contain a graph object.")
-            try:
-                return workflow.validate(graph)
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-
-        def start_workflow(graph, inputs):
-            workflow_gate()
-            try:
-                return workflow.start_run(graph, inputs)
-            except WorkflowLimitError as exc:
-                raise HTTPException(status_code=429, detail={"state": "limit", "message": str(exc)}) from exc
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-            except WorkflowUnavailable as exc:
-                raise HTTPException(status_code=503, detail={"state": "unavailable", "message": str(exc)}) from exc
-            except Exception as exc:
-                raise HTTPException(status_code=500, detail=f"Could not start the workflow: {exc}") from exc
-
-        @app.post("/api/workflow/runs")
-        async def workflow_run(request: Request):
-            payload = await request.json()
-            graph = payload.get("graph") if isinstance(payload, dict) else None
-            if not isinstance(graph, dict):
-                raise HTTPException(status_code=400, detail="Request must contain a graph object.")
-            inputs = payload.get("inputs")
-            return start_workflow(graph, inputs if isinstance(inputs, list) else [])
-
-        @app.get("/api/workflow/runs/{run_id}")
-        def workflow_run_snapshot(run_id: str):
-            snapshot = workflow.snapshot(run_id)
-            if snapshot is None:
-                raise HTTPException(status_code=404, detail="Workflow run not found.")
-            return snapshot
-
-        @app.get("/api/workflow/runs/{run_id}/events")
-        async def workflow_run_events(run_id: str, request: Request):
-            if workflow.snapshot(run_id) is None:
-                raise HTTPException(status_code=404, detail="Workflow run not found.")
-            try:
-                cursor = int(request.query_params.get("cursor") or request.headers.get("last-event-id") or 0)
-            except ValueError:
-                cursor = 0
-
-            async def stream():
-                position = max(0, cursor)
-                last_beat = time.monotonic()
-                while True:
-                    bundle = workflow.events_after(run_id, position)
-                    if bundle is None:
-                        yield "event: end\ndata: {}\n\n"
-                        return
-                    events, latest = bundle
-                    for event in events:
-                        position = event["id"]
-                        yield f"id: {position}\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
-                    snapshot = workflow.snapshot(run_id)
-                    if snapshot is None or (snapshot["status"] in {"completed", "failed", "cancelled"} and position >= latest):
-                        yield "event: end\ndata: {}\n\n"
-                        return
-                    if time.monotonic() - last_beat >= 15:
-                        yield ": keep-alive\n\n"
-                        last_beat = time.monotonic()
-                    await asyncio.sleep(0.35)
-
-            return StreamingResponse(
-                stream(),
-                media_type="text/event-stream",
-                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-            )
-
-        @app.post("/api/workflow/runs/{run_id}/cancel")
-        def workflow_run_cancel(run_id: str):
-            if not workflow.cancel(run_id):
-                raise HTTPException(status_code=404, detail="Workflow run not found.")
-            return {"run_id": run_id, "status": "cancellation_requested"}
 
         def _studio_state_dir() -> Path:
             """Studio history files must not sit directly in the workspaces
@@ -1485,55 +1235,37 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                         "created_at": snapshot.get("created_at", 0),
                     })
             with _runs_history_lock:
-                memory_runs = {run["id"]: run for run in workflow.all_runs()}
                 try:
                     disk_runs = json.loads(_runs_history_path().read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     disk_runs = []
-                for item in (disk_runs if isinstance(disk_runs, list) else []):
-                    if isinstance(item, dict) and item.get("id") not in memory_runs:
-                        memory_runs[item["id"]] = item
-                for run in memory_runs.values():
-                    if run.get("id") in seen:
-                        continue
-                    if run.get("engine") == "studio-native":
-                        continue  # native runs are merged from their own runner below
-                    tasks.append({
-                        "id": run.get("id"),
-                        "kind": "workflow",
-                        "status": run.get("status") or "running",
-                        "name": run.get("name") or "Workflow",
-                        "progress": run.get("progress", 0),
-                        "message": run.get("message") or "",
-                        "phase": run.get("phase") or _running_node_title(run),
-                        "outputs": run.get("outputs") or [],
-                        "errors": run.get("errors") or [],
-                        "has_graph": bool(run.get("graph")),
-                        **({"engine": run["engine"]} if run.get("engine") else {}),
-                        **({} if summary else {"graph": run.get("graph")}),
-                        "created_at": run.get("created_at", 0),
-                    })
+            native_runs: dict[str, dict[str, Any]] = {}
+            for item in (disk_runs if isinstance(disk_runs, list) else []):
+                if isinstance(item, dict) and item.get("id") and item.get("engine") == "studio-native":
+                    native_runs[item["id"]] = item
             if graph_runner is not None:
-                native_seen = {item.get("id") for item in tasks if item.get("kind") == "workflow"}
                 for run in graph_runner.all_runs(limit=50):
-                    if run.get("id") in native_seen:
-                        continue
-                    native_seen.add(run.get("id"))
-                    tasks.append({
-                        "id": run.get("id"),
-                        "kind": "workflow",
-                        "engine": "studio-native",
-                        "status": run.get("status") or "running",
-                        "name": run.get("name") or "Workflow",
-                        "progress": run.get("progress", 0),
-                        "message": run.get("message") or "",
-                        "phase": run.get("phase") or _running_node_title(run),
-                        "outputs": run.get("outputs") or [],
-                        "errors": run.get("errors") or [],
-                        "has_graph": bool(run.get("graph")),
-                        **({} if summary else {"graph": run.get("graph")}),
-                        "created_at": run.get("created_at", 0),
-                    })
+                    if run.get("id"):
+                        native_runs[run["id"]] = run
+            for run in native_runs.values():
+                if run.get("id") in seen:
+                    continue
+                seen.add(run.get("id"))
+                tasks.append({
+                    "id": run.get("id"),
+                    "kind": "workflow",
+                    "engine": "studio-native",
+                    "status": run.get("status") or "running",
+                    "name": run.get("name") or "Workflow",
+                    "progress": run.get("progress", 0),
+                    "message": run.get("message") or "",
+                    "phase": run.get("phase") or _running_node_title(run),
+                    "outputs": run.get("outputs") or [],
+                    "errors": run.get("errors") or [],
+                    "has_graph": bool(run.get("graph")),
+                    **({} if summary else {"graph": run.get("graph")}),
+                    "created_at": run.get("created_at", 0),
+                })
             terminal = {"completed", "failed", "cancelled"}
             tasks.sort(key=lambda item: (item["status"] not in terminal, item.get("created_at", 0)), reverse=True)
             for task in tasks[:50]:
@@ -1545,8 +1277,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
 
         def _run_with_graph(task_id: str):
             run = graph_runner.run_record(task_id) if graph_runner is not None else None
-            if run is None:
-                run = workflow.run_record(task_id)
             if run is None:
                 with _runs_history_lock:
                     try:
@@ -1580,9 +1310,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             run = _run_with_graph(task_id)
             if run.get("status") not in {"completed", "failed", "cancelled"}:
                 raise HTTPException(status_code=409, detail="Wait for the active workflow to finish before repeating it.")
-            if run.get("engine") == "studio-native":
-                return _start_native_graph_run(run["graph"], run.get("inputs"))
-            return start_workflow(run["graph"], run.get("inputs") or [])
+            return _start_native_graph_run(run["graph"], run.get("inputs") or [])
 
         @app.get("/api/jobs")
         def list_jobs():

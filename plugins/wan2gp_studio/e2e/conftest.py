@@ -94,16 +94,3 @@ def browser():
         browser = playwright.chromium.launch()
         yield browser
         browser.close()
-
-
-@pytest.fixture()
-def page(browser, server_url):
-    browser_page = browser.new_page(viewport={"width": 1440, "height": 900})
-    browser_page.on("pageerror", lambda error: print("PAGEERROR:", str(error)[:200]))
-    browser_page.on("console", lambda message: message.type == "error" and print("CONSOLE:", str(message.text)[:200]))
-    browser_page.on("response", lambda response: response.status >= 500 and print("HTTP", response.status, response.url[:200]))
-    browser_page.goto(server_url + "/#gallery")
-    browser_page.wait_for_selector("#gallery-view:not([hidden])", timeout=15000)
-    browser_page.wait_for_selector(".media-card:not(.skeleton)", timeout=20000)
-    yield browser_page
-    browser_page.close()

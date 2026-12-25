@@ -69,24 +69,20 @@ If an installed plugin ships a `sendto.json` manifest (Image Suite does: *Img2Im
 
 ## Workflow
 
-- The canvas is the WanFlow UI editor served through Studio (`web/assets/canvas.*`, Apache-2.0, see attribution).
-- **Save** and **Ctrl+S** store the current graph as `wan2gp-wanflow-ui` JSON in the plugin's `workflows/` folder. **Save as…** creates a separate graph, even when another graph has the same name. Use the selector to reopen it.
-- **Run** submits the graph to the native queue through Studio's facade; node states update over SSE; **Cancel** requests cancellation at the next node check.
-- The bottom panel shows active Studio tasks. **Open Queue** shows the history, where you can open or repeat a stored workflow run.
-- Reusable blocks: select a group and press *Save as reusable block* in the inspector; saved blocks appear in the canvas palette and can be inserted into other graphs. Deleting a block asks for a second click in the palette.
-- Execution requires the optional `wan2gp-wanflow-ui` plugin. Without it the view shows `not_installed` and everything else keeps working.
-- Import/export: `GET /studio/api/workflow/workflows/{id}/export` and `POST /studio/api/workflow/import`. Legacy `wan2gp-workflows-v2` (`stages`) files are migrated automatically with a warning. ComfyUI **API** graphs and ComfyUI **UI-format** graphs are imported as opaque `comfyui_node` nodes — layout, values and links preserved — and exported back in the same ComfyUI format. Neither is executable inside WanGP.
+- The canvas is Studio's native React Flow editor, backed by Studio's own graph engine (`/studio/api/graph/*`, IR `wan2gp-studio-graph` v1). No external workflow plugin is required.
+- Click nodes to edit their parameters in the right-hand inspector (`ParameterForm`); inputs connected by an edge show `From node` and are driven by the edge. Connected parameter forms and model-native choices share the same metadata source as Generate.
+- Connect outputs to compatible inputs using the colored ports (`Handle`). Cycles and incompatible port types are rejected; **Validate** checks the graph before running and jumps to problem nodes.
+- **Save** stores graphs in `<workspaces>/studio/graphs/`; **Save as** creates a copy. The library panel lists saved graphs, templates and reusable blocks (select a subgraph to save it as a block and insert it into other graphs).
+- **Run** executes the graph on Studio's native engine, with per-node status badges and progress over SSE and a **Cancel** action that stops execution between node checks and keeps partial outputs (`partial`).
+- **Import / Export**: `POST /studio/api/graph/import` and `GET /studio/api/graph/workflows/{slug}/export?format=studio|comfyui`. Studio IR, legacy WanFlow-era JSON and ComfyUI (API and UI formats) can be imported with an `unsupported_nodes` report; export supports Studio IR and ComfyUI formats.
+- **Queue**: open Queue to review runs, filter by status, Cancel active runs or Repeat finished ones, and jump back to the graph in Workflow.
 
-### Keyboard
+## Keyboard and pointer
 
-The canvas is fully operable without a mouse:
+- **Tab / Shift+Tab** move focus across controls, nodes and buttons; **Enter / Space** activate buttons and open node controls.
+- Use the mouse to drag nodes, pan and zoom the canvas, and drag between colored handles to create connections.
+- Keyboard shortcuts are only handled when focus is outside text fields, textareas and selects.
 
-- **Tab / Shift+Tab** move focus between nodes and ports, and the focus ring is visible.
-- **Enter / Space** selects the focused node (hold **Shift** to add it to the selection). On a port it starts a connection (output) or completes it (input) — after starting, focus jumps to the first compatible input port.
-- **Arrows** move the selection by 10 px, **Shift+Arrows** by 1 px.
-- **Delete** removes the selection and hands focus to the next node.
-- **Ctrl+G** groups the selection, **Ctrl+S** saves, **Escape** cancels a connection, closes the inspector drawer or clears the selection.
-- Keys are never intercepted while an inspector field has focus, and the palette lists the same shortcuts under *Keyboard*.
 
 ## Resources
 

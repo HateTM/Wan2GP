@@ -196,7 +196,7 @@ def _wait_done(base_url: str, poll_path: str, timeout: float = 15.0) -> dict:
     raise AssertionError(f"Did not finish in time: {last}")
 
 
-def test_cutover_version_and_legacy_fallback(sse_server):
+def test_cutover_version_and_legacy_removed(sse_server):
     base_url, _ = sse_server
     with httpx.Client(timeout=10.0) as client:
         health = client.get(f"{base_url}/studio/api/health").json()
@@ -207,13 +207,11 @@ def test_cutover_version_and_legacy_fallback(sse_server):
         spa = client.get(f"{base_url}/studio/")
         assert spa.status_code == 200 and '<div id="root"></div>' in spa.text
 
-        legacy = client.get(f"{base_url}/studio/legacy/")
-        assert legacy.status_code == 200
-        assert '<base href="/studio/">' in legacy.text
-        assert '<span class="user-button">2.0.0</span>' in legacy.text
+        for legacy_path in (f"{base_url}/studio/legacy/", f"{base_url}/studio/legacy"):
+            assert client.get(legacy_path).status_code == 404
 
         legacy_css = client.get(f"{base_url}/studio/assets/studio.css")
-        assert legacy_css.status_code == 200 and "css" in legacy_css.headers.get("content-type", "")
+        assert legacy_css.status_code == 404
 
         missing = client.get(f"{base_url}/studio/assets/definitely_missing_asset.js")
         assert missing.status_code == 404
