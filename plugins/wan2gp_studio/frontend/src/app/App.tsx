@@ -2,6 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { getEnvironment, getHealth, getTelemetry } from "../api/system";
 import { getModelsSummary } from "../api/models";
 import { GenerateView } from "../features/generate/GenerateView";
+import { QueueTasksPoller, QueueView } from "../features/queue/QueueView";
+import { MediaCenterView } from "../features/media/MediaCenterView";
+import { MediaDock } from "../features/media/MediaDock";
+import { MediaLightboxHost } from "../features/media/Lightbox";
 import { ActiveJobsChip, ToastRegion } from "../features/queue/JobMonitor";
 import { ROUTES, useHashRoute, type RouteDef } from "./routes";
 
@@ -201,9 +205,20 @@ export function App() {
         </div>
       </div>
 
-      <main className="main-content">
-        {current.key === "dashboard" ? <DashboardStageOne /> : current.key === "generate" ? <GenerateView /> : <PlannedStage route={current} />}
+      <main className="main-content" style={{ paddingBottom: 48 }}>
+        {current.key === "dashboard"
+          ? <DashboardStageOne />
+          : current.key === "generate"
+            ? <GenerateView />
+            : current.key === "queue"
+              ? <QueueView />
+              : current.key === "gallery"
+                ? <MediaCenterView />
+                : <PlannedStage route={current} />}
       </main>
+      <MediaDock />
+      <MediaLightboxHost />
+      <QueueTasksPoller activeOnScreen={current.key === "queue"} />
       <ToastRegion />
     </div>
   );

@@ -34,6 +34,8 @@ export interface AppToast {
 export interface JobsStoreShape {
   jobs: Record<string, TrackedJob>;
   order: string[];
+  serverActiveCount: number;
+  setServerActiveCount: (count: number) => void;
   toasts: AppToast[];
   pushToast: (kind: AppToast["kind"], message: string) => void;
   dismissToast: (id: string) => void;
@@ -55,6 +57,12 @@ export function createJobsStore(toastTimeoutMs = 6500): { store: StoreApi<JobsSt
   const store = createStore<JobsStoreShape>((set, get) => ({
     jobs: {},
     order: [],
+    serverActiveCount: 0,
+    setServerActiveCount: (count) => {
+      const clean = Math.max(0, Math.floor(Number(count) || 0));
+      if (get().serverActiveCount === clean) return;
+      set({ serverActiveCount: clean });
+    },
     toasts: [],
     pushToast: (kind, message) => {
       toastSeq += 1;
@@ -110,7 +118,7 @@ export function selectActiveCount(state: JobsStoreShape): number {
   for (const id of state.order) {
     if (!TERMINAL_STATUSES.has(state.jobs[id].status)) count += 1;
   }
-  return count;
+  return Math.max(count, state.serverActiveCount);
 }
 
 export function isActiveStatus(status: TaskStatus): boolean {

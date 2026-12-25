@@ -25,6 +25,8 @@ import { promptLimitForDetail } from "./modelUtils";
 import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
 import { JobMiniCard } from "../queue/JobMonitor";
 import { getPoseTargets } from "../pose-camera/availableTargets";
+import { generateUiStore, useGenerateUiStore } from "./generateUiStore";
+import { addSlotPaths } from "../parameters/mediaRoles";
 import { queryClient } from "../../app/providers";
 import "./generate.css";
 
@@ -54,7 +56,9 @@ export function GenerateView() {
     [modelsQuery.data],
   );
 
-  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const selectedModel = useGenerateUiStore((s) => s.selectedModel);
+  const setSelectedModel = useCallback((mt: string | null) => generateUiStore.getState().setSelectedModel(mt), []);
+  const pendingAttachments = useGenerateUiStore((s) => s.pendingAttachments);
 
   useEffect(() => {
     if (selectedModel || models.length === 0) return;
@@ -68,7 +72,7 @@ export function GenerateView() {
     if (saved && types.has(saved)) setSelectedModel(saved);
     else if (types.has("qwen_image_21_turbo_7B")) setSelectedModel("qwen_image_21_turbo_7B");
     else setSelectedModel(String(models[0].model_type || "") || null);
-  }, [models, selectedModel]);
+  }, [models, selectedModel, setSelectedModel]);
 
   const detailQuery = useQuery({
     queryKey: ["models", "detail", selectedModel],
@@ -157,6 +161,20 @@ export function GenerateView() {
     }
     setSelectedModel(modelType);
   };
+
+  // Consume media sent from Media Center / Lightbox into attachment slots.
+  useEffect(() => {
+    if (!pendingAttachments.length || readyModel !== selectedModel || !selectedModel) return;
+    generateUiStore.getState().clearPendingAttachments();
+    updateSettings((prev) => {
+      let next = prev;
+      for (const item of pendingAttachments) {
+        next = addSlotPaths(next, item.key, [item.path]);
+      }
+      return next;
+    });
+    jobsStore.getState().pushToast("info", `Attached ${pendingAttachments.length} file(s) to media slots`);
+  }, [pendingAttachments, readyModel, selectedModel, updateSettings]);
 
   const handleFieldChange = useCallback((descriptor: ParameterDescriptor, nextValue: unknown) => {
     updateSettings((prev) => setParameterValue(prev, descriptor, nextValue));

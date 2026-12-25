@@ -16,7 +16,14 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > mounted strictly while open (`frameloop="demand"`, OrbitControls and render targets disposed, `forceContextLoss()` on
 > close), 17-joint hierarchy with anatomical angle limits, OpenPose COCO pose / linear-convention depth / silhouette /
 > shaded map kinds rendered via MSAA `WebGLRenderTarget` and one reused pixel buffer, upload + `studio_pose_camera` v1
-> round-trip and Workflow `poseCamera` storage. Remaining workspaces are implemented in stages 4–7 of the SPA plan.
+> round-trip and Workflow `poseCamera` storage.
+> Stage 4 delivers **Queue** (unified `/api/tasks`, 5 s polling gated by tab visibility and active jobs, filters,
+> thumbnails, phase/progress, Cancel/Repeat routing by `kind`/`engine`, "Показать граф в Workflow") and **Media Center**
+> (hard 3-page / 600-card RAM window over `PAGE = 200`, virtual DOM window of ~25–45 cards for thousands of files,
+> selection ≤ 1000, filters/sort/search, lightbox with metadata + SendTo handoff links + "В Generate" / "В Workflow",
+> Upload Center with 2 parallel XHR, preflight validation, retry/cancel and drain-triggered refresh, MediaPickerDialog
+> on Generate slots, and a click-to-expand bottom media dock that loads 24 items once without self-polling).
+> Remaining workspaces are implemented in stages 5–7 of the SPA plan.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.

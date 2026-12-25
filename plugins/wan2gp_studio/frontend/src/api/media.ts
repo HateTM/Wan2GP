@@ -1,14 +1,50 @@
-import { apiFetch } from "./client";
-import type { MediaListResponse } from "./types";
+import { apiFetch, postJson } from "./client";
+import type { MediaCard, MediaListResponse } from "./types";
 
 export const MAX_UPLOAD_BYTES = 512 * 1024 * 1024; // 536 870 912 B — matches server MEDIA_UPLOAD_MAX_BYTES
 
-export function listMedia(params: { kind?: string; limit?: number; offset?: number } = {}): Promise<MediaListResponse> {
+export function listMedia(
+  params: { kind?: string; q?: string; sort?: string; limit?: number; offset?: number } = {},
+): Promise<MediaListResponse> {
   const query = new URLSearchParams();
-  if (params.kind) query.set("kind", params.kind);
+  if (params.kind && params.kind !== "all") query.set("kind", params.kind);
+  if (params.q) query.set("q", params.q);
+  if (params.sort) query.set("sort", params.sort);
   query.set("limit", String(params.limit ?? 24));
   query.set("offset", String(params.offset ?? 0));
   return apiFetch<MediaListResponse>(`media?${query.toString()}`, { timeoutMs: 20000 });
+}
+
+export interface MediaDetailResponse {
+  item: MediaCard & { path: string };
+  metadata: Record<string, unknown> | null;
+  world: Record<string, unknown> | null;
+  links: unknown[];
+}
+
+export function getMediaDetail(mediaId: string): Promise<MediaDetailResponse> {
+  return apiFetch<MediaDetailResponse>(`media/${encodeURIComponent(mediaId)}`, { timeoutMs: 20000 });
+}
+
+export interface SendToTarget {
+  plugin: string;
+  plugin_label: string;
+  slot: string;
+  label: string;
+  tab?: string;
+  accepts: string[];
+  enabled: boolean;
+}
+
+export function getSendToTargets(): Promise<{ targets: SendToTarget[]; bridge: boolean }> {
+  return apiFetch<{ targets: SendToTarget[]; bridge: boolean }>("sendto/targets", { timeoutMs: 15000 });
+}
+
+export function sendMediaTo(
+  mediaId: string,
+  payload: { plugin: string; slot: string },
+): Promise<{ handoff_id: string; url: string; bridge: boolean }> {
+  return postJson(`media/${encodeURIComponent(mediaId)}/sendto`, payload, 20000);
 }
 
 export function uploadMediaFile(

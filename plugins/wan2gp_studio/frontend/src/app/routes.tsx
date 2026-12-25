@@ -23,7 +23,7 @@ export const ROUTES: RouteDef[] = [
 export const DEFAULT_ROUTE = ROUTES[0];
 
 export function resolveHashRoute(hash: string): RouteDef {
-  const clean = (hash || "").trim();
+  const clean = (hash || "").trim().split("?")[0];
   return ROUTES.find((r) => r.hash === clean) ?? DEFAULT_ROUTE;
 }
 

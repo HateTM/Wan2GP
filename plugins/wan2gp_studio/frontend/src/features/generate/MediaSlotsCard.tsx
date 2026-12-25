@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelDetailResponse } from "../../api/types";
 import { uploadMediaFile } from "../../api/media";
 import { apiUrl } from "../../api/client";
+import { MediaPickerDialog } from "../media/MediaPickerDialog";
 import {
   addSlotPaths,
   availableExtraAttachmentKeys,
@@ -34,6 +35,7 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [extraKey, setExtraKey] = useState("");
   const [open, setOpen] = useState(() => slots.length > 0);
+  const [pickerSlot, setPickerSlot] = useState<MediaSlotSpec | null>(null);
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const controllersRef = useRef<Map<string, AbortController>>(new Map());
@@ -148,6 +150,16 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
                         event.target.value = "";
                       }}
                     />
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-quiet"
+                      disabled={isBusy}
+                      title="Choose from Media Center"
+                      data-action="gallery-slot"
+                      onClick={() => setPickerSlot(slot)}
+                    >
+                      Gallery
+                    </button>
                     <button
                       type="button"
                       className="btn btn-xs btn-quiet"
@@ -268,6 +280,22 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
           </div>
         ) : null}
       </details>
+      {pickerSlot ? (
+        <MediaPickerDialog
+          kind={pickerSlot.kind}
+          multiple={pickerSlot.multiple}
+          maxItems={pickerSlot.multiple ? 32 : 1}
+          onSelect={(items) => {
+            const paths = items.map((item) => item.path);
+            const metaPatch: Record<string, SlotMetaInfo> = {};
+            for (const item of items) metaPatch[item.path] = { id: item.id, name: item.name };
+            setMetaByPath((prev) => ({ ...prev, ...metaPatch }));
+            onChange(addSlotPaths(settingsRef.current, pickerSlot.key, paths));
+            onToast(`${items.length} file(s) from Media Center attached to ${pickerSlot.label}`);
+          }}
+          onClose={() => setPickerSlot(null)}
+        />
+      ) : null}
     </section>
   );
 }

@@ -128,6 +128,7 @@ export interface TaskItem {
   phase?: string;
   outputs: string[];
   errors: string[];
+  has_graph?: boolean;
   media?: Array<{ id: string; name: string }>;
   created_at: number;
 }
