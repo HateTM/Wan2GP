@@ -960,19 +960,15 @@ def _gguf_scale_activation(x, bias):
 
     They quantize activations to 8-bit blocks of 32 and keep the block sum in FP16: a block whose sum exceeds 65504
     turns the whole output row into NaN. Models with massive activations (MiniMax H3) hit that, so large inputs are divided
-    by a power of two (exact) and the output is multiplied back.
+    by a power of two (exact) and the output is multiplied back. Tensor-only math: no host sync, safe for CUDA graphs.
     """
-    x = x if x.is_contiguous() else x.contiguous()
+    x = x.contiguous()
     if "sumfix" in str(getattr(_gguf_cuda_module(), "__version__", "")):
         return x, bias, None  # build that stores the Q8_1 block sum scaled: no overflow, no guard needed
-    mn, mx = torch.aminmax(x)
-    amax = torch.maximum(mx.float(), -mn.float())
-    if not (torch.cuda.is_current_stream_capturing() or torch.compiler.is_compiling()):
-        if not amax.item() > _GGUF_ACTIVATION_LIMIT:
-            return x, bias, None
+    amax = x.detach().abs().amax().float()
     scale = torch.exp2(torch.ceil(torch.log2(torch.clamp(amax / _GGUF_ACTIVATION_LIMIT, min=1.0))))
-    inv = 1.0 / scale
-    return x * inv.to(x.dtype), (None if bias is None else bias * inv.to(bias.dtype)), scale
+    inv = (1.0 / scale).to(x.dtype)
+    return x * inv, (None if bias is None else bias * inv.to(bias.dtype)), scale
 
 
 _OVERREAD_QTYPES = ("Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q8_0", "IQ4_NL")  # blocks of 32 values
@@ -1009,27 +1005,23 @@ def _try_llamacpp_cuda_linear(weight_tensor, input_tensor, bias, target_dtype):
     if gguf_llamacpp_cuda is None or not gguf_llamacpp_cuda.may_support_linear_qtype_name(qtype_name):
         return None
     input_tensor, bias, act_scale = _gguf_scale_activation(input_tensor, bias)
-    try:
-        shape = tuple(getattr(weight_tensor, "_tensor_shape", weight_tensor.shape))
-        # Restored orig_shape rows can cross GGUF blocks. MMQ requires whole blocks
-        # per row; the fused tile decoder addresses the original flattened stream.
-        if shape[1] % _quantization_sizes(weight_tensor._tensor_type)[0] and gguf_llamacpp_cuda._linear_mode() == "mmq":
-            select_kernel = getattr(gguf_llamacpp_cuda, 'packed_row_kernel', None)
-            flat_linear = None if select_kernel is None else select_kernel(qtype_name, input_tensor.device.index, target_dtype)
-            if flat_linear is None:
-                return None
-            fast_out = flat_linear(input_tensor, raw, list(shape), qtype_name, _maybe_cast_bias(bias, target_dtype), target_dtype)
-        elif qtype_name in _OVERREAD_QTYPES and shape[1] % 256 and input_tensor.numel() // shape[1] >= _OVERREAD_ROWS and shape[0] > 1 and not hasattr(gguf_llamacpp_cuda, "has_bounded_batched_reads"):
-            fast_out = _linear_many_rows_narrow(gguf_llamacpp_cuda, weight_tensor, raw, qtype_name, shape, input_tensor, bias, target_dtype)
-        else:
-            fast_out = _llamacpp_cuda_linear(gguf_llamacpp_cuda, raw, qtype_name, shape, input_tensor, bias, target_dtype)
-    except Exception as exc:
-        _gguf_log_once(f"llamacpp_cuda_linear_{qtype_name}", f"[GGUF][llama.cpp CUDA] linear GGUF CUDA kernels failed for {qtype_name}, using fallback: {exc}")
-        return None
+    shape = tuple(getattr(weight_tensor, "_tensor_shape", weight_tensor.shape))
+    # Restored orig_shape rows can cross GGUF blocks. MMQ requires whole blocks
+    # per row; the fused tile decoder addresses the original flattened stream.
+    if shape[1] % _quantization_sizes(weight_tensor._tensor_type)[0] and gguf_llamacpp_cuda._linear_mode() == "mmq":
+        select_kernel = getattr(gguf_llamacpp_cuda, 'packed_row_kernel', None)
+        flat_linear = None if select_kernel is None else select_kernel(qtype_name, input_tensor.device.index, target_dtype)
+        if flat_linear is None:
+            return None
+        fast_out = flat_linear(input_tensor, raw, list(shape), qtype_name, _maybe_cast_bias(bias, target_dtype), target_dtype)
+    elif qtype_name in _OVERREAD_QTYPES and shape[1] % 256 and input_tensor.numel() // shape[1] >= _OVERREAD_ROWS and not hasattr(gguf_llamacpp_cuda, "has_bounded_batched_reads"):
+        fast_out = _linear_many_rows_narrow(gguf_llamacpp_cuda, weight_tensor, raw, qtype_name, shape, input_tensor, bias, target_dtype)
+    else:
+        fast_out = _llamacpp_cuda_linear(gguf_llamacpp_cuda, raw, qtype_name, shape, input_tensor, bias, target_dtype)
+        _gguf_log_once(f"llamacpp_cuda_linear_active_{qtype_name}", f"[GGUF][llama.cpp CUDA] linear fast path active for {qtype_name}.")
     if fast_out is not None and act_scale is not None:
         fast_out = fast_out * act_scale.to(fast_out.dtype)
-    if fast_out is not None:
-        _gguf_log_once(f"llamacpp_cuda_linear_active_{qtype_name}", f"[GGUF][llama.cpp CUDA] linear fast path active for {qtype_name}.")
+    return fast_out
 
 
 def _try_llamacpp_cuda_embedding(weight_tensor, index_tensor, target_dtype):
