@@ -90,6 +90,18 @@ export interface ModelPresetEntry {
   type?: string;
 }
 
+export interface PoseTarget {
+  applyMode: "image_start" | "image_refs" | "image_guide" | string;
+  target_key: string;
+  video_prompt_type_patch: string;
+  video_prompt_type_add?: string;
+  video_prompt_type_set?: boolean;
+  replace_process_letters?: string;
+  map_kinds: string[];
+  label: string;
+  note: string;
+}
+
 export interface ModelDetailResponse {
   model: Record<string, unknown>;
   metadata: ModelMetadataRecord & Record<string, unknown>;
@@ -97,6 +109,8 @@ export interface ModelDetailResponse {
   defaults: Record<string, unknown>;
   native_settings: NativeSettingDescriptor[];
   resolution_choices: ChoiceItem[];
+  pose_targets?: PoseTarget[];
+  pose_control_note?: string;
   presets: { settings?: ModelPresetEntry[]; [key: string]: unknown };
   loras: { supported?: boolean; [key: string]: unknown };
 }

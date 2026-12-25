@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getModelDetail, getModelPreset, listModels } from "../../api/models";
 import { submitJob } from "../../api/jobs";
@@ -24,7 +24,14 @@ import { PreviewPanel } from "./PreviewPanel";
 import { promptLimitForDetail } from "./modelUtils";
 import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
 import { JobMiniCard } from "../queue/JobMonitor";
+import { getPoseTargets } from "../pose-camera/availableTargets";
+import { queryClient } from "../../app/providers";
 import "./generate.css";
+
+// Lazy chunk keeps three.js + R3F out of the cold-start Generate bundle.
+const PoseCameraModal = lazy(() =>
+  import("../pose-camera/PoseCameraModal").then((module) => ({ default: module.PoseCameraModal })),
+);
 
 const MODEL_STORAGE_KEY = "studio.generate.modelType";
 
@@ -96,6 +103,7 @@ export function GenerateView() {
   const [submitError, setSubmitError] = useState("");
   const [runMenuOpen, setRunMenuOpen] = useState(false);
   const runMenuRef = useRef<HTMLDivElement>(null);
+  const [poseModal, setPoseModal] = useState<{ open: boolean; targetKey?: string }>({ open: false });
 
   // Initialize or reconcile settings when a new model detail arrives.
   useEffect(() => {
@@ -362,6 +370,7 @@ export function GenerateView() {
                 settings={settings}
                 onChange={(next) => updateSettings(next)}
                 onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+                onOpenPose={getPoseTargets(detail).length > 0 ? (targetKey) => setPoseModal({ open: true, targetKey: targetKey || undefined }) : undefined}
               />
             </>
           ) : null}
@@ -445,6 +454,25 @@ export function GenerateView() {
           <PreviewPanel />
         </div>
       </div>
+
+      {poseModal.open && detail && selectedModel ? (
+        <Suspense fallback={<div className="pose-modal-backdrop"><div className="card pose-loading">Loading 3D engine…</div></div>}>
+          <PoseCameraModal
+            modelType={selectedModel}
+            detail={detail}
+            settings={settings}
+            resolution={String(settings.resolution || detail.defaults?.resolution || "1024x1024")}
+            initialTargetKey={poseModal.targetKey}
+            mode="settings"
+            onApplySettings={(next) => {
+              updateSettings(next);
+              void queryClient.invalidateQueries({ queryKey: ["media", "preview"] });
+            }}
+            onClose={() => setPoseModal({ open: false })}
+            onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

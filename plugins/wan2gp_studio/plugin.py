@@ -32,6 +32,7 @@ from .workflow_compat import WorkflowCompat, WorkflowImportError, WorkflowLimitE
 from .telemetry import Telemetry
 from .sendto import SendToError, SendToRegistry, inbox_append
 from .graph.native_settings import build_native_settings, build_resolution_choices
+from .pose_targets import pose_control_note_for_model, pose_targets_for_model
 
 _SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
 
@@ -733,6 +734,12 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     defaults.get("resolution") if isinstance(defaults, dict) else None,
                     model_def,
                 )
+                try:
+                    pose_targets = pose_targets_for_model(model_def, metadata)
+                    pose_control_note = pose_control_note_for_model(model_def, pose_targets)
+                except Exception:
+                    pose_targets = []
+                    pose_control_note = ""
                 return {
                     "model": model_def,
                     "metadata": metadata,
@@ -740,6 +747,8 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     "defaults": defaults,
                     "native_settings": native_settings,
                     "resolution_choices": resolution_choices,
+                    "pose_targets": pose_targets,
+                    "pose_control_note": pose_control_note,
                     "presets": presets,
                     "loras": loras,
                 }

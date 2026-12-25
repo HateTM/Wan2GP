@@ -20,6 +20,7 @@ export interface MediaSlotsCardProps {
   settings: Record<string, unknown>;
   onChange: (next: Record<string, unknown>) => void;
   onToast: (message: string, isError?: boolean) => void;
+  onOpenPose?: (targetKey: string) => void;
 }
 
 interface SlotMetaInfo {
@@ -27,7 +28,7 @@ interface SlotMetaInfo {
   name: string;
 }
 
-export function MediaSlotsCard({ detail, settings, onChange, onToast }: MediaSlotsCardProps) {
+export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose }: MediaSlotsCardProps) {
   const slots = useMemo(() => computeMediaSlots(detail, settings), [detail, settings]);
   const [metaByPath, setMetaByPath] = useState<Record<string, SlotMetaInfo>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -156,6 +157,19 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast }: MediaSlo
                     >
                       {paths.length ? (slot.multiple ? "Add" : "Replace") : "Pick"}
                     </button>
+                    {onOpenPose && (slot.key === "image_start" || slot.key === "image_guide" || slot.key === "image_refs") ? (
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-quiet"
+                        disabled={isBusy}
+                        title="Open 3D Pose & Camera for this slot"
+                        data-action="open-slot-pose"
+                        data-slot-pose={slot.key}
+                        onClick={() => onOpenPose(slot.key)}
+                      >
+                        Pose
+                      </button>
+                    ) : null}
                     {paths.length > 0 && !isBusy ? (
                       <button
                         type="button"
@@ -199,6 +213,20 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast }: MediaSlo
         ) : (
           <p className="muted media-no-slots">This model runs from prompt alone; extra WanGP attachments can still be attached below.</p>
         )}
+
+        {onOpenPose ? (
+          <div className="extra-attachment-row pose-slot-toolbar">
+            <button
+              type="button"
+              className="btn btn-xs btn-quiet"
+              onClick={() => onOpenPose("")}
+              data-testid="open-pose-general"
+            >
+              3D Pose &amp; Camera
+            </button>
+            <span className="muted">Render a pose / depth / silhouette map for this model</span>
+          </div>
+        ) : null}
 
         {extraKeys.length > 0 ? (
           <div className="extra-attachment-row">

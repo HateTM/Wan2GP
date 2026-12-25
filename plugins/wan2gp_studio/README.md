@@ -10,8 +10,13 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > factory-default resets that keep unknown keys and `studio_pose_camera`, presets with undo, media attachment slots
 > (`image_refs` as a path list, `.gif` accepted as image, 512 MiB cap), two-way JSON with draft protection, a split Run
 > button and global `jobsManager` subscriptions on `/api/jobs/{id}/events` with live progress mini-cards, toasts and
-> automatic preview refresh from `/api/media`. Remaining workspaces (Workflow, Media Center, etc.) are marked as planned
-> stages on screen. They are being implemented in stages 3–7 of the SPA plan.
+> automatic preview refresh from `/api/media`.
+> Stage 3 delivers **3D Pose & Camera**: audited per-model `pose_targets` (`image_start`, `image_refs`, and raw `"V"`
+> `image_guide` only where the core passes the map through without re-running DWPose/depth), a lazy-loaded R3F viewport
+> mounted strictly while open (`frameloop="demand"`, OrbitControls and render targets disposed, `forceContextLoss()` on
+> close), 17-joint hierarchy with anatomical angle limits, OpenPose COCO pose / linear-convention depth / silhouette /
+> shaded map kinds rendered via MSAA `WebGLRenderTarget` and one reused pixel buffer, upload + `studio_pose_camera` v1
+> round-trip and Workflow `poseCamera` storage. Remaining workspaces are implemented in stages 4–7 of the SPA plan.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.
