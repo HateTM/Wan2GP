@@ -50,7 +50,12 @@ WanGP Studio is a lightweight, full-screen plugin frontend for the existing WanG
 > Stage 7 finalizes cutover and acceptance: version `2.0.0`, `/studio/legacy/` transitional route, SSE reconnect on both
 > `Last-Event-ID` header and `?cursor=` for jobs and graph runs (disconnect tests + browser `sse.ts` E2E), responsive
 > `< 1025px` layout without horizontal scroll on Generate/Workflow/Queue/Media Center, and full pytest/Vitest/Playwright
-> regression. Real GPU generation acceptance and deletion of legacy files remain gated on physical GPU access and user sign-off.
+> regression. Memory budget verification (`e2e/test_spa_memory_budgets.py`) measured real Chromium renderer WorkingSet
+> and post-GC JS heap: cold Generate ~106 MiB RSS / 9.5 MiB heap with zero WebGL canvases (plan target 120–180 MiB);
+> Workflow with 30 nodes ~125 MiB RSS / 9.5 MiB heap, zero iframes and no per-node ParameterForm (target 140–220 MiB);
+> Media Center with 2400 items keeps 30 DOM cards and an unchanged 9.5 -> 9.5 MiB heap across far scroll ranges.
+> Real GPU generation acceptance (`scripts/gpu_acceptance.py`) and deletion of legacy files remain gated on model weights
+> on disk (CUDA works and exposes an RTX 5070 Ti 12 GB, but checkpoint folders are currently empty) and user sign-off.
 > - Rebuild SPA after editing `frontend/src/`: `cd plugins/wan2gp_studio/frontend && npm ci && npm run build` (also run `npm test` for Vitest).
 > - Legacy `web/index.html` and `web/assets/*` remain on disk until parity so existing static tests keep passing.
 > - Rollback point before cutover: git tag `studio-v1.8-legacy`.
