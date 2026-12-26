@@ -3,7 +3,7 @@
 WanGP Cockpit is a full-screen workspace for the existing WanGP runtime: a React single-page app served by the WanGP server at `/cockpit/`, backed by a FastAPI plugin that submits work to the already-running WanGP queue.
 
 > **Workflow engine — 2026-12-26: step memoization (WF-006).**
-> - **Reuse cached outputs** (toolbar toggle, off by default): an unchanged node takes the output of its earlier run instead of running. A node is unchanged when its content hash — node type, enabled flag, params as the executor uses them and the hashes of the nodes it depends on — matches and the files it was produced from are untouched. Nodes with a random seed (`seed < 0`) always run, and so does everything they feed.
+> - **Reuse cached outputs** (toolbar toggle, off by default): an unchanged node takes the output of its earlier run instead of running. A node is unchanged when its content hash — node type, enabled flag, params as the executor uses them and the hashes of the nodes it depends on — matches and the files it was produced from are untouched. Nodes with a random seed (`seed < 0`, or no seed for a generation node) always run, and so does everything they feed.
 > - **Retry from failed node** continues a failed or cancelled run from the node it stopped at, keeping the outputs of the nodes it completed.
 > - **Run up to this node** (node context menu or inspector) runs a node and its dependencies only; the other nodes are reported as `excluded`.
 

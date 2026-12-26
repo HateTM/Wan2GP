@@ -181,7 +181,8 @@ def normalized_params(
             )
         except Exception:  # noqa: BLE001 - a node that cannot build yet hashes by its raw params
             return _plain(params), False
-        return {"settings": settings}, random_seed(settings.get("seed"))
+        # WanGP draws a seed of its own unless the settings carry one, so a generation node without a seed randomizes.
+        return {"settings": settings}, settings.get("seed") is None or random_seed(settings.get("seed"))
     if node_type == "postprocess":
         resolved, _problems = resolve_postprocess(params, catalog, audio_connected=audio_connected)
         normalized: dict[str, Any] = {

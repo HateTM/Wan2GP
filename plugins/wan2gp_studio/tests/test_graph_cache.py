@@ -128,7 +128,7 @@ def test_random_seeds_mark_nodes_volatile(processor_catalog):
     assert volatile(_node("g", "generate_image", model_type="m", seed=-1)) is True
     assert volatile(_node("g", "generate_image", model_type="m", seed="random")) is True
     assert volatile(_node("g", "generate_image", model_type="m", seed=7)) is False
-    assert volatile(_node("g", "generate_image", model_type="m")) is False
+    assert volatile(_node("g", "generate_image", model_type="m")) is True  # no seed anywhere: WanGP draws one
     assert volatile(_node("e", "prompt_enhancer")) is True  # the executor draws a seed unless one is given
     assert volatile(_node("e", "prompt_enhancer", seed=3)) is False
     assert volatile(_node("p", "postprocess", process_type="soundtrack", method="mmaudio", parameters={"seed": -1})) is True

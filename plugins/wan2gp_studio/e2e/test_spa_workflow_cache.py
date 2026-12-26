@@ -77,7 +77,7 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
         run_to()
         for node_id in ("prompt1", "gen1", "gen2", "up1"):
             expect(node(node_id)).to_have_attribute("data-node-status", "reused")
-        expect(node("gen1").locator(".wf-badge-cached")).to_have_count(0)
+        expect(node("gen1").locator(".wf-badge-cached")).to_have_count(0, timeout=15000)
         assert (len(session.submitted), len(session.media_calls)) == (2, 1)
 
         # 4. Editing the upscale parameter: only the upscale runs again. (A node showing "reused" is known
@@ -85,7 +85,7 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
         node("up1").locator(".wf-node-header").click()
         page.get_by_test_id("postprocess-param-multiplier").select_option("4")
         expect(node("up1")).to_have_attribute("data-node-cached", "false", timeout=15000)
-        expect(node("up1").locator(".wf-badge-cached")).to_have_count(0)
+        expect(node("up1").locator(".wf-badge-cached")).to_have_count(0, timeout=15000)  # after the server re-checked
         expect(node("gen1")).to_have_attribute("data-node-status", "reused")
         run_to()
         expect(node("gen1")).to_have_attribute("data-node-status", "reused")
@@ -111,7 +111,7 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
         expect(node("up1")).to_have_attribute("data-node-status", "done")
         # Two generations in step 1, then the failed one and the retried one; the first image never ran again.
         assert (len(session.submitted), len(session.media_calls)) == (4, 3)
-        expect(retry).to_be_disabled()
+        expect(retry).to_be_disabled(timeout=15000)
 
         # 6. "Run up to this node" (the node's context menu) leaves the nodes after it as they are.
         page.locator('.react-flow__node[data-id="gen2"] .wf-node-header').click(button="right")
