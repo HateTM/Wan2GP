@@ -11,6 +11,13 @@
   font-size: 12px;
   flex-wrap: wrap;
 }
+.inspector-card .pf-form-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  padding: 6px 0;
+}
 
 .pf-group {
   position: relative;
@@ -219,7 +226,7 @@
 
 .pf-desc {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   line-height: 1.4;
 }

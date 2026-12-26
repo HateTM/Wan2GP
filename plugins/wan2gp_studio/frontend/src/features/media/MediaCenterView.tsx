@@ -165,7 +165,7 @@ export function MediaCenterView() {
         <div>
           <h2>Media Center</h2>
           <p className="muted">
-            {total ?? "…"} matching files. Open a result to reuse it in Generate or Workflow.
+            {total === null ? "Loading library…" : total > 0 ? `${total} matching files. Open a result to reuse it in Generate or Workflow.` : null}
           </p>
         </div>
         <div className="mc-head-actions">
@@ -206,16 +206,12 @@ export function MediaCenterView() {
             data-testid="mc-search"
           />
         </div>
-        <div className="mc-selection-info">
-          {selected.size > 0 ? (
-            <>
+        {selected.size > 0 && (
+          <div className="mc-selection-info">
               <span data-testid="mc-selected-count">Selected {selected.size} / {MAX_SELECTION}</span>
               <button type="button" className="btn btn-xs btn-quiet" onClick={() => setSelected(new Set())}>Clear selection</button>
-            </>
-          ) : (
-            <span className="muted">{columns} columns</span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="mc-scroll card" ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} data-testid="mc-scroll">
@@ -264,7 +260,23 @@ export function MediaCenterView() {
             );
           })}
           {total === 0 && !inFlightRef.current.size ? (
-            <p className="muted mc-empty">No media matched these filters.</p>
+            <div className="muted mc-empty">
+              {kind === "all" && !q ? (
+                <>
+                  <p>Your library is empty. Create your first result or upload a file.</p>
+                  <a className="link" href="#/generate">Generate</a> · <a className="link" href="#/workflow">Workflow</a>
+                </>
+              ) : (
+                <>
+                  <p>No media matched these filters.</p>
+                  <button type="button" className="btn" onClick={() => {
+                    setKind("all");
+                    setSearchInput("");
+                    setQ("");
+                  }}>Clear filters</button>
+                </>
+              )}
+            </div>
           ) : null}
         </div>
       </div>

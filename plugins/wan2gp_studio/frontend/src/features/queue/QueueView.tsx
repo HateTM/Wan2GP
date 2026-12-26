@@ -149,7 +149,7 @@ export function QueueView() {
             type="button"
             role="tab"
             aria-selected={filter === f}
-            className={`btn btn-sm ${filter === f ? "btn-primary" : "btn-quiet"}`}
+            className={`preview-tab${filter === f ? " selected" : ""}`}
             data-filter={f}
             onClick={() => setFilter(f)}
           >

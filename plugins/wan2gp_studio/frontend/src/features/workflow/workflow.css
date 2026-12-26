@@ -124,6 +124,11 @@
   flex: 1;
 }
 
+.wf-file-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wf-toolbar:not(.wf-draft) .wf-files > summary { display: none; }
+.wf-draft .wf-files[open] { flex-basis: 100%; }
+.wf-draft .wf-files[open] .wf-file-actions { margin-top: 6px; }
+
 .wf-name-input {
   min-width: 140px;
   max-width: 240px;
@@ -481,6 +486,7 @@
   }
 
   .wf-center { order: -1; }
+  .wf-center:has(.wf-empty-state) { min-height: 0; }
 
   .wf-canvas-wrap .react-flow__minimap { display: none; }
 

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "../../api/client";
 import { Thumbnail } from "../media/Thumbnail";
+import { pluginStateLabel, sessionLabel } from "../system/statusLabels";
 import { listMedia } from "../../api/media";
 import { listTasks } from "../../api/jobs";
 import { getModelsSummary } from "../../api/models";
@@ -49,7 +50,7 @@ export function DashboardView({ enabled = true }: { enabled?: boolean }) {
             <dt>Core / runtime</dt>
             <dd>{environment.data?.core.version ?? "?"} · {environment.data?.core.runtime ?? health.data?.runtime}</dd>
             <dt>Session</dt>
-            <dd>{health.data?.session || "?"}</dd>
+            <dd>{sessionLabel(health.data?.session)}</dd>
             <dt>Plugin version</dt>
             <dd>{health.data?.version || "?"}</dd>
           </dl>
@@ -90,7 +91,7 @@ export function DashboardView({ enabled = true }: { enabled?: boolean }) {
           </p>
           <div className="pill-list">
             {(environment.data?.plugins || []).slice(0, 10).map((p) => (
-              <span className={`chip chip-${p.state}`} key={p.id}>{p.id} · {p.state || "unknown"}</span>
+              <span className={`chip chip-${p.state}`} key={p.id}>{p.id} · {pluginStateLabel(p.state)}</span>
             ))}
           </div>
           <p style={{ marginTop: 10, fontSize: 12 }}><a className="link" href="#/plugins">Plugin health →</a></p>

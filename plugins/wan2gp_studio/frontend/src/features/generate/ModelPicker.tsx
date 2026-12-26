@@ -86,7 +86,7 @@ export function ModelPicker({ models, selectedModel, loading, onSelect }: ModelP
         </span>
         <span className="model-picker-text">
           <strong data-testid="model-picker-name">{loading && !selectedRecord ? "Loading models…" : displayName}</strong>
-          <small>{selectedModel || "Select a WanGP model"}</small>
+          <small data-testid="generate-current-model">{selectedModel || "Select a WanGP model"}</small>
         </span>
         {kind ? <span className={`chip model-kind-chip kind-${kind}`}>{kind.toUpperCase()}</span> : null}
         <span className="model-picker-chevron" aria-hidden="true">▾</span>

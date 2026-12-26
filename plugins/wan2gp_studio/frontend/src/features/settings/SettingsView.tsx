@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getApiBase } from "../../api/client";
 import { getEnvironment, getHealth, getLicenses } from "../../api/system";
 import "../views.css";
+import { pluginStateLabel, sessionLabel } from "../system/statusLabels";
 
 export function SettingsView() {
   const environment = useQuery({ queryKey: ["system", "environment"], queryFn: getEnvironment });
@@ -23,7 +24,11 @@ export function SettingsView() {
   } catch {
     // keep raw base
   }
-  const studioHref = typeof window !== "undefined" ? window.location.href.split("#")[0] : "/cockpit/";
+  const standalone = new URL(window.location.href);
+  const embedded = standalone.searchParams.get("embedded") === "1";
+  standalone.searchParams.delete("embedded");
+  standalone.hash = "";
+  const studioHref = standalone.href;
   const coreVersion = environment.data?.core.version || "?";
   const pluginVersion = health.data?.version || "?";
   const plugins = environment.data?.plugins || [];
@@ -41,7 +46,7 @@ export function SettingsView() {
             <dt>Runtime</dt>
             <dd>{environment.data?.core.runtime || health.data?.runtime || "?"}</dd>
             <dt>Session</dt>
-            <dd>{health.data?.session || "?"}</dd>
+            <dd>{sessionLabel(health.data?.session)}</dd>
           </dl>
         </section>
 
@@ -55,7 +60,7 @@ export function SettingsView() {
         <section className="card" data-testid="settings-links-card">
           <h3>Interface links</h3>
           <p className="muted" style={{ fontSize: 12 }}>
-            This React SPA is embedded in the WanGP Cockpit tab. WanGP Gradio lives at <code>/</code>.
+            {embedded ? "Cockpit is embedded in the WanGP tab." : "Cockpit is open in a standalone tab."}
           </p>
           <div className="vw-btn-row">
             <a className="btn btn-secondary btn-sm" href="/" target="_blank" rel="noopener noreferrer" data-testid="settings-open-wangp">Open WanGP UI (/)</a>
@@ -100,12 +105,18 @@ export function SettingsView() {
       ) : null}
 
       <section className="card vw-table-wrap" data-testid="settings-registry-card">
-        <h3>Integration registry (/api/environment)</h3>
+        <h3>Integration registry</h3>
+        <details>
+          <summary>Integration levels</summary>
+          <p>L1 opens the plugin’s WanGP tab.</p>
+          <p>L2 uses the plugin’s supported interfaces within WanGP.</p>
+          <p>L3 includes code that the plugin license allows Cockpit to redistribute.</p>
+        </details>
         {environment.isLoading ? <p className="muted">Loading environment…</p> : null}
         <div className="vw-compact">
           {plugins.map((p) => (
             <details key={p.id}>
-              <summary><strong>{p.id}</strong> · {p.state} · {p.version || "—"}</summary>
+              <summary><strong>{p.id}</strong> · {pluginStateLabel(p.state)} · {p.version || "—"}</summary>
               <p>{p.integration} · {p.license || "—"}</p>
               <p>{p.capabilities?.join(", ") || "—"}</p>
             </details>
@@ -131,7 +142,7 @@ export function SettingsView() {
                     className={`vw-badge ${p.state === "enabled" ? "vw-badge-ok" : p.state === "disabled" ? "vw-badge-err" : "vw-muted-badge"}`}
                     data-testid="env-state-badge"
                   >
-                    {p.state}
+                    {pluginStateLabel(p.state)}
                   </span>
                 </td>
                 <td><span className="vw-badge">{p.integration}</span></td>

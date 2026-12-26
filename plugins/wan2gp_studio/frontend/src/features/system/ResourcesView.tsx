@@ -33,7 +33,7 @@ export function ResourcesView() {
           <h3>CPU</h3>
           <div className="vw-metric-value" data-testid="resource-cpu-value">{fmtPct(sys?.cpu_percent)}</div>
           <Sparkline values={history.map((p) => p.cpu)} color="#7c9cff" />
-          <small className="muted">{history.length} samples buffered (max 60)</small>
+          <small className="muted">{history.length} {history.length === 1 ? "sample" : "samples"} buffered (max 60)</small>
         </section>
 
         <section className="card" data-testid="resource-ram">

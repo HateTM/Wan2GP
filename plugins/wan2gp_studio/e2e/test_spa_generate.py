@@ -273,7 +273,15 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         expect(page.get_by_role("textbox", name="Advanced JSON (full settings)")).to_have_count(1)
         page.set_viewport_size({"width": 320, "height": 700})
         page.wait_for_function("() => { const main = document.querySelector('main'); return main.scrollWidth <= main.clientWidth; }")
+        page.get_by_role("button", name="View results").click()
+        expect(page.get_by_test_id("preview-panel")).to_be_focused()
+        page.get_by_role("button", name="Back to prompt").click()
+        expect(page.get_by_test_id("generate-prompt")).to_be_focused()
         page.set_viewport_size({"width": 1600, "height": 1000})
+        page.get_by_role("button", name="Collapse groups").click()
+        expect(page.locator(".pf-group details[open]")).to_have_count(0)
+        page.get_by_role("button", name="Expand groups").click()
+        expect(page.locator(".pf-group details[open]").first).to_be_visible()
 
         # 1. Real native_settings rendered from backend (custom dropdowns, enhancer, resolution).
         kv_field = page.locator('[data-field="qwen21_kv_cache"]')
@@ -370,6 +378,11 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         expect(page.locator('[data-field="qwen21_kv_cache"]')).to_have_attribute("data-status", "default")
         assert current_json()["foreign_custom_key"] == "keep-me"
 
+        before_reset = current_json()
+        page.get_by_test_id("run-menu-toggle").click()
+        page.get_by_role("button", name="Reset to defaults", exact=True).click()
+        page.get_by_role("button", name="Undo reset").click()
+        assert current_json() == before_reset
         page.get_by_role("button", name="Reset all to defaults").last.click()
         after_reset = current_json()
         assert after_reset["num_inference_steps"] == 8  # back to factory default

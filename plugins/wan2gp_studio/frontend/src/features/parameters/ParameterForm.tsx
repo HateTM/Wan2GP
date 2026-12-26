@@ -303,6 +303,7 @@ export interface ParameterFormProps {
   onDropUnsupported?: (token: string) => void;
   inheritedKeys?: string[];
   showHeader?: boolean;
+  showGroupControls?: boolean;
 }
 
 export function ParameterForm({
@@ -317,8 +318,10 @@ export function ParameterForm({
   onDropUnsupported,
   inheritedKeys = [],
   showHeader = true,
+  showGroupControls = false,
 }: ParameterFormProps) {
   const unsupportedTokens = unsupportedItems.map((item) => item.token);
+  const [groupAction, setGroupAction] = useState<{ open: boolean } | null>(null);
   const statusOpts = { unsupportedKeys: unsupportedTokens, inheritedKeys };
   const modifiedTotal = schema.params.filter((param) => {
     const st = parameterStatus(settings, defaults, param, statusOpts);
@@ -359,6 +362,12 @@ export function ParameterForm({
         </div>
       ) : null}
 
+      {showGroupControls && schema.groups.length > 1 && (
+        <div className="pf-form-toolbar">
+          <button type="button" className="btn btn-quiet" onClick={() => setGroupAction({ open: false })}>Collapse groups</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setGroupAction({ open: true })}>Expand groups</button>
+        </div>
+      )}
       {schema.groups.map((group) => {
         const groupModified = group.params.some(
           (param) => parameterStatus(settings, defaults, param, statusOpts) === "modified",
@@ -367,6 +376,7 @@ export function ParameterForm({
           <ParameterGroupSection
             key={group.id}
             groupId={group.id}
+            groupAction={groupAction}
             label={group.label}
             hint={group.hint}
             modified={groupModified}
@@ -399,6 +409,7 @@ export function ParameterForm({
 /** Controlled details element: starts open, but user collapses survive parent re-renders. */
 function ParameterGroupSection({
   groupId,
+  groupAction,
   label,
   hint,
   modified,
@@ -406,6 +417,7 @@ function ParameterGroupSection({
   children,
 }: {
   groupId: string;
+  groupAction: { open: boolean } | null;
   label: string;
   hint?: string;
   modified: boolean;
@@ -413,6 +425,9 @@ function ParameterGroupSection({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (groupAction) setOpen(groupAction.open);
+  }, [groupAction]);
   return (
     <div className="pf-group" data-group={groupId}>
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>

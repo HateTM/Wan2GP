@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 export interface PromptCardProps {
+  promptRef?: RefObject<HTMLTextAreaElement | null>;
   prompt: string;
   negativePrompt: string;
   promptLimit: number;
@@ -37,6 +38,7 @@ async function copyTextFallback(text: string): Promise<boolean> {
 }
 
 export function PromptCard({
+  promptRef,
   prompt,
   negativePrompt,
   promptLimit,
@@ -72,6 +74,7 @@ export function PromptCard({
         </span>
       </div>
       <textarea
+        ref={promptRef}
         className="pf-textarea prompt-textarea"
         rows={5}
         value={prompt}

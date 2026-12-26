@@ -33,6 +33,10 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         # Empty canvas offers the picker; it opens lazy-loaded.
         expect(page.get_by_test_id("workflow-empty-state")).to_be_visible(timeout=15000)
         expect(page.locator(".react-flow__minimap")).to_have_count(0)
+        expect(page.get_by_test_id("workflow-import-btn")).to_be_hidden()
+        page.get_by_text("File actions", exact=True).click()
+        expect(page.get_by_test_id("workflow-import-btn")).to_be_visible()
+        page.get_by_text("File actions", exact=True).click()
         expect(page.locator(".react-flow__node")).to_have_count(0)
         run_button = page.get_by_test_id("workflow-run")
         expect(run_button).to_be_disabled()

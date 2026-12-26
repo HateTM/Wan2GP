@@ -36,7 +36,7 @@ function itemFacts(item: MediaCard | null): string {
   return parts.join(" · ");
 }
 
-export function PreviewPanel() {
+export function PreviewPanel({ panelRef }: { panelRef: React.RefObject<HTMLElement | null> }) {
   const [kind, setKind] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -67,7 +67,7 @@ export function PreviewPanel() {
   const selected = items.find((item) => item.id === selectedId) || null;
 
   return (
-    <section className="card preview-panel" data-testid="preview-panel">
+    <section ref={panelRef} tabIndex={-1} aria-label="Recent results" className="card preview-panel" data-testid="preview-panel">
       <div className="preview-header">
         <div className="preview-tabs" role="tablist" aria-label="Preview kind filter">
           {TABS.map((tab) => (

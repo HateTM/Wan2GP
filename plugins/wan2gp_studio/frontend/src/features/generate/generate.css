@@ -22,11 +22,9 @@
   max-width: 760px;
 }
 
-.chip-current-model {
-  font-family: var(--font-code);
-  font-size: 11.5px;
-  color: #cbbcff;
-}
+.gen-jump.btn { display: none; }
+.reset-undo { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.preview-panel:focus { outline: 2px solid var(--accent-2); }
 
 .gen-layout {
   display: grid;
@@ -106,7 +104,7 @@
 }
 
 .model-picker-text small {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   font-family: var(--font-code);
   overflow: hidden;
@@ -115,7 +113,7 @@
 }
 
 .model-kind-chip {
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .model-picker-chevron {
@@ -126,7 +124,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   padding: 6px 4px 0;
   flex-wrap: wrap;
 }
@@ -229,7 +227,7 @@
 }
 
 .model-option-text small {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -302,7 +300,7 @@
 }
 
 .run-status {
-  font-size: 11.5px;
+  font-size: 12px;
   min-height: 16px;
 }
 
@@ -333,7 +331,7 @@
 }
 
 .prompt-count {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
   font-family: var(--font-code);
 }
@@ -460,11 +458,11 @@
 .media-slot-info strong small {
   font-weight: 400;
   font-family: var(--font-code);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .media-slot-value {
-  font-size: 11px;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -496,7 +494,7 @@
   border: none;
   color: var(--muted);
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .media-ref-chip button:hover { color: var(--red); }
@@ -572,7 +570,7 @@
 }
 
 .json-unknown {
-  font-size: 11px;
+  font-size: 12px;
   margin: 0 0 6px;
   font-family: var(--font-code);
   word-break: break-word;
@@ -600,7 +598,7 @@
   border-radius: 8px;
   padding: 10px;
   font-family: var(--font-code);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
   resize: vertical;
 }
@@ -755,7 +753,7 @@
 }
 
 .preview-caption small {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .preview-strip {
@@ -842,7 +840,7 @@
 }
 
 .job-status-badge {
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 1px 7px;
   border-radius: 9px;
   background: var(--panel-3);
@@ -882,7 +880,7 @@
 .job-mini-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
   color: #c5d1e8;
 }
 
@@ -896,7 +894,7 @@
 .job-mini-output,
 .job-mini-error {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   word-break: break-word;
 }
 
@@ -908,7 +906,7 @@
 }
 
 .job-cancel-note {
-  font-size: 10.5px;
+  font-size: 12px;
   color: var(--amber);
 }
 
@@ -1037,6 +1035,7 @@
 }
 
 @media (max-width: 1280px) {
+  .gen-jump.btn { display: block; min-height: 32px; }
   .gen-layout {
     grid-template-columns: minmax(290px, 340px) 1fr;
   }

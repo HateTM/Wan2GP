@@ -85,10 +85,14 @@ export function GenerateView() {
 
   const [settings, setSettings] = useState<Record<string, unknown>>({});
   const settingsRef = useRef(settings);
+  const [resetSnapshot, setResetSnapshot] = useState<{ settings: Record<string, unknown>; source: "run" | "form" } | null>(null);
+  const previewRef = useRef<HTMLElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const updateSettings = useCallback((updater: Record<string, unknown> | ((prev: Record<string, unknown>) => Record<string, unknown>)) => {
     const prev = settingsRef.current;
     const next = typeof updater === "function" ? updater(prev) : updater;
     settingsRef.current = next;
+    setResetSnapshot(null);
     setSettings(next);
   }, []);
 
@@ -184,9 +188,11 @@ export function GenerateView() {
     updateSettings((prev) => resetParameterGroup(prev, defaults, schema.params, groupId));
   }, [schema, defaults, updateSettings]);
 
-  const handleResetAll = useCallback(() => {
+  const handleResetAll = useCallback((source: "run" | "form") => {
     if (!schema) return;
+    const before = cloneValue(settingsRef.current);
     updateSettings((prev) => resetAllParameters(prev, defaults, schema));
+    setResetSnapshot({ settings: before, source });
     setNotice(null);
   }, [schema, defaults, updateSettings]);
 
@@ -272,6 +278,12 @@ export function GenerateView() {
   const jobs = useJobsStore((state) => state.jobs);
   const order = useJobsStore((state) => state.order);
   const recentJobs = order.slice(0, 3).map((id) => jobs[id]).filter(Boolean);
+  const undoReset = resetSnapshot && (
+    <div className="reset-undo" role="status">
+      Defaults restored
+      <button type="button" className="btn btn-quiet" onClick={() => updateSettings(resetSnapshot.settings)}>Undo reset</button>
+    </div>
+  );
 
   return (
     <div className="gen-page" data-testid="generate-view">
@@ -280,7 +292,6 @@ export function GenerateView() {
           <h2>Generate</h2>
           <p className="muted">Choose a model, enter a prompt and adjust the settings before running a job.</p>
         </div>
-        <span className="chip chip-current-model" data-testid="generate-current-model">{selectedModel || "No model selected"}</span>
       </div>
 
       <div className="gen-layout">
@@ -321,18 +332,22 @@ export function GenerateView() {
               {runMenuOpen ? (
                 <div className="run-menu card">
                   <button type="button" onClick={() => { setRunMenuOpen(false); void doSubmit(); }}>Submit</button>
-                  <button type="button" onClick={() => { setRunMenuOpen(false); handleResetAll(); }}>Reset to defaults</button>
+                  <button type="button" disabled={!schema} onClick={() => { setRunMenuOpen(false); handleResetAll("run"); }}>Reset to defaults</button>
                   <button type="button" onClick={() => { setRunMenuOpen(false); window.location.hash = "#/queue"; }}>Open Queue</button>
                 </div>
               ) : null}
             </div>
+            {resetSnapshot?.source === "run" && undoReset}
+            <button type="button" className="btn btn-quiet gen-jump" onClick={() => previewRef.current?.focus()}>
+              View results
+            </button>
             <div className="run-status muted" data-testid="generate-status">
               {detailQuery.isLoading
                 ? "Loading model definition…"
                 : submitError
                   ? <span className="error-text" role="alert" data-testid="submit-error">{submitError}</span>
                   : readyModel === selectedModel && selectedModel
-                    ? `${detail?.model?.name ? String(detail.model.name) : selectedModel} · settings ready (local until Run)`
+                    ? "Settings ready · changes stay local until Run"
                     : "Select a model to load defaults"}
             </div>
           </section>
@@ -340,12 +355,13 @@ export function GenerateView() {
           {detail ? (
             <>
               <PromptCard
-                prompt={String(settings.prompt ?? "")}
-                negativePrompt={String(settings.negative_prompt ?? "")}
-                promptLimit={promptLimitForDetail(detail)}
-                onPromptChange={(value) => updateSettings((prev) => ({ ...prev, prompt: value }))}
-                onNegativeChange={(value) => updateSettings((prev) => ({ ...prev, negative_prompt: value }))}
-                onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+                  promptRef={promptRef}
+                  prompt={String(settings.prompt ?? "")}
+                  negativePrompt={String(settings.negative_prompt ?? "")}
+                  promptLimit={promptLimitForDetail(detail)}
+                  onPromptChange={(value) => updateSettings((prev) => ({ ...prev, prompt: value }))}
+                  onNegativeChange={(value) => updateSettings((prev) => ({ ...prev, negative_prompt: value }))}
+                  onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
               />
 
               <section className="card preset-card">
@@ -422,10 +438,11 @@ export function GenerateView() {
                 onChange={handleFieldChange}
                 onResetField={handleResetField}
                 onResetGroup={handleResetGroup}
-                onResetAll={handleResetAll}
+                onResetAll={() => handleResetAll("form")}
                 unsupportedItems={unsupportedItems}
                 onDropUnsupported={(token) => dropTokens([token])}
                 showHeader={false}
+                showGroupControls
               />
             ) : detailQuery.error ? (
               <p className="error-text" role="alert">
@@ -435,7 +452,8 @@ export function GenerateView() {
               <p className="muted">Loading native parameter schema…</p>
             )}
             <div className="inspector-footer">
-              <button type="button" className="btn btn-quiet" onClick={handleResetAll} disabled={!schema}>Reset all to defaults</button>
+              {resetSnapshot?.source === "form" && undoReset}
+              <button type="button" className="btn btn-quiet" onClick={() => handleResetAll("form")} disabled={!schema}>Reset all to defaults</button>
               {schema ? <span className="muted pf-summary">{schema.params.length} parameters</span> : null}
             </div>
           </section>
@@ -464,7 +482,10 @@ export function GenerateView() {
               </div>
             )}
           </section>
-          <PreviewPanel />
+          {detail && <button type="button" className="btn btn-quiet gen-jump" onClick={() => promptRef.current?.focus()}>
+            Back to prompt
+          </button>}
+          <PreviewPanel panelRef={previewRef} />
         </div>
       </div>
 

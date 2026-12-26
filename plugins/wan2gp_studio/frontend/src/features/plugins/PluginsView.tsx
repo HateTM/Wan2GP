@@ -150,7 +150,14 @@ export function PluginsView() {
 
       <div className="card vw-table-wrap" style={{ padding: 8 }}>
         {healthQuery.isLoading ? <p className="muted">Loading plugin health…</p> : null}
-        {healthQuery.error ? <p className="error-text">Failed: {String(healthQuery.error)}</p> : null}
+        {healthQuery.error ? (
+          <div role="alert">
+            <p className="error-text">Could not read local plugin data. {String(healthQuery.error)}</p>
+            <button type="button" className="btn" disabled={healthQuery.isFetching} onClick={() => void healthQuery.refetch()}>
+              Retry local scan
+            </button>
+          </div>
+        ) : null}
         <div className="vw-compact">
           {plugins.map((p) => (
             <details key={p.id}>

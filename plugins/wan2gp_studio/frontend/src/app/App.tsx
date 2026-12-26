@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getHealth, getTelemetry } from "../api/system";
+import { sessionLabel } from "../features/system/statusLabels";
 import { GenerateView } from "../features/generate/GenerateView";
 import { QueueTasksPoller, QueueView } from "../features/queue/QueueView";
 import { MediaCenterView } from "../features/media/MediaCenterView";
@@ -45,7 +46,7 @@ function RuntimePill() {
   const text = health.isLoading
     ? "Connecting…"
     : ok
-      ? `WanGP · session ${health.data?.session ?? "?"}`
+      ? `WanGP · ${sessionLabel(health.data?.session)}`
       : "WanGP unavailable";
   return (
     <span className="runtime-pill" title={health.error ? String(health.error) : `WanGP WebUI runtime · Cockpit ${health.data?.version ?? ""}`}>
