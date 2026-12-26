@@ -58,8 +58,13 @@ def validate_graph(
     model_defs: dict[str, dict[str, Any]] | None = None,
     *,
     require_valid_types: bool = True,
+    processor_catalog: Any | None = None,
 ) -> dict[str, Any]:
-    """Validate Studio IR. Returns ``{"ok", "errors", "warnings"}``."""
+    """Validate Studio IR. Returns ``{"ok", "errors", "warnings"}``.
+
+    ``processor_catalog`` (``graph.processors.ProcessorCatalog``) additionally checks ``postprocess``
+    nodes against the processors WanGP has registered; without one they are only checked structurally.
+    """
     errors: list[str] = []
     warnings: list[str] = []
     if not isinstance(graph, dict):
@@ -91,6 +96,8 @@ def validate_graph(
         ports_by_node[node["id"]] = node_ports(node, model_defs)
 
     incoming_target_ports: set[tuple[str, str]] = set()
+    #: postprocess node id -> [kind of media feeding its ``media`` input, has a connected ``audio`` input]
+    postprocess_inputs: dict[str, list[Any]] = {}
     for edge in norm["edges"]:
         s = edge["source"]
         t = edge["target"]
@@ -117,6 +124,12 @@ def validate_graph(
             errors.append(
                 f"Edge {edge['id']} connects incompatible ports: {s['port']} ({sp.get('type')}) -> {t['port']} ({tp.get('type')})."
             )
+        if nodes_by_id[t["node"]]["type"] == "postprocess":
+            context = postprocess_inputs.setdefault(t["node"], [None, False])
+            if t["port"] == "media" and str(sp.get("type") or "") in ("image", "video", "audio"):
+                context[0] = str(sp["type"])
+            if t["port"] == "audio":
+                context[1] = True
         key = (t["node"], t["port"])
         if key in incoming_target_ports and not tp.get("variadic") and not tp.get("config_kind"):
             warnings.append(f"Multiple incoming edges on non-variadic input port {t['port']} of node {t['node']} (last value wins).")
@@ -127,6 +140,14 @@ def validate_graph(
             warnings.append(
                 f"Edge {edge['id']} feeds node {t['node']} from disabled node {s['node']} — its output is unavailable at runtime."
             )
+
+    if processor_catalog is not None:
+        for node in norm["nodes"]:
+            if node["type"] == "postprocess":
+                media_kind, audio_connected = postprocess_inputs.get(node["id"], [None, False])
+                errors.extend(
+                    processor_catalog.postprocess_problems(node, media_kind=media_kind, audio_connected=audio_connected)
+                )
 
     try:
         topological_order(norm)

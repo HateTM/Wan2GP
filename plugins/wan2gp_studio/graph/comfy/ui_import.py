@@ -335,7 +335,7 @@ def import_comfyui_ui(
             nodes.append({
                 "id": nid, "type": "postprocess", "title": str(spec.get("title") or "Frame Interpolation"),
                 "enabled": enabled, "position": position,
-                "params": {"process_type": "temporal_upsampling", "method": "rife4", "parameters": {"multiplier": mult_val}},
+                "params": {"process_type": "temporal_upsampling", "method": "rife", "parameters": {"multiplier": mult_val}},
                 "ui": {"comfy_extra": {"comfy_type": raw_type}},
             })
             key_to_id[key] = nid

@@ -24,6 +24,7 @@ from ..graph.ir import (
     node_ports,
     validate_graph,
 )
+from ..graph.processors import get_catalog
 from ..graph.runner import (
     GraphRunConflictError,
     GraphRunLimitError,
@@ -107,7 +108,13 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
             "node_types": type_descriptions,
             "models": rt.graph_models_for_catalog(),
             "blocks": rt.block_store.list(),
+            "processors": get_catalog().as_dict(),
         }
+
+    @app.get("/api/graph/processors")
+    def graph_processors(refresh: bool = False):
+        """WanGP's registered post-processors and control preprocessors; ``refresh`` bypasses the cache."""
+        return get_catalog(refresh=refresh).as_dict()
 
     @app.get("/api/graph/workflows")
     def graph_workflows_list():
@@ -211,7 +218,7 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
         graph = payload.get("graph") if isinstance(payload, dict) else None
         if not isinstance(graph, dict):
             raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
-        return validate_graph(graph, rt.graph_model_defs())
+        return validate_graph(graph, rt.graph_model_defs(), processor_catalog=get_catalog())
 
     @app.post("/api/graph/blocks")
     async def graph_blocks_save(request: Request):

@@ -26,7 +26,11 @@ for _p in (TESTS_DIR,):
         sys.path.insert(0, _p)
 
 from test_spa_generate import _GenSession, _free_port, MODEL_QWEN  # noqa: E402
+from wan2gp_studio.graph import processors as graph_processors  # noqa: E402
 from wan2gp_studio.plugin import WanGPStudioPlugin  # noqa: E402
+
+#: The processor catalog shared with the unit and Vitest suites: the E2E server has no WanGP host behind it.
+PROCESSOR_CATALOG = Path(TESTS_DIR).parent / "tests" / "fixtures" / "processors" / "catalog_sample.json"
 
 
 class _GraphJob:
@@ -96,6 +100,7 @@ class _GraphSession(_GenSession):
     def __init__(self, root: Path) -> None:
         super().__init__(root)
         self.submitted: list[dict] = []
+        self.media_calls: list[dict] = []
         self._models[MODEL_QWEN]["image_prompt_types_allowed"] = "SE"
         self._metadata[0]["media_inputs"] = {
             "image": {"start": True, "end": True, "reference": False, "control": False},
@@ -145,6 +150,10 @@ class _GraphSession(_GenSession):
         self.submitted.append(copy.deepcopy(settings))
         return _GraphJob(settings, self._image_dir, callbacks)
 
+    def submit_media_postprocessing(self, media_source, **kwargs):
+        self.media_calls.append({"media_source": media_source, **copy.deepcopy(kwargs)})
+        return _GraphJob({"prompt": "postprocess", **kwargs}, self._image_dir, None)
+
 
 @pytest.fixture(scope="module")
 def graph_server_url(tmp_path_factory):
@@ -161,6 +170,9 @@ def graph_server_url(tmp_path_factory):
     plugin.get_resolution_choices = lambda current, md=None: (
         [("1024x1024", "1024x1024"), ("832x1216", "832x1216")],
         current or "1024x1024",
+    )
+    graph_processors.set_catalog_provider(
+        lambda: graph_processors.ProcessorCatalog.from_dict(json.loads(PROCESSOR_CATALOG.read_text(encoding="utf-8")))
     )
     session = _GraphSession(root)
     plugin._get_session = lambda: session
@@ -180,6 +192,7 @@ def graph_server_url(tmp_path_factory):
     yield f"http://127.0.0.1:{port}", root, session
     server.should_exit = True
     thread.join(timeout=10)
+    graph_processors.set_catalog_provider(None)
 
 
 @pytest.fixture(scope="module")

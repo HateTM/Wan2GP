@@ -17,6 +17,7 @@ from typing import Any
 
 from .executor import execute_graph
 from .ir import GENERATION_NODE_TYPES, normalize_graph, topological_order, validate_graph
+from .processors import get_catalog
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +120,8 @@ class GraphRunner:
             raise GraphSessionUnavailableError("WanGP session is not available (503).")
 
         norm = normalize_graph(graph)
-        validation = validate_graph(norm, self._model_defs() or None)
+        catalog = get_catalog()
+        validation = validate_graph(norm, self._model_defs() or None, processor_catalog=catalog)
         if not validation["ok"]:
             raise ValueError("; ".join(validation["errors"]) or "Invalid workflow graph.")
 
@@ -250,6 +252,7 @@ class GraphRunner:
                 release_unload_model=on_between_nodes if unload_flags["unload_each_model"] else None,
                 model_defs=self._model_defs() or None,
                 host=self.plugin,
+                processor_catalog=get_catalog(),
             )
             # Merge any remaining media outputs.
             for path in list(execution.outputs or []):

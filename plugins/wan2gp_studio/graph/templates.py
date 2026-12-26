@@ -70,7 +70,7 @@ def build_templates() -> list[dict[str, Any]]:
                 "name": "Image and Upscale",
                 "nodes": [
                     _node("gen1", "generate_image", "Generate Image", 100, 140, {"model_type": IMAGE_MODEL, "prompt": "Studio portrait of a fox"}),
-                    _node("up1", "postprocess", "Spatial Upscale", 440, 140, {"process_type": "spatial_upsampling", "method": "lanczos2"}),
+                    _node("up1", "postprocess", "Spatial Upscale", 440, 140, {"process_type": "spatial_upsampling", "method": "lanczos", "parameters": {"multiplier": 2}}),
                 ],
                 "edges": [_edge("e1", "gen1", "output", "up1", "media")],
             }),

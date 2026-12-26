@@ -17,6 +17,7 @@ import { graphStore, useGraphStore } from "./graphStore";
 import type { StudioFlowNode } from "./reactFlowAdapter";
 import { JsonParamsEditor, mediaKindForInput, selectableModelsForNode } from "./JsonParamsEditor";
 import { PoseForNode } from "./PoseForNode";
+import { PostprocessEditor } from "./PostprocessEditor";
 
 export interface GraphInspectorProps {
   catalog: GraphCatalogResponse | undefined;
@@ -363,6 +364,10 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
             Choose from Media Center
           </button>
         </div>
+      ) : null}
+
+      {nodeType === "postprocess" ? (
+        <PostprocessEditor node={node} catalog={catalog?.processors} nodes={nodes} edges={edges} onUpdate={updateParams} />
       ) : null}
 
       {!isGen && nodeType !== "text" && nodeType !== "prompt" ? (

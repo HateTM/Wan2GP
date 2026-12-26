@@ -1,0 +1,55 @@
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""WanGP's live processor catalog for ``postprocess`` graph nodes: discovery, validation and dispatch."""
+from .catalog import (
+    AUDIO_PROCESS_TYPES,
+    CACHE_TTL_SECONDS,
+    GRAPH_MEDIA,
+    MULTIPLIER,
+    PROCESS_TYPE_IDS,
+    PROCESS_TYPES,
+    ProcessorCatalog,
+    collect_live_catalog,
+    get_catalog,
+    set_catalog_provider,
+)
+from .dispatch import postprocess_request, postprocess_source, submit_postprocess
+from .params import (
+    FALLBACK_METHODS,
+    LEGACY_PARAMETER_KEYS,
+    METHOD_KEYS,
+    SOURCE_KEYS,
+    ResolvedPostprocess,
+    build_process_value,
+    coerce_parameter,
+    normalize_parameters,
+    postprocess_problems,
+    resolve_postprocess,
+    split_method_value,
+)
+
+__all__ = [
+    "AUDIO_PROCESS_TYPES",
+    "CACHE_TTL_SECONDS",
+    "FALLBACK_METHODS",
+    "GRAPH_MEDIA",
+    "LEGACY_PARAMETER_KEYS",
+    "METHOD_KEYS",
+    "MULTIPLIER",
+    "PROCESS_TYPE_IDS",
+    "PROCESS_TYPES",
+    "SOURCE_KEYS",
+    "ProcessorCatalog",
+    "ResolvedPostprocess",
+    "build_process_value",
+    "coerce_parameter",
+    "collect_live_catalog",
+    "get_catalog",
+    "normalize_parameters",
+    "postprocess_problems",
+    "postprocess_request",
+    "postprocess_source",
+    "resolve_postprocess",
+    "set_catalog_provider",
+    "split_method_value",
+    "submit_postprocess",
+]

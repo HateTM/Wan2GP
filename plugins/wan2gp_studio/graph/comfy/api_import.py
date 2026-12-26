@@ -265,7 +265,11 @@ def import_comfyui_api(
                 upscale_hint = extract_model_hint({}, up_spec.get("inputs") if isinstance(up_spec.get("inputs"), dict) else {})
             params = {"process_type": "spatial_upsampling", "method": infer_upscale_method(upscale_hint)}
         elif mapping.role == "postprocess_temporal":
-            params = {"process_type": "temporal_upsampling", "method": "rife4"}
+            try:
+                multiplier = max(2, int(float(raw_inputs.get("multiplier", 2))))
+            except (TypeError, ValueError):
+                multiplier = 2
+            params = {"process_type": "temporal_upsampling", "method": "rife", "parameters": {"multiplier": multiplier}}
         elif mapping.role in ("primitive", "text_encode"):
             params = {"text": extract_prompt_text({}, raw_inputs)}
         elif mapping.role == "input_media":

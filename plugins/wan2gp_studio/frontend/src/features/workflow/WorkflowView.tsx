@@ -48,6 +48,7 @@ import {
 } from "./reactFlowAdapter";
 import { workflowNodeTypes } from "./WorkflowNodeCard";
 import { GraphInspector, isGenerationNodeType } from "./GraphInspector";
+import { defaultPostprocessParams } from "./postprocessParams";
 import { applyRunSnapshot, isRunTerminal, useRunStream } from "./useRunStream";
 import { useWorkflowUiStore } from "./workflowUiStore";
 import {
@@ -165,6 +166,7 @@ function WorkflowWorkspace() {
         params.model_type = defaultModelForType(catalog?.models || [], info.type);
       }
       if (info.type === "text") params.text = "A studio workflow prompt";
+      if (info.type === "postprocess") Object.assign(params, defaultPostprocessParams(catalog?.processors));
       return {
         id: newId("node"),
         type: "studioNode",

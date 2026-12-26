@@ -15,7 +15,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 - **High-priority gaps addressed first**:
   1. Model-aware dynamic generator ports (so switching models immediately reflects real WanGP input/output capabilities).
   2. Honest, lossless ComfyUI workflow import/export backed by a declarative mapping registry and real-world regression corpus.
-  3. Dynamic discovery of WanGP postprocessors/preprocessors and resilient long-graph execution (step memoization, retry-from-failed, run-to-node).
+  3. Dynamic discovery of WanGP postprocessors/preprocessors and resilient long-graph execution (step memoization, retry-from-failed, run-to-node). Discovery shipped in `WF-005`; resilient execution is `WF-006`.
 
 ---
 
@@ -86,18 +86,37 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
   - `PoseCameraModal.tsx` (**806 → 453 lines**) → extracted Three.js/R3F scene + `forceContextLoss()` lifecycle into [`PoseScene3D.tsx`](../frontend/src/features/pose-camera/PoseScene3D.tsx) (356L).
   - `schemaAdapter.ts` (**541 → 409 lines**) → extracted core group/parameter descriptors into [`schemaCore.ts`](../frontend/src/features/parameters/schemaCore.ts).
 
+### `WF-005` — Dynamic WanGP Processor Catalog (Spatial / Temporal / Audio / Preprocessors)
+**Status**: Done & verified (unit + opt-in live-registry check + Vitest + Playwright E2E)
+
+- **Backend** — new modular package [`graph/processors/`](../graph/processors/), a thin adapter over WanGP's own discovery (`postprocessing/catalog`, the catalog behind Deepy's `wangp_postprocess`); no core edits:
+  - [`processors/host.py`](../graph/processors/host.py) — lazy bridges to the registries. A process counts as headless until WanGP has *registered* a processor (the registry modules are imported by Deepy's engine everywhere), so tests and E2E harnesses never import the core for discovery.
+  - [`processors/catalog.py`](../graph/processors/catalog.py) — cached snapshot (10 s): every registered spatial / temporal / audio processor merged across image / video / audio with `status` (`enabled` / `unknown` / `disabled` + `reason_disabled`), parameter descriptors, default scale and `weights` status (`installed` / `missing` / `not_required` / `unknown`; nothing is downloaded). `set_catalog_provider()` is the injection seam for tests and headless harnesses.
+  - [`processors/params.py`](../graph/processors/params.py) — resolves node params against the catalog: legacy serialized values (`lanczos2`, `rife4`, `seedvr2*4`) and top-level `prompt` / `replace_voice_sample` decode to the canonical form; unknown, disabled, missing and out-of-range values become validation errors.
+  - [`processors/dispatch.py`](../graph/processors/dispatch.py) — builds the `WanGPSession` job (`submit_media_postprocessing` / `submit_audio_remux` / `submit_audio_postprocessing`) with the processor value (`seedvr2*4`) and its parameters in the slot dictionary — fixing the former pass-through of processor parameters as top-level task settings.
+  - [`processors/preprocessors.py`](../graph/processors/preprocessors.py) — control-guide preprocessors (DWPose, depth, canny, scribble, flow, gray) with weight status. WanGP applies them inside generation, so they are listed, not run (see `WF-008`).
+- **API & validation**: `processors` in `GET /api/graph/catalog` and `GET /api/graph/processors[?refresh=true]`; `validate_graph` stays pure and takes the catalog by injection (`processor_catalog=`), so `/api/graph/validate`, run start and the executor check `postprocess` nodes against live capabilities (processor known and enabled, parameters valid, processor accepts the media kind wired into the node) and fall back to structural checks in headless/mock sessions.
+- **Canonical node params**: `{"process_type", "method": <process id>, "parameters": {"multiplier": 2, …}}` — the scale now travels in `parameters.multiplier`. The built-in upscale template and the ComfyUI importer emit canonical ids (`lanczos`, `rife` with the node's own multiplier instead of a fixed `rife4`); graphs saved earlier run unchanged.
+- **Frontend**: [`PostprocessEditor.tsx`](../frontend/src/features/workflow/PostprocessEditor.tsx) (339L) in the inspector — stage → processor → parameters (scale, sliders, selects, prompts, audio file inputs with Media Center picker). Processors are filtered by the media kind wired into the node, disabled ones stay visible but unselectable, weights status is shown. Built on the pure logic of [`postprocessParams.ts`](../frontend/src/features/workflow/postprocessParams.ts) (236L); a postprocess node added from the palette starts from the first selectable processor; the JSON editor stays as the fallback when no catalog is available.
+- **Tests**:
+  - [`test_graph_processors.py`](../tests/test_graph_processors.py) + [`test_graph_processors_engine.py`](../tests/test_graph_processors_engine.py) — catalog adapter, value decoding, params, graph validation, dispatch, executor, cache, preprocessors and HTTP API (53 tests) on the shared fixture [`tests/fixtures/processors/catalog_sample.json`](../tests/fixtures/processors/catalog_sample.json).
+  - Opt-in [`test_graph_processors_live.py`](../tests/test_graph_processors_live.py) — `WAN2GP_STUDIO_LIVE_PROCESSORS=1` reads the real WanGP registries in a subprocess (21 video / 13 image / 4 audio processors with the built-in handlers; stages equal `postprocessing.catalog`, every guide preprocessor is one `get_preprocessor` handles).
+  - Vitest [`postprocessParams.test.ts`](../frontend/src/features/workflow/postprocessParams.test.ts) (25 tests) and Playwright [`e2e/test_spa_workflow_processors.py`](../e2e/test_spa_workflow_processors.py) (catalog-driven selectors, legacy decoding, canonical params saved through the API, run dispatch `seedvr2*4`, server-side rejection of an unknown processor) — the same fixture as pytest.
+
 ---
 
-## 3. Verification Baseline (2026-12-26)
+## 3. Verification Baseline (2026-12-26, after `WF-005`)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit, IR, API & ComfyUI corpus | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 117 passed, 2 skipped, 0 failed |
-| Browser E2E (Workflow + 3D Pose Camera in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py -q` | 3 passed, 0 failed |
-| Combined Python suite | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py -q` | **120 passed, 2 skipped, 0 failed** |
+| Backend unit, IR, API, ComfyUI corpus & processor catalog | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 170 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
+| Browser E2E (Workflow + 3D Pose Camera + processor catalog in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py -q` | 4 passed, 0 failed |
+| Combined Python suite | the two commands above in one `pytest` run | **174 passed, 5 skipped, 0 failed** |
+| Every browser E2E module (all 8 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 11 passed, 0 failed |
+| Real WanGP processor registries (opt-in) | `WAN2GP_STUDIO_LIVE_PROCESSORS=1 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests/test_graph_processors_live.py -q` | 3 passed |
 | Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` | **0 errors** |
-| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **12 files / 63 tests passed** |
-| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` |
+| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **13 files / 88 tests passed** |
+| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 48 kB) |
 
 ---
 
@@ -115,18 +134,11 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ### P0 — Next Up (Highest Value)
 
-#### 1. `WF-005` — Dynamic WanGP Processor Catalog (Spatial / Temporal / Audio / Preprocessors)
-- **Problem**: `postprocess` methods in `graph/ir.py`, `graph/native_settings.py`, and `GraphInspector.tsx` are statically enumerated instead of reading WanGP's live spatial upsamplers (`docs/SPATIAL_UPSAMPLERS.md`), temporal upsamplers (`docs/TEMPORAL_UPSAMPLERS.md`), audio processors (`docs/AUDIO_PROCESSORS.md`), and preprocessors.
-- **Scope**:
-  - Add a clean backend discovery module (`plugins/wan2gp_studio/graph/processors.py`) querying WanGP's registered spatial/temporal/audio/preprocessor registries and weight/availability status.
-  - Expose `processors` in `GET /api/graph/catalog` and validate `postprocess` methods/parameters against live capabilities (falling back cleanly in headless/mock sessions).
-  - Render dynamic processor selectors and dynamic parameter controls in `GraphInspector.tsx`.
-  - Add unit + E2E tests verifying dynamic processor catalog loading and parameter serialization.
-
-#### 2. `WF-006` — Step Memoization, Retry from Failed Step & Run Up to This Node
+#### 1. `WF-006` — Step Memoization, Retry from Failed Step & Run Up to This Node
 - **Problem**: Editing a downstream prompt/upscale parameter or recovering from a mid-graph failure currently re-executes every upstream generation from scratch.
 - **Scope**:
   - Compute deterministic content hashes per node `(node_type, enabled, normalized_params, sorted_upstream_output_hashes)` in a dedicated module (`plugins/wan2gp_studio/graph/cache.py`).
+  - Hash `postprocess` nodes through `graph/processors`: `resolve_postprocess` already yields the canonical process id and normalized parameters, so a legacy value (`lanczos2`) and its canonical form (`lanczos` × 2) hash alike.
   - Persist completed node outputs/artifact pointers in run state (`graph/store.py` / `graph/runner.py`) with an opt-in/toggleable **"Reuse cached outputs"** mode (respecting seed/randomize semantics so randomized nodes re-run intentionally).
   - Add backend endpoints/actions for **Retry from failed node** and **Run up to node `<id>`** (partial DAG execution).
   - Add per-node context actions and run-bar controls in `WorkflowView.tsx` with cached/reused badges.
@@ -135,7 +147,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ### P1 — High-Impact Product Differentiators
 
-#### 3. `UX-001` — Starter Workflow Templates & Guided Onboarding
+#### 2. `UX-001` — Starter Workflow Templates & Guided Onboarding
 - Curated, ready-to-run Cockpit graph templates covering core WanGP pipelines:
   - Text → Image (Flux / Z-Image / Qwen Image)
   - Image → Video → Spatial + Temporal Upscale (Wan / LTX2 / MiniMax H3)
@@ -144,16 +156,17 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
   - Audio / Music Generation (ACE-Step)
 - One-click template picker modal on empty canvas or toolbar menu, adapted to installed WanGP models.
 
-#### 4. `WF-004` — Reusable Subgraph / Recipe Macro Nodes
+#### 3. `WF-004` — Reusable Subgraph / Recipe Macro Nodes
 - Allow users to collapse a multi-node chain (e.g. Prompt Enhancer → Generate → Upscale) into a reusable macro/subgraph node with typed exposed inputs/outputs, stored as native Studio IR subgraphs.
 
-#### 5. `TEST-002` — Live GPU Acceptance & End-to-End Regression
+#### 4. `TEST-002` — Live GPU Acceptance & End-to-End Regression
 - Extend [`scripts/gpu_acceptance.py`](../scripts/gpu_acceptance.py) to validate:
   - Model-aware port discovery against real loaded WanGP models.
+  - The processor catalog against the real registered processors, and a `postprocess` node run on GPU (one spatial, one temporal and one audio stage).
   - Importing a ComfyUI workflow fixture and executing the resulting Studio IR graph on GPU.
   - Step memoization cache hit vs invalidation behavior on real generation runs.
 
-#### 6. `PERF-001` — Bundle, Cold-Start & Canvas Performance Audit
+#### 5. `PERF-001` — Bundle, Cold-Start & Canvas Performance Audit
 - Verify `React.lazy` split boundaries and chunk budgets in `web/spa/`.
 - Audit React Flow re-render isolation, media object-URL eviction (`windowCache.ts`), and Three.js/R3F disposal (`forceContextLoss()`) under long editing sessions.
 
@@ -161,16 +174,21 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ### P2 — Refactoring, Canvas UX & Extended ComfyUI Coverage
 
-#### 7. Optional Follow-Up Splits & Cleanup
+#### 6. Optional Follow-Up Splits & Cleanup
 - `GenerateView.tsx` (496 lines) and `ParameterForm.tsx` (407 lines) are still moderate in size; split into subcomponents/hooks if they grow during upcoming feature work.
-- Further decompose `graph/comfy/ui_import.py` (535 lines) by extracting the Pass-2 edge resolver if ComfyUI edge-mapping rules expand.
+- Further decompose `graph/comfy/ui_import.py` (542 lines) by extracting the Pass-2 edge resolver if ComfyUI edge-mapping rules expand.
+- `PostprocessEditor.tsx` (339 lines): extract `ParameterControl` into its own module once it gains more control kinds.
 
-#### 8. Canvas Editing Ergonomics
+#### 7. Canvas Editing Ergonomics
 - Multi-select / box selection, keyboard shortcuts (duplicate, disable/bypass node, auto-layout, fit-to-selection), undo/redo history stack, and node search/quick-add palette (`Ctrl+K` / double-click canvas).
 
-#### 9. `WF-007` — Extended ComfyUI Ecosystem Registry
+#### 8. `WF-007` — Extended ComfyUI Ecosystem Registry
 - Expand `graph/comfy/registry.py` and `tests/fixtures/comfyui/` with additional popular ComfyUI workflows based on real ComfyUI core & ecosystem schemas:
   - ControlNet (`ControlNetApplyAdvanced` → WanGP control image/depth/pose preprocessors when mapped)
   - IP-Adapter / Style Reference workflows
   - Impact Pack / Detailer diagnostics and partial-import quick-fixes
   - Batch / Multi-pass Latent Refiner (`KSamplerAdvanced` two-stage upscale/refine)
+
+#### 9. `WF-008` — Standalone Preprocess Node (Control-Guide Extraction)
+- `WF-005` lists WanGP's control-guide preprocessors (pose, depth, canny, scribble, flow, gray) with their weight status, but the graph cannot run them: WanGP applies them inside generation (`video_prompt_type`) and has no media → control-map entry point.
+- Scope: a `preprocess` node (image / video in → control map out) feeding a generation node's `image_guide` / `video_guide` in raw mode, built on `preprocessing.processors.get_preprocessor` with decode → annotate → encode handled in the plugin; requires GPU acceptance.

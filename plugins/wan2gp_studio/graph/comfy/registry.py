@@ -633,7 +633,7 @@ def infer_wan2gp_model_type(
 
 
 def infer_upscale_method(model_name: str | None) -> str:
-    """Map a ComfyUI UpscaleModelLoader filename to a WanGP spatial_upsampling method."""
+    """Map a ComfyUI UpscaleModelLoader filename to a WanGP spatial_upsampling processor id (scale-free)."""
     text = str(model_name or "").strip().lower()
     if "seedvr2" in text:
         return "seedvr2"
@@ -644,10 +644,10 @@ def infer_upscale_method(model_name: str | None) -> str:
     if "dlss" in text:
         return "dlss5"
     if "pid" in text:
-        return "pid"
+        return "flux_pid(1.5)"
     if "ltx" in text:
-        return "ltx2_25_upsampler"
-    return "lanczos2"
+        return "ltx25"
+    return "lanczos"
 
 
 def map_sampler_name(raw_solver: Any) -> str | None:

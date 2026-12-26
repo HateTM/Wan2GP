@@ -1,0 +1,163 @@
+{
+  "source": "live",
+  "generated_at": 1798000000.0,
+  "errors": [],
+  "process_types": [
+    {"id": "spatial_upsampling", "label": "Spatial Upsampling", "media": ["image", "video"]},
+    {"id": "temporal_upsampling", "label": "Temporal Upsampling", "media": ["video"]},
+    {"id": "soundtrack", "label": "Soundtrack", "media": ["video"]},
+    {"id": "voice_replacement", "label": "Voice Replacement", "media": ["video"]},
+    {"id": "audio_edit", "label": "Audio Edit", "media": ["audio"]}
+  ],
+  "processes": [
+    {
+      "id": "lanczos",
+      "type": "spatial_upsampling",
+      "label": "Lanczos",
+      "description": "Lanczos resampling: a fast classic upscale that adds no detail.",
+      "media": ["video", "image"],
+      "status": "unknown",
+      "category": "upsampler",
+      "realtime": false,
+      "default_multiplier": 2.0,
+      "parameters": [
+        {"name": "multiplier", "type": "number", "description": "Output scale multiplier.", "required": true, "enum": [1.0, 1.5, 2.0, 4.0]}
+      ],
+      "weights": {"status": "not_required", "missing": []}
+    },
+    {
+      "id": "seedvr2",
+      "type": "spatial_upsampling",
+      "label": "SeedVR2 3B",
+      "description": "Restore detail while spatially upscaling media.",
+      "media": ["video", "image"],
+      "status": "enabled",
+      "category": "upsampler",
+      "realtime": false,
+      "default_multiplier": 2.0,
+      "parameters": [
+        {"name": "multiplier", "type": "number", "description": "Output scale multiplier.", "required": true, "enum": [1.0, 1.5, 2.0, 4.0]},
+        {"name": "prompt", "type": "string", "label": "Prompt", "description": "A text description of the content to process.", "required": false, "default": ""}
+      ],
+      "weights": {"status": "missing", "missing": ["SeedVR2/SeedVR2_3B_bf16.safetensors", "SeedVR2/SeedVR2_VAE_bf16.safetensors"]}
+    },
+    {
+      "id": "ltx25_refine",
+      "type": "spatial_upsampling",
+      "label": "LTX 2.5 Detail Refiner",
+      "description": "Refine the details of a video.",
+      "media": ["video"],
+      "status": "enabled",
+      "category": "refiner",
+      "realtime": false,
+      "default_multiplier": 1.0,
+      "parameters": [
+        {"name": "multiplier", "type": "number", "description": "Output scale multiplier.", "required": true, "enum": [1.0, 1.5, 2.0]},
+        {"name": "refine_prompt", "type": "string", "label": "Style prompt", "description": "Optional style instructions.", "required": false, "default": ""},
+        {"name": "refine_gentle", "type": "boolean", "label": "Gentle mode", "description": "Start from the encoded source.", "required": false, "default": true},
+        {"name": "refine_tiles_per_call", "type": "integer", "label": "Tiles per call", "description": "0 = automatic from free VRAM.", "required": false, "default": 0, "minimum": 0, "maximum": 16}
+      ],
+      "weights": {"status": "installed", "missing": []}
+    },
+    {
+      "id": "h3facerefine",
+      "type": "spatial_upsampling",
+      "label": "H3 Face Refiner",
+      "description": "Refine the faces of a video.",
+      "media": ["video"],
+      "status": "enabled",
+      "category": "refiner",
+      "realtime": false,
+      "parameters": [
+        {"name": "face_count", "type": "integer", "label": "Faces", "description": "Number of faces to refine.", "required": true, "default": 1, "minimum": 1, "maximum": 10},
+        {"name": "face_strength", "type": "number", "label": "Face strength", "description": "Refinement strength.", "required": true, "default": 0.5, "minimum": 0, "maximum": 1, "step": 0.05},
+        {"name": "prompt", "type": "string", "label": "Prompt", "description": "A text description of the content to process.", "required": false, "default": ""},
+        {"name": "reference_images", "type": "array", "component": "images", "media_type": "image", "label": "Reference images", "description": "Reference images of the faces.", "required": false, "default": []}
+      ],
+      "weights": {"status": "installed", "missing": []}
+    },
+    {
+      "id": "flashvsr",
+      "type": "spatial_upsampling",
+      "label": "FlashVSR",
+      "description": "Restore detail while spatially upscaling video.",
+      "media": ["video", "image"],
+      "status": "disabled",
+      "reason_disabled": "FlashVSR needs an NVIDIA RTX GPU",
+      "category": "upsampler",
+      "realtime": false,
+      "default_multiplier": 2.0,
+      "parameters": [
+        {"name": "multiplier", "type": "number", "description": "Output scale multiplier.", "required": true, "enum": [2.0, 4.0]}
+      ],
+      "weights": {"status": "unknown", "missing": []}
+    },
+    {
+      "id": "rife",
+      "type": "temporal_upsampling",
+      "label": "RIFE v4.26",
+      "description": "Increase the video frame rate with RIFE v4.26 frame interpolation.",
+      "media": ["video"],
+      "status": "unknown",
+      "realtime": false,
+      "default_multiplier": 2.0,
+      "parameters": [
+        {"name": "multiplier", "type": "number", "description": "Output scale multiplier.", "required": true, "enum": [2.0, 3.0, 4.0]}
+      ],
+      "weights": {"status": "missing", "missing": ["rife4.26.pkl"]}
+    },
+    {
+      "id": "mmaudio",
+      "type": "soundtrack",
+      "label": "MMAudio",
+      "description": "Generate and remux a soundtrack that follows the video's visual content.",
+      "media": ["video"],
+      "status": "enabled",
+      "parameters": [
+        {"name": "prompt", "type": "string", "label": "Prompt", "description": "Optional prompt guiding the generated soundtrack.", "required": false},
+        {"name": "negative_prompt", "type": "string", "label": "Negative prompt", "description": "Optional negative prompt for the generated soundtrack.", "required": false},
+        {"name": "seed", "type": "integer", "label": "Seed", "description": "Optional soundtrack generation seed; -1 selects a random seed.", "required": false, "default": -1}
+      ],
+      "weights": {"status": "missing", "missing": ["mmaudio/v1-44.pth"]}
+    },
+    {
+      "id": "custom",
+      "type": "soundtrack",
+      "label": "Custom Soundtrack",
+      "description": "Remux the video with a soundtrack audio file.",
+      "media": ["video"],
+      "status": "unknown",
+      "parameters": [
+        {"name": "audio_source", "type": "string", "label": "Audio source", "media_type": "audio", "description": "Audio file to use as the soundtrack. Connect the node's audio input or set a file path.", "required": true}
+      ],
+      "weights": {"status": "not_required", "missing": []}
+    },
+    {
+      "id": "seedvc_one_speaker",
+      "type": "voice_replacement",
+      "label": "Replace voice (SeedVC) - One Speaker",
+      "description": "Replace one speaker's voice using a target voice sample.",
+      "media": ["video"],
+      "status": "enabled",
+      "parameters": [
+        {"name": "voice_sample", "type": "string", "label": "Voice sample", "media_type": "audio", "description": "Audio file with the voice to transfer.", "required": true}
+      ],
+      "weights": {"status": "installed", "missing": []}
+    },
+    {
+      "id": "remove_vocals",
+      "type": "audio_edit",
+      "label": "Remove Vocals",
+      "description": "Remove the vocals from an audio file.",
+      "media": ["audio"],
+      "status": "unknown",
+      "parameters": [],
+      "weights": {"status": "missing", "missing": ["roformer/model_bs_roformer.safetensors"]}
+    }
+  ],
+  "preprocessors": [
+    {"id": "pose", "label": "Open Pose", "media": ["video", "image"], "generation_only": true, "weights": {"status": "installed", "missing": []}},
+    {"id": "depth", "label": "Depth Mask", "media": ["video", "image"], "generation_only": true, "weights": {"status": "missing", "missing": ["depth/depth_anything_v2_vitl.pth"]}},
+    {"id": "gray", "label": "Gray Levels", "media": ["video", "image"], "generation_only": true, "weights": {"status": "not_required", "missing": []}}
+  ]
+}

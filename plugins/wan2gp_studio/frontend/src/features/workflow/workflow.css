@@ -368,3 +368,16 @@
     min-height: 500px;
   }
 }
+
+/* Postprocess editor: stage, processor and parameters read from WanGP's processor catalog. */
+.wf-postprocess {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.wf-postprocess-note {
+  font-size: 11px;
+  line-height: 1.4;
+}

@@ -92,10 +92,71 @@ export interface CatalogModelEntry {
   ports_by_node?: Record<string, Record<string, GraphIRPort>>;
 }
 
+export type ProcessorStatus = "enabled" | "unknown" | "disabled";
+export type WeightStatus = "installed" | "missing" | "not_required" | "unknown";
+
+/** One setting of a WanGP post-processor, as the processor declares it (``multiplier`` carries the scale). */
+export interface ProcessorParameter {
+  name: string;
+  label?: string;
+  type: string;
+  description?: string;
+  required?: boolean;
+  default?: unknown;
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  step?: number;
+  component?: string;
+  /** Set for a file input, e.g. "audio" for a voice sample. */
+  media_type?: string;
+  setting?: string;
+  ui?: unknown;
+}
+
+export interface WeightsStatus {
+  status: WeightStatus;
+  missing: string[];
+}
+
+export interface ProcessorProcess {
+  id: string;
+  type: string;
+  label: string;
+  description?: string;
+  /** Media kinds the processor accepts: "image", "video", "audio". */
+  media: string[];
+  status: ProcessorStatus;
+  reason_disabled?: string;
+  category?: string;
+  realtime?: boolean;
+  default_multiplier?: number;
+  parameters: ProcessorParameter[];
+  weights: WeightsStatus;
+}
+
+/** A control preprocessor (DWPose, depth, ...): applied by WanGP inside generation, listed with its weights. */
+export interface GuidePreprocessor {
+  id: string;
+  label: string;
+  media: string[];
+  generation_only?: boolean;
+  weights: WeightsStatus;
+}
+
+export interface ProcessorCatalog {
+  source: "live" | "none" | "error" | string;
+  generated_at: number;
+  errors: string[];
+  process_types: Array<{ id: string; label: string; media: string[] }>;
+  processes: ProcessorProcess[];
+  preprocessors: GuidePreprocessor[];
+}
+
 export interface GraphBlockEntry {
   id: string;
   name: string;
-  updated_at?: number;
+  updated_at: number;
   graph: GraphIR;
 }
 
@@ -105,6 +166,7 @@ export interface GraphCatalogResponse {
   node_types: GraphNodeTypeInfo[];
   models: CatalogModelEntry[];
   blocks: GraphBlockEntry[];
+  processors?: ProcessorCatalog;
 }
 
 export interface GraphWorkflowSummary {
@@ -193,6 +255,11 @@ export function getGraphStatus(): Promise<{ state: string; engine: string; versi
 
 export function getGraphCatalog(): Promise<GraphCatalogResponse> {
   return apiFetch("graph/catalog", { timeoutMs: 30000 });
+}
+
+/** WanGP's registered post-processors; ``refresh`` rebuilds the server-side snapshot. */
+export function getGraphProcessors(refresh = false): Promise<ProcessorCatalog> {
+  return apiFetch(`graph/processors${refresh ? "?refresh=true" : ""}`, { timeoutMs: 30000 });
 }
 
 export function getNodePorts(nodeType: string, modelType?: string): Promise<GraphNodePortsResponse> {

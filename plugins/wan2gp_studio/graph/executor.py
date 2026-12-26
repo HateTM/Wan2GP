@@ -36,6 +36,7 @@ from .nodes import (
     config_settings_for_node,
     substitute_variables,
 )
+from .processors import get_catalog, postprocess_source, resolve_postprocess, submit_postprocess
 
 __all__ = [
     "AUDIO_EXTS",
@@ -61,12 +62,16 @@ def execute_graph(
     release_unload_model: Any = None,
     model_defs: dict[str, dict[str, Any]] | None = None,
     host: Any = None,
+    processor_catalog: Any | None = None,
 ) -> GraphExecutionResult:
     """Execute graph v1. Returns GraphExecutionResult(outputs, variables, node_values).
 
     On cancellation raises GraphCancelled carrying partial outputs produced so far.
+    ``processor_catalog`` validates ``postprocess`` nodes and builds their WanGP jobs; it defaults to
+    WanGP's live processor catalog.
     """
-    validation = validate_graph(graph, model_defs)
+    catalog = processor_catalog if processor_catalog is not None else get_catalog()
+    validation = validate_graph(graph, model_defs, processor_catalog=catalog)
     if not validation["ok"]:
         raise ValueError("; ".join(validation["errors"]))
 
@@ -208,27 +213,21 @@ def execute_graph(
                     variables[str(node["params"]["output_name"])] = str(out["output"])
             elif ntype == "postprocess":
                 params = node.get("params") or {}
-                media_vals = inputs.get("media") or []
-                source = str(media_vals[-1]) if media_vals else str(params.get("media_source") or params.get("video_source") or params.get("audio_source") or "")
+                source = postprocess_source(params, inputs)
                 if not source:
                     raise ValueError(f"{title} needs a source media file.")
-                ptype = str(params.get("process_type") or "")
-                method = str(params.get("method") or params.get("temporal_upsampling") or params.get("spatial_upsampling") or "")
-                extra_params = {k: v for k, v in (params.get("parameters") or {}).items() if k != "multiplier"}
-                if ptype == "temporal_upsampling":
-                    job = session.submit_media_postprocessing(source, temporal_upsampling=method or "rife4", return_media=True, **extra_params)
-                elif ptype == "spatial_upsampling":
-                    job = session.submit_media_postprocessing(source, spatial_upsampling=method or "lanczos2", return_media=True, **extra_params)
-                elif ptype == "soundtrack":
-                    audio_vals = inputs.get("audio") or []
-                    audio_src = str(audio_vals[-1]) if audio_vals else None
-                    job = session.submit_audio_remux(source, postprocess_audio=method or "mmaudio", audio_source=audio_src, postprocess_audio_prompt=str(params.get("prompt") or ""), return_media=True)
-                elif ptype == "voice_replacement":
-                    job = session.submit_audio_remux(source, postprocess_audio=method, replace_voice_sample=params.get("replace_voice_sample"), return_media=True)
-                elif ptype == "audio_edit":
-                    job = session.submit_audio_postprocessing(source, postprocess_audio=method, return_media=True, **extra_params)
-                else:
-                    raise ValueError(f"Unsupported postprocess type '{ptype}' on node {node_id}.")
+                resolved, problems = resolve_postprocess(params, catalog, audio_connected=bool(inputs.get("audio")))
+                if problems:
+                    raise ValueError(f"{title}: " + "; ".join(problems))
+                audio_files = [str(v) for v in (inputs.get("audio") or []) if v]
+                reference_files = [str(v) for v in (inputs.get("references") or []) if v]
+                job = submit_postprocess(
+                    session,
+                    resolved,
+                    source=source,
+                    audio=audio_files[-1] if audio_files else None,
+                    references=reference_files,
+                )
                 try:
                     result = wait_session_job(job, cancel_check, lambda _pct: None)
                 except InterruptedError:

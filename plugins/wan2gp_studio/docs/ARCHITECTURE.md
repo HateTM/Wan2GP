@@ -1,5 +1,23 @@
 # WanGP Cockpit — архитектура
 
+> **Актуализация на 2026-12-26 — WF-005: динамический каталог процессоров WanGP.**
+> Узел `postprocess` больше не перечисляет процессоры статически. Новый пакет `graph/processors/` читает живой каталог
+> зарегистрированных процессоров самого WanGP (`postprocessing/catalog` — то же обнаружение, что использует Deepy для
+> `wangp_postprocess`): `host.py` (ленивые мосты к реестрам; процесс считается «headless», пока в них не зарегистрирован ни один
+> обработчик, поэтому тесты и E2E-харнесс не импортируют ядро), `catalog.py` (снимок с кешем на 10 c, статус
+> `enabled|unknown|disabled`, статус весов `installed|missing|not_required|unknown`, объединение процессоров, общих для
+> image/video/audio, и seam `set_catalog_provider` для инъекции), `params.py` (резолв параметров узла, включая legacy-значения
+> `lanczos2`/`rife4` и top-level `prompt`/`replace_voice_sample`), `dispatch.py` (задача `WanGPSession`:
+> `submit_media_postprocessing` / `submit_audio_remux` / `submit_audio_postprocessing`), `preprocessors.py` (контрольные
+> препроцессоры guide-видео только со статусом весов: WanGP применяет их внутри генерации, отдельного запуска нет).
+> Каталог отдаётся в `GET /api/graph/catalog` (`processors`) и `GET /api/graph/processors[?refresh=true]`; `validate_graph`
+> остаётся чистой и принимает каталог инъекцией (`processor_catalog=`), без него узел проверяется только структурально.
+> Канонические параметры узла: `{"process_type", "method": <id процесса>, "parameters": {"multiplier": 2, …}}` — масштаб
+> теперь в `parameters.multiplier`, а объявленные процессором параметры уходят в слот `spatial|temporal_postprocessing_parameters`
+> (раньше попадали в верхнеуровневые настройки задачи). Во фронте `PostprocessEditor.tsx` (стадия → процессор → параметры)
+> построен на чистой логике `postprocessParams.ts`; общий fixture `tests/fixtures/processors/catalog_sample.json` используют
+> pytest, Vitest и Playwright E2E.
+>
 > **Актуализация на 2026-12-26 — Cockpit 2.1.0: переименование и исправления.**
 > До 2026-12-26 плагин назывался **WanGP Studio** и был доступен по адресу `/studio/`. Это имя и этот путь заняты
 > плагином Omar92 из каталога upstream `plugins.json` (`gitlab.com/ooomar92/wangp-studio`), поэтому плагин переименован
