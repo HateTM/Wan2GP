@@ -54,6 +54,11 @@ deepy_sessions/
 /specs/
 /tests/
 
+# Local review artifacts and generated Cockpit E2E screenshot
+/work/
+/plugins/wan2gp_studio/work/
+/plugins/wan2gp_studio/docs/architecture/stage2-generate-e2e.png
+
 wgp_config.json
 plugins_local.json
 /plugins/wan2gp-*/
