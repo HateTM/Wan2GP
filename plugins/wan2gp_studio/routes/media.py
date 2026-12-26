@@ -12,6 +12,17 @@ from starlette.concurrency import run_in_threadpool
 from ..media_index import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, thumbnail_bytes
 from ..runtime import MEDIA_MIME_TYPES, StudioRuntime, safe_upload_name, unique_destination
 
+_AUDIO_THUMBNAIL_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 0 512 384">'
+    '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#1d2540"/><stop offset="1" stop-color="#0e131c"/>'
+    '</linearGradient></defs>'
+    '<rect width="512" height="384" fill="url(#bg)"/>'
+    '<text x="256" y="236" text-anchor="middle" font-family="system-ui, sans-serif" '
+    'font-size="144" fill="#93a0b6" opacity="0.78">&#9834;</text>'
+    '</svg>'
+).encode("utf-8")
+
 
 def register_media_routes(app: FastAPI, rt: StudioRuntime) -> None:
     @app.get("/api/media")
@@ -44,6 +55,12 @@ def register_media_routes(app: FastAPI, rt: StudioRuntime) -> None:
         entry = rt.media_index.get(media_id)
         if entry is None:
             raise HTTPException(status_code=404, detail="Media item not found.")
+        if entry.get("kind") == "audio":
+            return Response(
+                content=_AUDIO_THUMBNAIL_SVG,
+                media_type="image/svg+xml",
+                headers={"Cache-Control": "private, max-age=3600"},
+            )
         try:
             data = thumbnail_bytes(entry["path"])
         except FileNotFoundError as exc:

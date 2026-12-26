@@ -284,6 +284,14 @@
 .dash-task-list { max-height: 260px; }
 .dash-thumbs { margin-top: 2px; }
 .vw-compact { display: none; }
+.vw-table-wrap details > summary,
+.pill-list details > summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.vw-compact details summary { text-wrap: pretty; }
 @media (max-width: 700px) {
   .vw-table-wrap:has(.vw-compact) .vw-table { display: none; }
   .vw-compact { display: grid; gap: 8px; overflow-wrap: anywhere; }
@@ -293,12 +301,12 @@
 }
 
 .vw-gpu-btn {
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: inherit;
   cursor: pointer;
-  font: inherit;
+}
+
+.vw-gpu-btn:hover {
+  border-color: var(--accent-2);
+  color: var(--text);
 }
 
 @media (max-width: 1024px) {

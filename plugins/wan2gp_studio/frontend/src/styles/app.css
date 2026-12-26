@@ -514,7 +514,7 @@ dialog.lightbox-backdrop::backdrop {
 
 .kv {
   display: grid;
-  grid-template-columns: 110px 1fr;
+  grid-template-columns: 110px minmax(0, 1fr);
   row-gap: 6px;
   margin: 0;
   font-size: 12.5px;
@@ -526,6 +526,8 @@ dialog.lightbox-backdrop::backdrop {
 
 .kv dd {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .stat-row {
@@ -568,6 +570,16 @@ dialog.lightbox-backdrop::backdrop {
 code {
   font-family: var(--font-code);
   font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+small {
+  font-size: 11px;
+}
+
+.runtime-pill small {
+  color: #c6d3ea;
+  font-size: 11px;
 }
 
 .link {
@@ -582,6 +594,14 @@ code {
 .placeholder-card {
   max-width: 680px;
   margin: 24px auto;
+}
+
+.placeholder-card .link,
+.mc-empty .link,
+.dash-card-link .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
 }
 
 .stage-badge {
@@ -678,9 +698,20 @@ code {
 }
 
 .help-dialog-body .kv {
-  grid-template-columns: 190px 1fr;
+  grid-template-columns: minmax(120px, 190px) minmax(0, 1fr);
   row-gap: 8px;
   font-size: 12.5px;
+}
+
+@media (max-width: 560px) {
+  .help-dialog-body .kv {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .help-dialog-body .kv dd {
+    margin-bottom: 8px;
+  }
 }
 
 .help-dialog kbd {

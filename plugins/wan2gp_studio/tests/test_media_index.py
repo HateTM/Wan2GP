@@ -339,3 +339,11 @@ def test_thumbnail_bytes_use_shared_engine(index):
     entry = index.get(item["id"])
     data = thumbnail_bytes(entry["path"])
     assert data and data[:2] == b"\xff\xd8"
+
+
+def test_thumbnail_bytes_skip_audio(index):
+    from wan2gp_studio.media_index import thumbnail_bytes
+
+    item = index.query(q="voice.wav")["items"][0]
+    entry = index.get(item["id"])
+    assert thumbnail_bytes(entry["path"]) is None

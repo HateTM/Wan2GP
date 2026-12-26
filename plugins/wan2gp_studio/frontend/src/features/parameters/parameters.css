@@ -413,6 +413,14 @@
   cursor: pointer;
 }
 
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent-2);
+}
+
 .chip-action {
   cursor: pointer;
   font-family: var(--font-ui);

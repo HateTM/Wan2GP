@@ -26,6 +26,16 @@ function phaseLabel(phase: string): string {
   return humanizeKey(phase.replace(/_/g, " "));
 }
 
+function taskStatusText(task: Pick<TaskItem, "phase" | "message">): string {
+  const message = task.message?.trim() || "";
+  if (!task.phase) return message || "Waiting for details";
+  const phase = phaseLabel(task.phase);
+  if (!message || message.toLowerCase() === task.phase.toLowerCase() || message.toLowerCase() === phase.toLowerCase()) {
+    return phase;
+  }
+  return `${phase} · ${message}`;
+}
+
 export function QueueTasksPoller({ activeOnScreen }: { activeOnScreen: boolean }) {
   const queryClient = useQueryClient();
   const activeCount = useJobsStore(selectActiveCount);
@@ -230,7 +240,7 @@ export function QueueView() {
                     <div className="job-progress-fill" style={{ width: `${Math.max(0, Math.min(100, task.progress))}%` }} />
                   </div>
                   <div className="queue-task-meta">
-                    <span>{task.phase ? `${phaseLabel(task.phase)}${task.message && task.message !== task.phase ? ` · ${task.message}` : ""}` : (task.message || "Waiting for details")}</span>
+                    <span>{taskStatusText(task)}</span>
                     <span>{Math.round(task.progress)}%</span>
                     <span className="muted">{new Date((task.created_at || 0) * 1000).toLocaleTimeString()}</span>
                   </div>

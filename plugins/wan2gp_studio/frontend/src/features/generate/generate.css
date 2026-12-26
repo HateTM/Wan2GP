@@ -358,7 +358,9 @@
 .negative-details summary {
   cursor: pointer;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  min-height: 28px;
   font-size: 12px;
   color: #c6d2e8;
 }
@@ -643,6 +645,10 @@
 }
 
 .preview-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
   background: var(--panel-2);
   border: 1px solid var(--line-soft);
   color: var(--muted);

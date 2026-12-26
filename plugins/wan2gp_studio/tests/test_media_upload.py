@@ -67,6 +67,15 @@ def test_upload_routes_audio_to_audio_root(studio):
     assert (tmp_path / "audio" / "voice.wav").is_file()
 
 
+def test_audio_thumbnail_returns_svg_artwork(studio):
+    client, _ = studio
+    item = client.post("/api/media/upload", files={"file": ("voice.wav", _wav_bytes(), "audio/wav")}).json()["item"]
+    response = client.get(f"/api/media/{item['id']}/thumbnail")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("image/svg+xml")
+    assert b"<svg" in response.content
+
+
 def test_upload_rejects_unsupported_extension(studio):
     client, _ = studio
     response = client.post("/api/media/upload", files={"file": ("notes.txt", b"hello", "text/plain")})

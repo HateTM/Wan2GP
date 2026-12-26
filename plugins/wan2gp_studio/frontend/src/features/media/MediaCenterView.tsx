@@ -152,7 +152,9 @@ export function MediaCenterView() {
               ? "Loading media…"
               : total > 0
                 ? `${formatCount(total, "file")} in your library. Open one to reuse it in Generate or Workflow.`
-                : ""}
+                : kind === "all" && !q
+                  ? "No files in your library yet."
+                  : "No media matches the current filters."}
           </p>
         </div>
         <div className="mc-head-actions">

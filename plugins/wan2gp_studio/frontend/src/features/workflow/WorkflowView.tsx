@@ -637,7 +637,18 @@ function WorkflowWorkspace() {
             proOptions={{ hideAttribution: true }}
           >
             <Background />
-            {nodes.length > 0 && <MiniMap pannable zoomable />}
+            {nodes.length > 0 && (
+              <MiniMap
+                pannable
+                zoomable
+                bgColor="#10131b"
+                maskColor="rgba(8, 11, 17, 0.78)"
+                nodeColor="#38455c"
+                nodeStrokeColor="#5b8cff"
+                nodeStrokeWidth={1}
+                nodeBorderRadius={4}
+              />
+            )}
             <Controls />
           </ReactFlow>
           {!nodes.length ? (

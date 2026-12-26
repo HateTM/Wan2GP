@@ -148,6 +148,8 @@ def _world_facts(path: str) -> dict[str, Any]:
 
 def thumbnail_bytes(path: str) -> bytes | None:
     """Small JPEG preview from the shared Deepy thumbnail engine (lazy import)."""
+    if media_kind(path) == "audio":
+        return None
     from shared.deepy.thumbnails import thumbnail
 
     return thumbnail(path)
