@@ -264,3 +264,23 @@
   .lightbox-body { grid-template-columns: 1fr; overflow-y: auto; }
   .lightbox-side { max-height: none; }
 }
+
+@media (min-width: 1025px) {
+  .main-content[data-view="gallery"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+
+  .main-content[data-view="gallery"] .mc-page {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .main-content[data-view="gallery"] .mc-scroll {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+}

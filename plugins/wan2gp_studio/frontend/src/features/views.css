@@ -323,3 +323,44 @@
     width: calc(100vw - 16px);
   }
 }
+
+@media (min-width: 1025px) {
+  .main-content[data-view="models"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+
+  .main-content[data-view="models"] .page-stack {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .main-content[data-view="models"] .vw-grid-2 {
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .main-content[data-view="models"] .vw-grid-2 > .card {
+    min-height: 0;
+    min-width: 0;
+  }
+
+  .main-content[data-view="models"] .vw-grid-2 > .card:first-child {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .main-content[data-view="models"] .vw-grid-2 > .card:last-child {
+    overflow-y: auto;
+  }
+
+  .main-content[data-view="models"] [data-testid="models-list"] {
+    flex: 1;
+    max-height: none;
+    min-height: 0;
+  }
+}

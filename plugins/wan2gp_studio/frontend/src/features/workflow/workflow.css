@@ -6,6 +6,31 @@
   align-items: stretch;
 }
 
+@media (min-width: 1025px) {
+  .main-content[data-view="workflow"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+
+  .main-content[data-view="workflow"] > .wf-layout {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .main-content[data-view="workflow"] .wf-center,
+  .main-content[data-view="workflow"] .wf-panel,
+  .main-content[data-view="workflow"] .wf-canvas-wrap {
+    min-height: 0;
+  }
+
+  .main-content[data-view="workflow"] .wf-panel {
+    max-height: none;
+  }
+}
+
 .wf-layout.wf-side-collapsed {
   grid-template-columns: minmax(0, 1fr) 312px;
 }

@@ -1040,12 +1040,27 @@
 }
 
 @media (min-width: 1281px) {
-  .gen-layout {
+  .main-content[data-view="generate"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 16px;
+  }
+
+  .main-content[data-view="generate"] .gen-page {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .main-content[data-view="generate"] .gen-layout {
+    min-height: 0;
     align-items: stretch;
   }
 
-  .gen-col {
-    max-height: calc(100dvh - 150px);
+  .main-content[data-view="generate"] .gen-col {
+    max-height: none;
+    min-height: 0;
     overflow-y: auto;
     padding-right: 4px;
     scrollbar-gutter: stable;

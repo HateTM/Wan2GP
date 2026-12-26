@@ -338,7 +338,11 @@ export function App() {
         />
       ) : null}
 
-      <main className="main-content" style={showDock ? { paddingBottom: 48 } : undefined}>
+      <main
+        className="main-content"
+        data-view={current.key}
+        style={showDock ? { paddingBottom: 48 } : undefined}
+      >
         <Suspense fallback={<section className="card"><p className="muted">Loading…</p></section>}>
           {current.key === "dashboard"
             ? <DashboardView enabled={current.key === "dashboard"} />
