@@ -3,6 +3,7 @@ import type { ModelDetailResponse } from "../../api/types";
 import { uploadMediaFile } from "../../api/media";
 import { apiUrl } from "../../api/client";
 import { MediaPickerDialog } from "../media/MediaPickerDialog";
+import { formatApiError, formatCount, slotLabel } from "../../utils/format";
 import {
   addSlotPaths,
   availableExtraAttachmentKeys,
@@ -84,7 +85,7 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
           onToast(`${file.name} attached to ${slot.label}`);
         } catch (error) {
           if ((error as Error)?.name === "AbortError") onToast(`Upload cancelled for ${file.name}`);
-          else onToast(error instanceof Error ? error.message : String(error), true);
+          else onToast(formatApiError(error, "Could not upload this file."), true);
           if ((error as Error)?.name === "AbortError") break;
         }
       }
@@ -111,7 +112,7 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
       <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="media-slots-summary">
           <h3>Media inputs</h3>
-          <span className="muted">{slots.length} slot(s)</span>
+          <span className="muted">{formatCount(slots.length, "slot")}</span>
         </summary>
 
         {slots.length > 0 ? (
@@ -189,7 +190,8 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
                       <button
                         type="button"
                         className="btn btn-xs btn-quiet"
-                        title={`Clear ${slot.key}`}
+                        title={`Clear ${slotLabel(slot.key)}`}
+                        aria-label={`Clear ${slotLabel(slot.key)}`}
                         onClick={() => onChange(setSlotPaths(settings, slot.key, []))}
                       >
                         ✕
@@ -252,7 +254,7 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
               onChange={(event) => setExtraKey(event.target.value)}
               data-testid="extra-attachment-key"
             >
-              {extraKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+              {extraKeys.map((key) => <option key={key} value={key}>{slotLabel(key)} ({key})</option>)}
             </select>
             <button
               type="button"
@@ -294,7 +296,7 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
             for (const item of items) metaPatch[item.path] = { id: item.id, name: item.name };
             setMetaByPath((prev) => ({ ...prev, ...metaPatch }));
             onChange(addSlotPaths(settingsRef.current, pickerSlot.key, paths));
-            onToast(`${items.length} file(s) from Media Center attached to ${pickerSlot.label}`);
+            onToast(`${formatCount(items.length, "file")} from Library attached to ${pickerSlot.label}`);
           }}
           onClose={() => setPickerSlot(null)}
         />

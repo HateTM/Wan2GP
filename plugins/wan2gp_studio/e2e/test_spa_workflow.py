@@ -33,6 +33,13 @@ from wan2gp_studio.plugin import WanGPStudioPlugin  # noqa: E402
 PROCESSOR_CATALOG = Path(TESTS_DIR).parent / "tests" / "fixtures" / "processors" / "catalog_sample.json"
 
 
+def open_workflow_more(page):
+    details = page.get_by_test_id("workflow-more")
+    if not details.evaluate("(el) => el.open"):
+        details.locator("summary").click()
+    return details
+
+
 class _GraphJob:
     """Fake WanGP job with the .done attribute used by graph executor."""
 
@@ -282,6 +289,7 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
         page.wait_for_timeout(200)
 
         # Server-side validation via button.
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         expect(page.get_by_test_id("workflow-validation-report")).to_have_attribute("data-ok", "true", timeout=15000)
 
@@ -300,6 +308,7 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
         # Repeat from current run -> new run id, completes again.
         first_run_id = run_status.get_attribute("data-run-id")
         assert first_run_id
+        open_workflow_more(page)
         page.get_by_test_id("workflow-repeat").click()
         page.wait_for_function(
             f"document.querySelector('[data-testid=\"graph-run-status\"]').getAttribute('data-run-id') !== '{first_run_id}'",
@@ -349,28 +358,25 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
         # Dirty canvas guard: dismissing the confirm keeps the current graph; accepting discards it.
         expect(page.locator(".react-flow__node").first).to_be_visible()
         before_guard_count = page.locator(".react-flow__node").count()
-        dialogs = []
-
-        def _dismiss_guard(dialog):
-            dialogs.append(dialog.message)
-            dialog.dismiss()
-
-        page.on("dialog", _dismiss_guard)
         page.get_by_role("button", name="New", exact=True).click()
+        guard_dialog = page.get_by_role("dialog")
+        expect(guard_dialog).to_contain_text("Discard unsaved changes?")
+        guard_dialog.get_by_role("button", name="Keep editing").click()
+        expect(page.get_by_role("dialog")).to_have_count(0)
         expect(page.locator(".react-flow__node")).to_have_count(before_guard_count)
-        assert dialogs and "unsaved changes" in dialogs[-1]
-        page.remove_listener("dialog", _dismiss_guard)
 
-        page.on("dialog", lambda dialog: dialog.accept())
         page.get_by_test_id("workflow-import-input").set_input_files({
             "name": "mixed-comfy.json",
             "mimeType": "application/json",
             "buffer": json.dumps(comfy_payload).encode("utf-8"),
         })
+        import_guard = page.get_by_role("dialog")
+        expect(import_guard).to_contain_text("Discard unsaved changes?", timeout=15000)
+        import_guard.get_by_role("button", name="Discard and continue").click()
         report_box = page.get_by_test_id("workflow-import-report")
         expect(report_box).to_be_visible(timeout=15000)
         expect(report_box).to_contain_text("(partial)")
-        expect(report_box).to_contain_text("lossless preserved")
+        expect(report_box).to_contain_text("ComfyUI export stays lossless")
         expect(report_box.locator('[data-testid="import-unsupported-item"]')).to_contain_text("KSampler")
         expect(page.locator(".wf-node")).to_have_count(1)
 
@@ -447,6 +453,7 @@ def test_workflow_model_aware_ports_sync_and_edge_pruning(graph_server_url, grap
         assert page.locator(".react-flow__edge").count() == 0
 
         # Backend validation agrees with the updated graph.
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         expect(page.get_by_test_id("workflow-validation-report")).to_have_attribute("data-ok", "true", timeout=15000)
 

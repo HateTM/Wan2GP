@@ -392,6 +392,14 @@ export function saveGraphBlock(graph: GraphIR, name?: string, iface?: GraphMacro
   }, 20000);
 }
 
+export function renameGraphBlock(blockId: string, name: string): Promise<GraphBlockEntry> {
+  return apiFetch(`graph/blocks/${encodeURIComponent(blockId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ name }),
+    timeoutMs: 10000,
+  });
+}
+
 export function deleteGraphBlock(blockId: string): Promise<{ deleted: string }> {
   return deleteJson(`graph/blocks/${encodeURIComponent(blockId)}`);
 }

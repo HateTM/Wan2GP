@@ -10,7 +10,7 @@ for _p in (TESTS_DIR,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url  # noqa: E402, F401 - pytest fixtures
+from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url, open_workflow_more  # noqa: E402, F401 - pytest fixtures
 
 
 def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_url, graph_browser):  # noqa: F811 - pytest fixtures
@@ -34,12 +34,13 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(page.get_by_test_id("workflow-empty-state")).to_be_visible(timeout=15000)
         expect(page.locator(".react-flow__minimap")).to_have_count(0)
         expect(page.get_by_test_id("workflow-import-btn")).to_be_hidden()
-        page.get_by_text("File actions", exact=True).click()
+        page.get_by_test_id("workflow-more").locator("summary").click()
         expect(page.get_by_test_id("workflow-import-btn")).to_be_visible()
-        page.get_by_text("File actions", exact=True).click()
+        page.get_by_test_id("workflow-more").locator("summary").click()
         expect(page.locator(".react-flow__node")).to_have_count(0)
         run_button = page.get_by_test_id("workflow-run")
         expect(run_button).to_be_disabled()
+        open_workflow_more(page)
         expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
         expect(page.get_by_test_id("workflow-save")).to_be_enabled()
         page.get_by_test_id("workflow-validate").click()
@@ -57,11 +58,23 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         page.get_by_test_id("workflow-empty-templates").click()
         picker = page.get_by_test_id("workflow-template-picker")
         expect(picker).to_be_visible(timeout=10000)
+        expect(page.get_by_test_id("workflow-template-search")).to_be_focused()
+        for _ in range(25):
+            page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement?.closest('[data-testid=\"workflow-template-picker\"]') !== null")
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        expect(page.get_by_test_id("workflow-empty-templates")).to_be_focused()
+        page.get_by_test_id("workflow-empty-templates").click()
+        expect(picker).to_be_visible(timeout=10000)
         expect(picker.get_by_test_id("workflow-template-replaces")).to_have_count(0)
         expect(picker.get_by_test_id("workflow-template-card")).to_have_count(12)
+        expect(picker.get_by_test_id("workflow-template-tab-all")).to_have_attribute("aria-pressed", "true")
 
-        # Category tabs and search narrow the grid.
+        # Category filters and search narrow the grid.
         page.get_by_test_id("workflow-template-tab-pipelines").click()
+        expect(picker.get_by_test_id("workflow-template-tab-pipelines")).to_have_attribute("aria-pressed", "true")
+        expect(picker.get_by_test_id("workflow-template-tab-all")).to_have_attribute("aria-pressed", "false")
         cards = picker.get_by_test_id("workflow-template-card")
         expect(cards).to_have_count(6)
         for index in range(6):
@@ -101,6 +114,7 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(picker.get_by_test_id("workflow-template-replaces")).to_be_visible()
         picker.get_by_role("button", name="Cancel").click()
         expect(picker).to_be_hidden()
+        expect(page.get_by_test_id("workflow-templates-btn")).to_be_focused()
         expect(gen_node).to_be_visible()
 
         # The sidebar keeps the quick list, dimmed for templates this installation cannot run.
@@ -112,6 +126,7 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(not_ready).to_have_attribute("title", "No installed audio generation model (ACE-Step)")
         page.locator('[data-template-id="t2i-text-config"].wf-template-btn').click()
         expect(page.locator('.react-flow__node[data-id="prompt1"] .wf-node')).to_be_visible()
+        open_workflow_more(page)
         expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
 
         assert page_errors == [], f"Page errors: {page_errors}"

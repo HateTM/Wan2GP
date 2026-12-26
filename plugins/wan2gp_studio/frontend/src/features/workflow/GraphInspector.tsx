@@ -12,6 +12,8 @@ import {
 } from "../parameters/parameterState";
 import { ParameterForm } from "../parameters/ParameterForm";
 import { MediaPickerDialog, type PickedMedia } from "../media/MediaPickerDialog";
+import { ConfirmDialog } from "../../components/ModalDialog";
+import { formatApiError, formatCount, humanizeKey, slotLabel } from "../../utils/format";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
 import type { StudioFlowNode } from "./reactFlowAdapter";
@@ -38,6 +40,29 @@ const GENERATION_TYPES = new Set([
   "edit_video",
 ]);
 
+const PORT_LABELS: Record<string, string> = {
+  prompt: "Prompt",
+  text: "Prompt text",
+  image_start: "Start frame",
+  image_end: "End frame",
+  image_refs: "Reference images",
+  image_guide: "Guide image",
+  video_guide: "Guide video",
+  video_source: "Source video",
+  audio_guide: "Guide audio",
+  audio_source: "Source audio",
+  resolution_config: "Resolution",
+  sampling_config: "Sampling",
+  attention_config: "Attention",
+  reference_composition: "Reference composition",
+  first_frame: "First frame",
+  last_frame: "Last frame",
+};
+
+function portLabel(portName: string, attachments?: string): string {
+  return attachments ? slotLabel(attachments) : (PORT_LABELS[portName] || humanizeKey(portName));
+}
+
 export function isGenerationNodeType(nodeType: string): boolean {
   return GENERATION_TYPES.has(nodeType);
 }
@@ -49,10 +74,12 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
   const edges = useGraphStore((s) => s.edges);
   const [poseOpen, setPoseOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
     setPoseOpen(false);
     setPickerOpen(false);
+    setConfirmDelete(false);
   }, [node?.id]);
 
   const incoming = useMemo(
@@ -132,7 +159,7 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
     if (removedPorts.length > 0) {
       jobsStore.getState().pushToast(
         "info",
-        `Removed incompatible connection(s) for ${nextModel}: ${removedPorts.join(", ")}`,
+        `Removed ${formatCount(removedPorts.length, "connection")} that no longer fit ${nextModel}: ${removedPorts.map((port) => portLabel(port)).join(", ")}`,
       );
     }
     const hasCatalogPorts = Boolean(
@@ -148,7 +175,7 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
               if (lateRemoved.length > 0) {
                 jobsStore.getState().pushToast(
                   "info",
-                  `Removed incompatible connection(s) for ${nextModel}: ${lateRemoved.join(", ")}`,
+                  `Removed ${formatCount(lateRemoved.length, "connection")} that no longer fit ${nextModel}: ${lateRemoved.map((port) => portLabel(port)).join(", ")}`,
                 );
               }
             }
@@ -207,17 +234,21 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
         Enabled
       </label>
 
-      <div className="wf-section-title">Input ports</div>
+      <div className="wf-section-title">Inputs</div>
       <div className="wf-port-list" data-testid="inspector-input-ports">
-        {inputPorts.length === 0 ? <div className="muted" style={{ fontSize: 11 }}>No input ports</div> : null}
+        {inputPorts.length === 0 ? <div className="muted" style={{ fontSize: 11.5 }}>This node has no inputs.</div> : null}
         {inputPorts.map(([portName, port]) => {
           const edge = incoming.find((e) => (e.targetHandle || "") === portName);
           const attachmentKey = port.attachment;
+          const label = portLabel(portName, attachmentKey);
+          const sourceNode = edge ? nodes.find((n) => n.id === edge.source) : undefined;
+          const sourceLabel = sourceNode?.data.title || edge?.source || "";
           return (
             <div className="wf-port-item" key={portName} data-port={portName}>
               <div className="wf-port-item-left">
                 <div>
-                  <strong>{portName}</strong> <span className="muted">({port.type})</span>{" "}
+                  <strong>{label}</strong>{" "}
+                  <span className="muted pf-mono-secondary">{attachmentKey ? portName : port.type}</span>{" "}
                   {edge ? (
                     <span className="pf-badge pf-badge-inherited" data-state="inherited">
                       From node
@@ -226,14 +257,14 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
                 </div>
                 {edge ? (
                   <span className="wf-port-value" title={`Connected from ${edge.source}`}>
-                    Connected to {edge.source}
+                    Connected from {sourceLabel} · inherited from connected node
                   </span>
                 ) : attachmentKey ? (
                   <input
                     className="input"
-                    style={{ padding: "2px 6px", fontSize: 11 }}
-                    placeholder={`${attachmentKey} file path`}
-                    aria-label={`${portName} path`}
+                    style={{ padding: "2px 6px", fontSize: 11.5 }}
+                    placeholder={`${label} file path`}
+                    aria-label={`${label} file path`}
                     value={String(params[attachmentKey] || "")}
                     onChange={(e) => updateParams({ ...params, [attachmentKey]: e.target.value || undefined })}
                   />
@@ -243,7 +274,8 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
                 <button
                   type="button"
                   className="btn btn-quiet btn-sm"
-                  title={`Disconnect ${portName}`}
+                  title={`Disconnect ${label}`}
+                  aria-label={`Disconnect ${label}`}
                   onClick={() => store.removeEdgesByTargetPort(node.id, portName)}
                 >
                   ×
@@ -288,7 +320,7 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
           </div>
 
           {detailQuery.isLoading ? <p className="muted">Loading model parameters…</p> : null}
-          {detailQuery.error ? <p className="error-text">Model detail failed: {String(detailQuery.error)}</p> : null}
+          {detailQuery.error ? <p className="error-text" role="alert">{formatApiError(detailQuery.error, "Could not load model parameters.")}</p> : null}
 
           {schema ? (
             <ParameterForm
@@ -312,8 +344,11 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
           ) : null}
 
           <div className="field">
-            <label className="field-label">Prompt override (prompt param)</label>
+            <label className="field-label" htmlFor={`inspector-prompt-${node.id}`}>
+              Prompt{connectedPortNames.has("prompt") ? " · inherited from connected node" : ""}
+            </label>
             <textarea
+              id={`inspector-prompt-${node.id}`}
               className="input"
               data-testid="inspector-prompt-textarea"
               rows={2}
@@ -351,7 +386,7 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
             <button
               type="button"
               className="btn btn-secondary btn-sm"
-              data-testid="inspector-open-pose"
+              data-testid="inspector-open-pose-media"
               disabled={!poseModelType}
               onClick={() => setPoseOpen(true)}
             >
@@ -363,21 +398,24 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
 
       {nodeType.startsWith("input_") ? (
         <div className="field" style={{ marginTop: 8 }}>
-          <label className="field-label">File path</label>
-          <input
-            className="input"
-            data-testid="inspector-path-input"
-            value={String(params.path || "")}
-            onChange={(e) => updateParams({ ...params, path: e.target.value })}
-          />
           <button
             type="button"
-            className="btn btn-quiet btn-sm"
-            style={{ marginTop: 4 }}
+            className="btn btn-secondary btn-sm"
             onClick={() => setPickerOpen(true)}
           >
             Choose from Media Center
           </button>
+          <label className="field-label" htmlFor={`inspector-path-${node.id}`} style={{ marginTop: 8 }}>
+            Or enter a file path
+          </label>
+          <input
+            id={`inspector-path-${node.id}`}
+            className="input"
+            data-testid="inspector-path-input"
+            placeholder="Path to a media file"
+            value={String(params.path || "")}
+            onChange={(e) => updateParams({ ...params, path: e.target.value })}
+          />
         </div>
       ) : null}
 
@@ -412,11 +450,26 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
           type="button"
           className="btn btn-danger btn-sm"
           data-testid="inspector-delete-node"
-          onClick={() => store.removeSelectedNodes([node.id])}
+          onClick={() => setConfirmDelete(true)}
         >
           Delete node
         </button>
       </div>
+
+      {confirmDelete ? (
+        <ConfirmDialog
+          title="Delete this node?"
+          description={`Remove "${node.data.title}" and its connections from the workflow?`}
+          confirmLabel="Delete node"
+          cancelLabel="Keep node"
+          danger
+          onConfirm={() => {
+            setConfirmDelete(false);
+            store.removeSelectedNodes([node.id]);
+          }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      ) : null}
 
       {poseOpen && poseModelType ? (
         <Suspense fallback={<div className="pose-modal-backdrop"><div className="card pose-loading">Loading 3D engine…</div></div>}>

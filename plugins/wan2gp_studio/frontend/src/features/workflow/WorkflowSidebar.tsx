@@ -5,6 +5,7 @@ import type {
   GraphTemplateEntry,
   GraphWorkflowSummary,
 } from "../../api/graphs";
+import { formatApiError } from "../../utils/format";
 
 export interface WorkflowSidebarProps {
   search: string;
@@ -18,6 +19,7 @@ export interface WorkflowSidebarProps {
   onAddNode: (info: GraphNodeTypeInfo) => void;
   onSaveBlock: () => void;
   onInsertBlock: (block: GraphBlockEntry) => void;
+  onRenameBlock: (block: GraphBlockEntry) => void;
   onDeleteBlock: (blockId: string) => void;
   onLoadTemplate: (template: GraphTemplateEntry) => void;
   onOpenTemplates: () => void;
@@ -37,6 +39,7 @@ export function WorkflowSidebar({
   onAddNode,
   onSaveBlock,
   onInsertBlock,
+  onRenameBlock,
   onDeleteBlock,
   onLoadTemplate,
   onOpenTemplates,
@@ -68,8 +71,8 @@ export function WorkflowSidebar({
             <small>{info.type}</small>
           </button>
         ))}
-        {catalogLoading ? <p className="muted">Loading catalog…</p> : null}
-        {catalogError ? <p className="error-text">Catalog failed: {String(catalogError)}</p> : null}
+        {catalogLoading ? <p className="muted">Loading node types…</p> : null}
+        {catalogError ? <p className="error-text" role="alert">{formatApiError(catalogError, "Could not load node types.")}</p> : null}
       </div>
 
       <div className="wf-section-title">Reusable blocks</div>
@@ -91,13 +94,25 @@ export function WorkflowSidebar({
             <button
               type="button"
               className="btn btn-quiet btn-sm"
-              title="Delete block"
+              data-testid={`block-rename-${block.id}`}
+              title={`Rename reusable block "${block.name}"`}
+              aria-label={`Rename reusable block ${block.name}`}
+              onClick={() => onRenameBlock(block)}
+            >
+              ✎
+            </button>
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              title={`Delete reusable block "${block.name}"`}
+              aria-label={`Delete reusable block ${block.name}`}
               onClick={() => onDeleteBlock(block.id)}
             >
               ×
             </button>
           </div>
         ))}
+        {!blocks.length ? <span className="muted wf-sidebar-empty">Save a selection to reuse it as a block.</span> : null}
       </div>
 
       <div className="wf-section-title">Templates</div>
@@ -111,11 +126,12 @@ export function WorkflowSidebar({
             type="button"
             className="btn btn-quiet btn-sm wf-template-btn"
             style={{ textAlign: "left" }}
-            title={template.ready === false ? (template.missing ?? []).join("; ") : template.description}
+            title={template.ready === false ? ((template.missing ?? []).join("; ") || "Some models are not installed") : template.description}
             data-template-id={template.id}
             onClick={() => onLoadTemplate(template)}
           >
             {template.name}
+            {template.ready === false ? <small className="wf-template-btn-state"> · Not ready</small> : null}
           </button>
         ))}
       </div>
@@ -127,12 +143,12 @@ export function WorkflowSidebar({
             <button type="button" className="btn btn-quiet btn-sm" onClick={() => onOpenWorkflow(item.slug)}>
               {item.name}
             </button>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onDeleteWorkflow(item.slug)}>
+            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onDeleteWorkflow(item.slug)} title={`Delete workflow "${item.name}"`} aria-label={`Delete workflow ${item.name}`}>
               ×
             </button>
           </div>
         ))}
-        {!workflows.length ? <span className="muted" style={{ fontSize: 11 }}>No saved workflows yet</span> : null}
+        {!workflows.length ? <span className="muted wf-sidebar-empty">No saved workflows yet. Save one to find it here.</span> : null}
       </div>
     </aside>
   );

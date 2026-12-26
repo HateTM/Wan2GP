@@ -2,8 +2,19 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getApiBase } from "../../api/client";
 import { getEnvironment, getHealth, getLicenses } from "../../api/system";
+import { formatApiError } from "../../utils/format";
 import "../views.css";
 import { pluginStateLabel, sessionLabel } from "../system/statusLabels";
+
+const INTEGRATION_LABELS: Record<string, string> = {
+  L1: "L1 · Tab link",
+  L2: "L2 · Supported interfaces",
+  L3: "L3 · Bundled code",
+};
+
+function integrationLabel(level: string): string {
+  return INTEGRATION_LABELS[level] || level;
+}
 
 export function SettingsView() {
   const environment = useQuery({ queryKey: ["system", "environment"], queryFn: getEnvironment });
@@ -35,6 +46,13 @@ export function SettingsView() {
 
   return (
     <div className="page-stack" data-testid="settings-view">
+      <div className="gen-page-head">
+        <div>
+          <h2>Settings</h2>
+          <p className="muted">Plugin versions, interface links, licenses and the integration registry for installed plugins.</p>
+        </div>
+      </div>
+
       <div className="cards-grid">
         <section className="card" data-testid="settings-versions-card">
           <h3>Versions &amp; runtime</h3>
@@ -51,10 +69,14 @@ export function SettingsView() {
         </section>
 
         <section className="card" data-testid="settings-api-card">
-          <h3>API base URL</h3>
-          <p className="muted" style={{ fontSize: 12 }}>Base address used by this Cockpit tab.</p>
-          <p style={{ marginBottom: 4 }}><code data-testid="settings-api-base">{getApiBase()}</code></p>
-          <p><code className="muted" data-testid="settings-api-url">{fullApiUrl}</code></p>
+          <h3>Advanced diagnostics</h3>
+          <p className="muted" style={{ fontSize: 12 }}>Technical endpoints used by this Cockpit tab when WanGP is mounted under a reverse proxy.</p>
+          <dl className="kv">
+            <dt>API base URL</dt>
+            <dd><code data-testid="settings-api-base">{getApiBase()}</code></dd>
+            <dt>Resolved URL</dt>
+            <dd><code className="muted" data-testid="settings-api-url">{fullApiUrl}</code></dd>
+          </dl>
         </section>
 
         <section className="card" data-testid="settings-links-card">
@@ -63,9 +85,9 @@ export function SettingsView() {
             {embedded ? "Cockpit is embedded in the WanGP tab." : "Cockpit is open in a standalone tab."}
           </p>
           <div className="vw-btn-row">
-            <a className="btn btn-secondary btn-sm" href="/" target="_blank" rel="noopener noreferrer" data-testid="settings-open-wangp">Open WanGP UI (/)</a>
+            <a className="btn btn-secondary btn-sm" href="/" target="_blank" rel="noopener noreferrer" data-testid="settings-open-wangp">Open WanGP UI</a>
             <a className="btn btn-secondary btn-sm" href={studioHref} target="_blank" rel="noopener noreferrer" data-testid="settings-open-studio-tab">
-              Open Cockpit standalone in new tab
+              Open Cockpit standalone
             </a>
             <button
               type="button"
@@ -106,18 +128,24 @@ export function SettingsView() {
 
       <section className="card vw-table-wrap" data-testid="settings-registry-card">
         <h3>Integration registry</h3>
+        <p className="muted" style={{ fontSize: 12 }}>
+          Integration level describes how a plugin connects to WanGP; the capabilities column lists interfaces it exposes.
+        </p>
         <details>
-          <summary>Integration levels</summary>
-          <p>L1 opens the plugin’s WanGP tab.</p>
-          <p>L2 uses the plugin’s supported interfaces within WanGP.</p>
-          <p>L3 includes code that the plugin license allows Cockpit to redistribute.</p>
+          <summary>Integration levels explained</summary>
+          <p><strong>{integrationLabel("L1")}</strong> — opens the plugin’s WanGP tab.</p>
+          <p><strong>{integrationLabel("L2")}</strong> — uses the plugin’s supported interfaces within WanGP.</p>
+          <p><strong>{integrationLabel("L3")}</strong> — includes code that the plugin license allows Cockpit to redistribute.</p>
         </details>
         {environment.isLoading ? <p className="muted">Loading environment…</p> : null}
+        {environment.error ? (
+          <p className="error-text" role="alert">{formatApiError(environment.error, "Could not load the integration registry.")}</p>
+        ) : null}
         <div className="vw-compact">
           {plugins.map((p) => (
             <details key={p.id}>
               <summary><strong>{p.id}</strong> · {pluginStateLabel(p.state)} · {p.version || "—"}</summary>
-              <p>{p.integration} · {p.license || "—"}</p>
+              <p>{integrationLabel(p.integration)} · {p.license || "—"}</p>
               <p>{p.capabilities?.join(", ") || "—"}</p>
             </details>
           ))}
@@ -127,7 +155,7 @@ export function SettingsView() {
             <tr>
               <th>Plugin</th>
               <th>State</th>
-              <th>Integration</th>
+              <th title="L1 opens the plugin's tab, L2 uses supported interfaces, L3 bundles compatible code">Integration</th>
               <th>Version</th>
               <th>Capabilities</th>
               <th>License</th>
@@ -145,7 +173,7 @@ export function SettingsView() {
                     {pluginStateLabel(p.state)}
                   </span>
                 </td>
-                <td><span className="vw-badge">{p.integration}</span></td>
+                <td><span className="vw-badge">{integrationLabel(p.integration)}</span></td>
                 <td className="muted">{p.version || "—"}</td>
                 <td>
                   {p.capabilities.length ? (

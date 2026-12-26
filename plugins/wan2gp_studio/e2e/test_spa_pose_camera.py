@@ -128,6 +128,7 @@ def test_pose_camera_stage3_end_to_end(pose_server_url, pose_browser):
         page.get_by_test_id("pose-joint-select").select_option("elbowL")
         page.get_by_test_id("pose-joint-x").fill("-75")
         expected_elbow = -75
+        page.get_by_test_id("pose-tab-camera").click()
         page.locator('[data-camera-preset="threeQuarter"]').click()
         page.get_by_test_id("pose-fov").fill("52")
 
@@ -156,10 +157,11 @@ def test_pose_camera_stage3_end_to_end(pose_server_url, pose_browser):
         # Reopen restores camera and joint angles from studio_pose_camera.
         page.get_by_test_id("open-pose-general").click()
         expect(page.get_by_test_id("pose-modal")).to_be_visible(timeout=20000)
+        expect(page.locator('[data-map-kind="pose"]')).to_have_attribute("aria-pressed", "true")
         page.get_by_test_id("pose-joint-select").select_option("elbowL")
         expect(page.get_by_test_id("pose-joint-x")).to_have_value(str(expected_elbow))
+        page.get_by_test_id("pose-tab-camera").click()
         expect(page.get_by_test_id("pose-fov")).to_have_value("52")
-        expect(page.locator('[data-map-kind="pose"]')).to_have_attribute("aria-pressed", "true")
         page.get_by_test_id("pose-close").click()
         expect(page.get_by_test_id("pose-modal")).to_be_hidden()
 

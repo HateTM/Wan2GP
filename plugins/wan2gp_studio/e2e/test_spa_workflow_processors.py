@@ -14,7 +14,7 @@ TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if TESTS_DIR not in sys.path:
     sys.path.insert(0, TESTS_DIR)
 
-from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url  # noqa: E402, F401 - pytest fixtures
+from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url, open_workflow_more  # noqa: E402, F401 - pytest fixtures
 
 
 def _stored_nodes(base_url: str, slug: str) -> list[dict]:
@@ -97,13 +97,14 @@ def test_postprocess_node_reads_processors_from_the_catalog(graph_server_url, gr
         scale.select_option("4")
         prompt.fill("a fox in the rain")
 
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         report = page.get_by_test_id("workflow-validation-report")
         expect(report).to_have_attribute("data-ok", "true", timeout=15000)
 
         # Saved params are the canonical processor id with its parameters.
         page.get_by_test_id("workflow-save").click()
-        expect(page.get_by_test_id("workflow-save")).to_be_enabled(timeout=15000)
+        expect(page.get_by_test_id("workflow-save")).to_be_disabled(timeout=15000)
         stored = {node["id"]: node["params"] for node in _stored_nodes(base_url, slug)}
         assert stored["up1"] == {"process_type": "spatial_upsampling", "method": "seedvr2", "parameters": {"multiplier": 4, "prompt": "a fox in the rain"}}
 
@@ -116,12 +117,13 @@ def test_postprocess_node_reads_processors_from_the_catalog(graph_server_url, gr
         expect(page.get_by_test_id("postprocess-processor-select")).to_have_value("lanczos")
         page.get_by_test_id("postprocess-source-path").fill("C:/clips/typed.mp4")
         page.get_by_test_id("workflow-save").click()
-        expect(page.get_by_test_id("workflow-save")).to_be_enabled(timeout=15000)
+        expect(page.get_by_test_id("workflow-save")).to_be_disabled(timeout=15000)
         added_params = next(node["params"] for node in _stored_nodes(base_url, slug) if node["id"].startswith("node_"))
         assert added_params == {
             "process_type": "spatial_upsampling", "method": "lanczos", "parameters": {"multiplier": 2}, "media_source": "C:/clips/typed.mp4",
         }
         page.get_by_test_id("inspector-delete-node").click()
+        page.get_by_role("dialog").get_by_role("button", name="Delete node").click()
         expect(added).to_have_count(0)
 
         # The run hands WanGP the serialized processor value with its parameters in the slot dictionary.
@@ -138,6 +140,7 @@ def test_postprocess_node_reads_processors_from_the_catalog(graph_server_url, gr
         up_node.locator(".wf-node-header").click()
         page.get_by_test_id("inspector-json-editor").fill(json.dumps({"process_type": "spatial_upsampling", "method": "nope", "parameters": {}}))
         page.get_by_role("button", name="Apply JSON").click()
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         expect(report).to_have_attribute("data-ok", "false", timeout=15000)
         expect(report).to_contain_text("unknown spatial_upsampling processor 'nope'")

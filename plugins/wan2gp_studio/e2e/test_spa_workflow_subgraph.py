@@ -11,7 +11,7 @@ for _p in (TESTS_DIR,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url  # noqa: E402, F401 - pytest fixtures
+from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url, open_workflow_more  # noqa: E402, F401 - pytest fixtures
 
 
 def _fixture_ir():
@@ -56,6 +56,7 @@ def test_collapse_macro_validate_recipe_and_expand(graph_server_url, graph_brows
         # Multi-select enh + gen (Control-click) and collapse into one macro node.
         page.locator('.react-flow__node[data-id="enh"]').click()
         page.locator('.react-flow__node[data-id="gen"]').click(modifiers=["Control"])
+        open_workflow_more(page)
         page.get_by_test_id("workflow-collapse-macro").click()
 
         macro_card = page.locator('.wf-node[data-node-type="subgraph"]')
@@ -72,6 +73,7 @@ def test_collapse_macro_validate_recipe_and_expand(graph_server_url, graph_brows
         expect(page.get_by_test_id("graph-inspector")).to_have_attribute("data-node-type", "subgraph")
         expect(page.get_by_test_id("macro-interface")).to_contain_text("prompt")
         expect(page.get_by_test_id("macro-inner-nodes")).to_contain_text("prompt_enhancer")
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         report = page.get_by_test_id("workflow-validation-report")
         expect(report).to_be_visible(timeout=15000)
@@ -95,6 +97,7 @@ def test_collapse_macro_validate_recipe_and_expand(graph_server_url, graph_brows
         expect(page.locator('.wf-node[data-node-type="subgraph"]')).to_have_count(0)
         expect(page.locator('.react-flow__node[data-id="enh"] .wf-node')).to_be_visible()
 
+        open_workflow_more(page)
         page.get_by_test_id("workflow-validate").click()
         expect(page.get_by_test_id("workflow-validation-report")).to_have_attribute("data-ok", "true", timeout=15000)
         assert page_errors == [], f"Page errors: {page_errors}"

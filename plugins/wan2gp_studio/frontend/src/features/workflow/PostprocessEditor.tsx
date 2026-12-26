@@ -323,7 +323,7 @@ function ParameterControl({ node, parameter, value, suppliedByInput, onChange, o
         {suppliedByInput ? (
           <span className="pf-badge pf-badge-inherited" data-state="inherited">From input</span>
         ) : parameter.required ? (
-          <span className="muted" style={{ fontSize: 10 }}>required</span>
+          <span className="pf-badge pf-badge-modified" data-state="required">Required</span>
         ) : null}
       </div>
       {body}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { CatalogModelEntry, GraphTemplateEntry } from "../../api/graphs";
 import { ALL_CATEGORIES, groupTemplates, matchesTemplate, templateModelNames, templateSummary } from "./workflowTemplates";
 
@@ -21,21 +21,54 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
     [templates, query, category],
   );
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const opener = document.activeElement;
+    dialog.showModal();
+    searchRef.current?.focus();
+    return () => {
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      "button:enabled, input:enabled, select:enabled, textarea:enabled, a[href], [tabindex]:not([tabindex='-1'])",
+    )).filter((control) => control.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+
   return (
-    <div className="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Start from a template" onClick={onClose}>
+    <dialog
+      ref={dialogRef}
+      className="lightbox-backdrop wf-template-backdrop"
+      aria-modal="true"
+      aria-label="Start from a template"
+      onCancel={onClose}
+      onKeyDown={cycleFocus}
+      onClick={onClose}
+    >
       <div className="wf-template-dialog card" onClick={(event) => event.stopPropagation()} data-testid="workflow-template-picker">
         <header className="lightbox-head">
           <h3>Start from a template</h3>
           <button type="button" className="btn btn-xs btn-quiet" onClick={onClose} aria-label="Close templates">✕</button>
         </header>
         <div className="wf-template-filters">
-          <div className="wf-template-tabs" role="tablist" aria-label="Template category">
+          <div className="wf-template-tabs" role="group" aria-label="Template category">
             {[{ category: ALL_CATEGORIES, label: "All" }, ...groups].map((group) => (
               <button
                 key={group.category}
                 type="button"
-                role="tab"
-                aria-selected={category === group.category}
+                aria-pressed={category === group.category}
                 className={`btn btn-sm ${category === group.category ? "btn-primary" : "btn-quiet"}`}
                 data-testid={`workflow-template-tab-${group.category}`}
                 onClick={() => setCategory(group.category)}
@@ -45,6 +78,7 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
             ))}
           </div>
           <input
+            ref={searchRef}
             className="input"
             type="search"
             placeholder="Search templates…"
@@ -90,12 +124,12 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
         </div>
         <footer className="lightbox-head">
           <span className="muted">
-            {visible.length} of {templates.length} templates · models are the ones installed in WanGP
+            Showing {visible.length} of {templates.length} templates · using models installed in WanGP
           </span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -103,13 +137,16 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
 export function WorkflowEmptyState({ onOpen, onAddNode }: { onOpen: () => void; onAddNode: () => void }) {
   return (
     <div className="wf-empty-state" data-testid="workflow-empty-state">
-      <p>Add a node or choose a template to start.</p>
-      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-add-node" onClick={onAddNode}>
-        Add node
-      </button>
-      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-templates" onClick={onOpen}>
-        Start from a template
-      </button>
+      <strong>Start a workflow</strong>
+      <p className="muted">Pick a ready-made template, or build one node at a time.</p>
+      <div className="wf-empty-actions">
+        <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-templates" onClick={onOpen}>
+          Start from a template
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-empty-add-node" onClick={onAddNode}>
+          Add a node
+        </button>
+      </div>
     </div>
   );
 }

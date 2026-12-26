@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import type { ChoiceItem } from "../../api/types";
+import { formatCount } from "../../utils/format";
 import {
   coerce,
   effectiveControl,
@@ -321,18 +322,53 @@ export function ParameterForm({
   showGroupControls = false,
 }: ParameterFormProps) {
   const unsupportedTokens = unsupportedItems.map((item) => item.token);
-  const [groupAction, setGroupAction] = useState<{ open: boolean } | null>(null);
   const statusOpts = { unsupportedKeys: unsupportedTokens, inheritedKeys };
   const modifiedTotal = schema.params.filter((param) => {
     const st = parameterStatus(settings, defaults, param, statusOpts);
     return st === "modified";
   }).length;
+  const [showModifiedOnly, setShowModifiedOnly] = useState(false);
+  const stateKey = `studio.params.groups.v1:${schema.groups.map((group) => group.id).join("|")}`;
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      if (typeof sessionStorage === "undefined") return {};
+      const raw = sessionStorage.getItem(stateKey);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(stateKey, JSON.stringify(openGroups));
+    } catch {
+      // Storage may be unavailable in private mode; open state then lives for this mount only.
+    }
+  }, [openGroups, stateKey]);
+
+  const setAllGroups = (open: boolean) => {
+    const next: Record<string, boolean> = {};
+    for (const group of schema.groups) next[group.id] = open;
+    setOpenGroups(next);
+  };
+
+  const visibleGroups = schema.groups
+    .map((group, index) => ({
+      group,
+      index,
+      modified: group.params.some((param) => parameterStatus(settings, defaults, param, statusOpts) === "modified"),
+    }))
+    .filter(({ group, modified }) => {
+      if (!showModifiedOnly) return true;
+      return modified || group.params.some((param) => parameterStatus(settings, defaults, param, statusOpts) === "modified");
+    });
 
   return (
     <div className="pf-form" data-testid="parameter-form">
       {showHeader ? (
         <div className="pf-form-toolbar">
-          <span className="muted">{schema.params.length} parameters · {modifiedTotal} modified</span>
+          <span className="muted">{formatCount(schema.params.length, "parameter")} · {modifiedTotal} modified</span>
           <button type="button" className="btn btn-quiet" data-action="reset-all" onClick={onResetAll}>
             Reset all to defaults
           </button>
@@ -343,7 +379,7 @@ export function ParameterForm({
         <div className="pf-unsupported-panel" data-testid="unsupported-panel">
           <div className="pf-unsupported-title">
             <span className="pf-badge pf-badge-unsupported">Not supported</span>
-            <span>{unsupportedItems.length} setting(s) are not declared by this model and stay in settings</span>
+            <span>{formatCount(unsupportedItems.length, "setting")} {unsupportedItems.length === 1 ? "is" : "are"} not declared by this model and stay in settings</span>
           </div>
           <ul className="pf-unsupported-list">
             {unsupportedItems.map((item) => (
@@ -363,27 +399,41 @@ export function ParameterForm({
       ) : null}
 
       {showGroupControls && schema.groups.length > 1 && (
-        <div className="pf-form-toolbar">
-          <button type="button" className="btn btn-quiet" onClick={() => setGroupAction({ open: false })}>Collapse groups</button>
-          <button type="button" className="btn btn-quiet" onClick={() => setGroupAction({ open: true })}>Expand groups</button>
+        <div className="pf-form-toolbar pf-group-toolbar">
+          <button type="button" className="btn btn-quiet" onClick={() => setAllGroups(false)}>Collapse groups</button>
+          <button type="button" className="btn btn-quiet" onClick={() => setAllGroups(true)}>Expand groups</button>
+          <label className="pf-filter-toggle">
+            <input
+              type="checkbox"
+              checked={showModifiedOnly}
+              onChange={(event) => setShowModifiedOnly(event.target.checked)}
+              data-testid="pf-modified-only"
+            />
+            Modified only ({modifiedTotal})
+          </label>
         </div>
       )}
-      {schema.groups.map((group) => {
-        const groupModified = group.params.some(
-          (param) => parameterStatus(settings, defaults, param, statusOpts) === "modified",
-        );
+      {visibleGroups.length === 0 ? (
+        <p className="muted pf-no-modified">No parameters differ from the model defaults. Clear “Modified only” to see everything.</p>
+      ) : null}
+      {visibleGroups.map(({ group, index, modified: groupModified }) => {
+        const groupOpen = openGroups[group.id] ?? (groupModified || index === 0);
+        const params = showModifiedOnly
+          ? group.params.filter((param) => parameterStatus(settings, defaults, param, statusOpts) === "modified")
+          : group.params;
         return (
           <ParameterGroupSection
             key={group.id}
             groupId={group.id}
-            groupAction={groupAction}
+            open={groupOpen}
+            onOpenChange={(open) => setOpenGroups((prev) => ({ ...prev, [group.id]: open }))}
             label={group.label}
             hint={group.hint}
             modified={groupModified}
             onReset={() => onResetGroup(group.id)}
           >
             <div className="pf-grid">
-              {group.params.map((descriptor) => {
+              {params.map((descriptor) => {
                 const value = getParameterValue(settings, defaults, descriptor);
                 const status = parameterStatus(settings, defaults, descriptor, statusOpts);
                 return (
@@ -406,10 +456,11 @@ export function ParameterForm({
   );
 }
 
-/** Controlled details element: starts open, but user collapses survive parent re-renders. */
+/** Controlled details element with per-model persisted open state. */
 function ParameterGroupSection({
   groupId,
-  groupAction,
+  open,
+  onOpenChange,
   label,
   hint,
   modified,
@@ -417,20 +468,17 @@ function ParameterGroupSection({
   children,
 }: {
   groupId: string;
-  groupAction: { open: boolean } | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   label: string;
   hint?: string;
   modified: boolean;
   onReset: () => void;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (groupAction) setOpen(groupAction.open);
-  }, [groupAction]);
   return (
     <div className="pf-group" data-group={groupId}>
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <details open={open} onToggle={(e) => onOpenChange(e.currentTarget.open)}>
         <summary className="pf-group-summary">
           <span className="pf-group-title">{label}</span>
           <span className="pf-group-hint">{hint}</span>

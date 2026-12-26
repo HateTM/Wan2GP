@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { uploadMediaFile } from "../../api/media";
+import { formatApiError, formatBytes } from "../../utils/format";
 import { UploadQueue, type UploadItem } from "./uploadQueue";
 
 export interface UploadCenterProps {
@@ -73,14 +74,14 @@ export function UploadCenter({ onDrained, queueRef }: UploadCenterProps) {
           <li key={item.id} className={`upload-row upload-${item.status}`} data-upload-id={item.id} data-upload-status={item.status} data-testid="upload-row">
             <div className="upload-row-info">
               <strong title={item.name}>{item.name}</strong>
-              <span className="muted">{(item.size / 1024).toFixed(0)} KiB</span>
+              <span className="muted">{formatBytes(item.size)}</span>
             </div>
             <div className="upload-progress" role="progressbar" aria-label="Upload progress" aria-valuenow={item.progress} aria-valuemin={0} aria-valuemax={100}>
               <div className="upload-progress-fill" style={{ width: `${item.progress}%` }} />
             </div>
             <div className="upload-row-meta">
               <span className="upload-status-text" data-upload-progress={item.progress}>
-                {item.status === "uploading" ? `Uploading ${item.progress}%` : item.error ? item.error : STATUS_TEXT[item.status]}
+                {item.status === "uploading" ? `Uploading ${item.progress}%` : item.error ? formatApiError(item.error, "Upload failed.") : STATUS_TEXT[item.status]}
               </span>
               <span className="upload-row-buttons">
                 {(item.status === "uploading" || item.status === "pending") ? (

@@ -1,8 +1,9 @@
 import { Sparkline, useLiveTelemetry, useTelemetryHistory } from "./telemetryLive";
+import { formatBytes } from "../../utils/format";
 import "../views.css";
 
 function fmtPct(value: number | undefined): string {
-  return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)}%` : "unavailable";
+  return typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(1)}%` : "Not reported";
 }
 
 export function ResourcesView() {
@@ -16,11 +17,11 @@ export function ResourcesView() {
 
   return (
     <div className="page-stack" data-testid="resources-view">
-      <div className="vw-toolbar">
-        <h2 style={{ margin: 0, fontSize: 17 }}>Resource Center</h2>
-        <span className="muted" style={{ fontSize: 12 }}>
-          Updates every 2 s while this screen is open and the tab is visible
-        </span>
+      <div className="gen-page-head">
+        <div>
+          <h2>Resource Center</h2>
+          <p className="muted">Live CPU, memory and GPU load · updates while this screen is visible.</p>
+        </div>
         {snap?.timestamp ? (
           <span className="muted" style={{ fontSize: 12 }} data-testid="resources-updated-at">
             Updated {new Date(snap.timestamp * 1000).toLocaleTimeString()}
@@ -33,7 +34,6 @@ export function ResourcesView() {
           <h3>CPU</h3>
           <div className="vw-metric-value" data-testid="resource-cpu-value">{fmtPct(sys?.cpu_percent)}</div>
           <Sparkline values={history.map((p) => p.cpu)} color="#7c9cff" />
-          <small className="muted">{history.length} {history.length === 1 ? "sample" : "samples"} buffered (max 60)</small>
         </section>
 
         <section className="card" data-testid="resource-ram">
@@ -41,8 +41,8 @@ export function ResourcesView() {
           <div className="vw-metric-value" data-testid="resource-ram-value">{fmtPct(sys?.ram_percent)}</div>
           <small className="muted">
             {sys?.ram_used_mb !== undefined && sys?.ram_total_mb !== undefined
-              ? `${Math.round(sys.ram_used_mb)} / ${Math.round(sys.ram_total_mb)} MB`
-              : "Memory size unavailable"}
+              ? `${formatBytes(sys.ram_used_mb * 1024 * 1024)} of ${formatBytes(sys.ram_total_mb * 1024 * 1024)}`
+              : "Memory size not reported"}
           </small>
           <Sparkline values={history.map((p) => p.ram)} color="#3fcf9b" />
         </section>
@@ -54,13 +54,13 @@ export function ResourcesView() {
               <div className="vw-metric-value" data-testid="resource-vram-value">{fmtPct(gpu?.vram_percent)}</div>
               <small className="muted">
                 {gpu?.vram_used_mb !== undefined && gpu?.vram_total_mb !== undefined
-                  ? `${Math.round(gpu.vram_used_mb)} / ${Math.round(gpu.vram_total_mb)} MiB`
-                  : "VRAM size unavailable"}
+                  ? `${formatBytes(gpu.vram_used_mb * 1024 * 1024)} of ${formatBytes(gpu.vram_total_mb * 1024 * 1024)}`
+                  : "VRAM size not reported"}
               </small>
               <Sparkline values={history.map((p) => p.vram)} color="#e0a95f" />
             </>
           ) : (
-            <span className="vw-badge vw-muted-badge" data-testid="resource-vram-unavailable">unavailable</span>
+            <span className="vw-badge vw-muted-badge" data-testid="resource-vram-unavailable">Not available</span>
           )}
         </section>
 
@@ -73,7 +73,7 @@ export function ResourcesView() {
               <Sparkline values={history.map((p) => p.gpu)} color="#c07cff" />
             </>
           ) : (
-            <span className="vw-badge vw-muted-badge" data-testid="resource-gpu-unavailable">unavailable</span>
+            <span className="vw-badge vw-muted-badge" data-testid="resource-gpu-unavailable">Not available</span>
           )}
         </section>
 
@@ -86,8 +86,8 @@ export function ResourcesView() {
             </>
           ) : (
             <div data-testid="resource-temp-unavailable">
-              <span className="vw-badge vw-muted-badge">unavailable</span>
-              <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>NVML temperature reading is not exposed by this host.</p>
+              <span className="vw-badge vw-muted-badge">Not reported</span>
+              <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>No temperature sensor reported.</p>
             </div>
           )}
         </section>

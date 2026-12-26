@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { saveGraphBlock } from "../../api/graphs";
+import { ConfirmDialog } from "../../components/ModalDialog";
+import { formatApiError, formatCount } from "../../utils/format";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore } from "./graphStore";
 import type { PortsResolver, StudioFlowNode } from "./reactFlowAdapter";
@@ -33,6 +35,7 @@ export function SubgraphInspector({
   const [newKey, setNewKey] = useState("");
   const [newValue, setNewValue] = useState("");
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const updateParams = (next: Record<string, unknown>) => {
     graphStore.getState().updateNodeParams(node.id, next);
@@ -44,9 +47,9 @@ export function SubgraphInspector({
     try {
       const block = await saveGraphBlock(sub.graph, node.data.title, sub.interface);
       await queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] });
-      jobsStore.getState().pushToast("success", `Recipe '${block.name}' saved — insert it from Reusable blocks`);
+      jobsStore.getState().pushToast("success", `Saved recipe "${block.name}". Find it under Reusable blocks.`);
     } catch (error) {
-      jobsStore.getState().pushToast("error", `Recipe save failed: ${String(error)}`);
+      jobsStore.getState().pushToast("error", formatApiError(error, "Could not save the recipe."));
     } finally {
       setSaving(false);
     }
@@ -86,13 +89,13 @@ export function SubgraphInspector({
       </label>
 
       <div className="wf-node-meta" data-testid="macro-node-count">
-        Embedded subgraph · {macroNodeCount(params)} node(s) — expands on validation and run.
+        Embedded macro · {formatCount(macroNodeCount(params), "node")} — expands when you validate or run.
       </div>
 
       <div className="wf-section-title">Macro interface</div>
       <div className="wf-port-list" data-testid="macro-interface">
         {!(sub?.interface.inputs.length || sub?.interface.outputs.length) ? (
-          <div className="muted" style={{ fontSize: 11 }}>No exposed ports — self-contained chain</div>
+          <div className="muted" style={{ fontSize: 11.5 }}>No exposed inputs or outputs — this macro runs as one self-contained chain.</div>
         ) : null}
         {(sub?.interface.inputs || []).map((p) => (
           <div className="wf-port-item" key={`in-${p.name}`} data-port={p.name}>
@@ -109,14 +112,14 @@ export function SubgraphInspector({
       <div className="wf-section-title">Inner nodes</div>
       <div className="wf-port-list" data-testid="macro-inner-nodes">
         {innerNodes.map((n) => (
-          <div key={n.id} className="muted" style={{ fontSize: 11 }} data-inner-id={n.id}>
-            {n.title} · <code>{n.type}</code>
+          <div key={n.id} className="muted" style={{ fontSize: 11.5 }} data-inner-id={n.id}>
+            {n.title} <span className="pf-mono-secondary">{n.type}</span>
           </div>
         ))}
       </div>
 
       <div className="wf-section-title">Parameter overrides</div>
-      <div data-testid="macro-overrides" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11 }}>
+      <div data-testid="macro-overrides" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11.5 }}>
         {Object.entries(overrides).map(([key, value]) => (
           <div key={key} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
             <span><code>{key}</code> = {String(value)}</span>
@@ -137,7 +140,7 @@ export function SubgraphInspector({
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           <input
             className="input"
-            style={{ flex: "1 1 110px", fontSize: 11, padding: "2px 6px" }}
+            style={{ flex: "1 1 110px", fontSize: 11.5, padding: "2px 6px" }}
             placeholder="innerId.param (e.g. gen.prompt)"
             aria-label="Override parameter key"
             value={newKey}
@@ -145,7 +148,7 @@ export function SubgraphInspector({
           />
           <input
             className="input"
-            style={{ flex: "1 1 90px", fontSize: 11, padding: "2px 6px" }}
+            style={{ flex: "1 1 90px", fontSize: 11.5, padding: "2px 6px" }}
             placeholder="Value"
             aria-label="Override parameter value"
             value={newValue}
@@ -204,11 +207,26 @@ export function SubgraphInspector({
           type="button"
           className="btn btn-danger btn-sm"
           data-testid="inspector-delete-node"
-          onClick={() => graphStore.getState().removeSelectedNodes([node.id])}
+          onClick={() => setConfirmDelete(true)}
         >
           Delete node
         </button>
       </div>
+
+      {confirmDelete ? (
+        <ConfirmDialog
+          title="Delete this macro?"
+          description={`Remove "${node.data.title}" from the workflow? Inner nodes stay inside the reusable recipe if you saved it.`}
+          confirmLabel="Delete node"
+          cancelLabel="Keep node"
+          danger
+          onConfirm={() => {
+            setConfirmDelete(false);
+            graphStore.getState().removeSelectedNodes([node.id]);
+          }}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      ) : null}
     </div>
   );
 }

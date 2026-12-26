@@ -45,7 +45,7 @@
 .pf-group-summary::before {
   content: "▸";
   color: var(--muted);
-  font-size: 11px;
+  font-size: 11.5px;
   transition: transform 0.15s ease;
 }
 
@@ -67,13 +67,13 @@
 .pf-reset-group {
   position: absolute;
   right: 12px;
-  top: 6px;
-  min-height: 24px;
+  top: 4px;
+  min-height: 28px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--muted);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 11.5px;
   padding: 3px 8px;
   cursor: pointer;
 }
@@ -129,7 +129,7 @@
   align-items: center;
   padding: 1px 7px;
   border-radius: 10px;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
   border: 1px solid transparent;
   white-space: nowrap;
@@ -155,12 +155,13 @@
 
 .pf-reset {
   margin-left: auto;
+  min-height: 28px;
   background: transparent;
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 11.5px;
   border-radius: 6px;
-  padding: 1px 7px;
+  padding: 2px 8px;
   cursor: pointer;
 }
 
@@ -205,9 +206,11 @@
 .pf-number:focus,
 .pf-text:focus,
 .pf-select:focus,
-.pf-textarea:focus {
-  outline: none;
+.pf-textarea:focus,
+.pf-color:focus {
   border-color: var(--accent);
+  outline: 2px solid var(--accent-2);
+  outline-offset: 1px;
 }
 
 .pf-number:disabled,
@@ -233,7 +236,7 @@
 
 .pf-error {
   margin: 0;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--red);
 }
 
@@ -326,6 +329,11 @@
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
   background: var(--panel-3);
   border: 1px solid var(--line);
   color: var(--text);
@@ -334,6 +342,7 @@
   font-size: 12px;
   cursor: pointer;
   font-family: var(--font-ui);
+  text-decoration: none;
 }
 
 .btn:hover:not(:disabled) {
@@ -349,7 +358,138 @@
   background: var(--panel-2);
 }
 
+.btn-secondary {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.btn-link {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-2);
+  padding-inline: 4px;
+}
+
+.btn-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.btn-sm {
+  min-height: 32px;
+  padding: 5px 10px;
+}
+
 .btn-xs {
+  min-height: 28px;
   padding: 2px 8px;
-  font-size: 11px;
+  font-size: 11.5px;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d9e2f3;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.chip-action {
+  cursor: pointer;
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+
+.chip-action:hover {
+  border-color: var(--accent-2);
+  color: #d5c9ff;
+}
+
+.chip-muted {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.pf-mono-secondary {
+  font-family: var(--font-code);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.empty-state {
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.pf-color {
+  width: 56px;
+  height: 32px;
+  padding: 2px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.pf-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pf-group-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pf-no-modified {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .btn-sm,
+  .btn-xs,
+  .pf-reset,
+  .pf-reset-group,
+  .chip-action,
+  .filter-chip,
+  .preview-tab,
+  .context-help-btn,
+  .media-dock-dismiss,
+  .checkbox-label,
+  .pf-filter-toggle {
+    min-height: 44px;
+  }
 }

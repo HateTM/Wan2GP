@@ -6,7 +6,7 @@ test can tell which nodes ran and which took their output from an earlier run.
 import httpx
 from playwright.sync_api import expect
 
-from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url  # noqa: E402, F401 - pytest fixtures
+from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url, open_workflow_more  # noqa: E402, F401 - pytest fixtures
 
 SETTLED = "([previous, status]) => { const el = document.querySelector('[data-testid=\"graph-run-status\"]'); return Boolean(el) && el.getAttribute('data-run-id') !== previous && el.getAttribute('data-status') === status; }"
 
@@ -50,8 +50,10 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
             return page.locator(f'.react-flow__node[data-id="{node_id}"] .wf-node')
 
         run_status = page.get_by_test_id("graph-run-status")
+        open_workflow_more(page)
         reuse_toggle = page.get_by_test_id("workflow-reuse-cached")
         expect(reuse_toggle).not_to_be_checked()
+        page.get_by_test_id("workflow-more").locator("summary").click()
 
         def wait_for_run(previous: str, status: str = "completed"):
             page.wait_for_function(SETTLED, arg=[previous, status], timeout=45000)
@@ -68,7 +70,9 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
         expect(page.get_by_test_id("workflow-retry-failed")).to_be_disabled()
 
         # 2. With reuse on, the server reports which nodes a run would take from their earlier run.
+        open_workflow_more(page)
         reuse_toggle.check()
+        page.get_by_test_id("workflow-more").locator("summary").click()
         for node_id in ("prompt1", "gen1", "gen2", "up1"):
             expect(node(node_id)).to_have_attribute("data-node-cached", "true", timeout=15000)
         expect(node("gen1").locator(".wf-badge-cached")).to_have_text("cached")
@@ -100,6 +104,7 @@ def test_reuse_cached_outputs_run_up_to_and_retry(graph_server_url, graph_browse
         run_to("failed")
         expect(node("gen1")).to_have_attribute("data-node-status", "reused")
         expect(node("gen2")).to_have_attribute("data-node-status", "error")
+        open_workflow_more(page)
         retry = page.get_by_test_id("workflow-retry-failed")
         expect(retry).to_be_enabled()
         page.get_by_test_id("inspector-prompt-textarea").fill("second stage fixed")

@@ -265,6 +265,20 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"graph": flat, "node_count": len(flat["nodes"]), "edge_count": len(flat["edges"])}
 
+    @app.patch("/api/graph/blocks/{block_id}")
+    async def graph_blocks_rename(block_id: str, request: Request):
+        payload = await request.json()
+        name = payload.get("name") if isinstance(payload, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            raise HTTPException(status_code=400, detail="Request body must include a non-empty 'name'.")
+        try:
+            block = rt.block_store.rename(block_id, name)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if block is None:
+            raise HTTPException(status_code=404, detail=f"Block '{block_id}' not found.")
+        return block
+
     @app.delete("/api/graph/blocks/{block_id}")
     def graph_blocks_delete(block_id: str):
         try:
