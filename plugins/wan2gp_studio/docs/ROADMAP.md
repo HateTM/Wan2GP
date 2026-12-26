@@ -15,7 +15,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 - **High-priority gaps addressed first**:
   1. Model-aware dynamic generator ports (so switching models immediately reflects real WanGP input/output capabilities).
   2. Honest, lossless ComfyUI workflow import/export backed by a declarative mapping registry and real-world regression corpus.
-  3. Dynamic discovery of WanGP postprocessors/preprocessors and resilient long-graph execution (step memoization, retry-from-failed, run-to-node). Discovery shipped in `WF-005`; resilient execution is `WF-006`.
+  3. Dynamic discovery of WanGP postprocessors/preprocessors and resilient long-graph execution (step memoization, retry-from-failed, run-to-node). Discovery shipped in `WF-005`, resilient execution in `WF-006`.
 
 ---
 
@@ -103,20 +103,35 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
   - Opt-in [`test_graph_processors_live.py`](../tests/test_graph_processors_live.py) — `WAN2GP_STUDIO_LIVE_PROCESSORS=1` reads the real WanGP registries in a subprocess (21 video / 13 image / 4 audio processors with the built-in handlers; stages equal `postprocessing.catalog`, every guide preprocessor is one `get_preprocessor` handles).
   - Vitest [`postprocessParams.test.ts`](../frontend/src/features/workflow/postprocessParams.test.ts) (25 tests) and Playwright [`e2e/test_spa_workflow_processors.py`](../e2e/test_spa_workflow_processors.py) (catalog-driven selectors, legacy decoding, canonical params saved through the API, run dispatch `seedvr2*4`, server-side rejection of an unknown processor) — the same fixture as pytest.
 
+### `WF-006` — Step Memoization, Retry from Failed Node & Run Up to This Node
+**Status**: Done & verified (unit + Vitest + Playwright E2E)
+
+- **Content hashes** — new [`graph/cache.py`](../graph/cache.py) on the ancestry helpers of [`graph/scope.py`](../graph/scope.py):
+  - `H(node) = digest(node_type, enabled, normalized_params, upstream_hashes)`. Normalized params are what the executor acts on: the WanGP task settings of a generation node (`build_task_settings`, so `steps: "30"` and `num_inference_steps: 30` hash alike), the canonical processor and parameters of a `postprocess` node (`resolve_postprocess`: legacy `lanczos2` ≡ `lanczos` × 2), the resolved file of an input node, the coerced numbers of ffmpeg nodes. Titles, positions and UI-only params are ignored.
+  - Upstream hashes are `(source port, target port, H(source))` sorted by target port: ports are keyed by name, but the order of the values reaching one port is meaningful (`ffmpeg_concat`, variadic `image_refs`). A placeholder in the params (`{{style}}`, `$name`) adds the node declaring the variable, even without an edge.
+  - Typed and wired files are identified by path, size and mtime, so replacing a file at the same path invalidates the cache.
+  - **Random seeds**: a node with `seed < 0` (or a non-numeric seed) is *volatile* and never reused on its own. Everything it feeds runs again too, because each output also records a signature of its exact input values and is reused only when hash and signature both match.
+- **Persistence**: every run record keeps `node_outputs` (hash, input signature, port values, files with fingerprints, declared variables) in memory and in `studio_runs.json` — the record schema now lives in [`graph/run_record.py`](../graph/run_record.py), extracted from `runner.py`. The cache index spans all runs, newest first, through the runner's `history_provider`, so outputs survive restarts.
+- **Executor** ([`graph/executor.py`](../graph/executor.py)): `reuse=OutputReuse(…)` takes a matching output instead of running (node state `reused`, variables re-declared, the entry copied into the run's own checkpoint); `scope=` limits the run (other nodes report `excluded`; validation and preflight cover the scope only). ffmpeg outputs are content-addressed (`<node>_<hash>_trim.mp4`) and published atomically by [`graph/media_ops.py`](../graph/media_ops.py).
+- **Run actions**: `GraphRunner.start_run(…, reuse_cached=, up_to=)`, `retry_run(run_id, graph?, inputs?)` (continues a failed or cancelled run with the outputs it completed, random ones included; an edited node simply runs), `cache_report(graph)`.
+- **API**: `POST /api/graph/runs` gains `reuse_cached` and `up_to`; `POST /api/graph/runs/{run_id}/retry`; `POST /api/graph/cache/check`. Snapshots expose `node_outputs`, `node_hashes`, `reused`, `up_to`, `retry_of`, `failed_node`; run errors map to HTTP in one place (`graph_run_errors`).
+- **Frontend**: toolbar toggle **Reuse cached outputs** (opt-in, remembered in `localStorage`) and **Retry from failed node**; **Run up to this node** in the node context menu ([`WorkflowNodeMenu.tsx`](../frontend/src/features/workflow/WorkflowNodeMenu.tsx)) and in the inspector; node badges `cached` / `reused` / `not run`. Run handling moved out of `WorkflowView.tsx` (525 → 501 lines) into the hook [`useWorkflowRuns.ts`](../frontend/src/features/workflow/useWorkflowRuns.ts) over the pure logic of [`workflowCache.ts`](../frontend/src/features/workflow/workflowCache.ts).
+- **Tests**: [`test_graph_cache.py`](../tests/test_graph_cache.py) (18: hash stability and sensitivity, canonical postprocess hashing, edge order, variable dependencies, file fingerprints, volatility, signatures, entries, reuse plan, scope) and [`test_graph_resume.py`](../tests/test_graph_resume.py) (13: executor reuse / edited node / random seed / missing files / variables, run-up-to, content-addressed media outputs, runner reuse / retry / run-up-to / persisted history, HTTP API); Vitest [`workflowCache.test.ts`](../frontend/src/features/workflow/workflowCache.test.ts) (7); Playwright [`e2e/test_spa_workflow_cache.py`](../e2e/test_spa_workflow_cache.py).
+
 ---
 
-## 3. Verification Baseline (2026-12-26, after `WF-005`)
+## 3. Verification Baseline (2026-12-26, after `WF-006`)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit, IR, API, ComfyUI corpus & processor catalog | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 170 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
-| Browser E2E (Workflow + 3D Pose Camera + processor catalog in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py -q` | 4 passed, 0 failed |
-| Combined Python suite | the two commands above in one `pytest` run | **174 passed, 5 skipped, 0 failed** |
-| Every browser E2E module (all 8 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 11 passed, 0 failed |
+| Backend unit, IR, API, ComfyUI corpus, processor catalog & step memoization | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 201 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
+| Browser E2E (Workflow + 3D Pose Camera + processor catalog + step memoization in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py plugins/wan2gp_studio/e2e/test_spa_workflow_cache.py -q` | 5 passed, 0 failed |
+| Combined Python suite | every unit and browser E2E module in one `pytest` run (`pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e -q`) | **213 passed, 5 skipped, 0 failed** |
+| Every browser E2E module (all 9 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 12 passed, 0 failed |
 | Real WanGP processor registries (opt-in) | `WAN2GP_STUDIO_LIVE_PROCESSORS=1 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests/test_graph_processors_live.py -q` | 3 passed |
 | Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` | **0 errors** |
-| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **13 files / 88 tests passed** |
-| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 48 kB) |
+| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **14 files / 95 tests passed** |
+| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 52 kB) |
 
 ---
 
@@ -132,20 +147,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ## 5. Roadmap Ahead
 
-### P0 — Next Up (Highest Value)
-
-#### 1. `WF-006` — Step Memoization, Retry from Failed Step & Run Up to This Node
-- **Problem**: Editing a downstream prompt/upscale parameter or recovering from a mid-graph failure currently re-executes every upstream generation from scratch.
-- **Scope**:
-  - Compute deterministic content hashes per node `(node_type, enabled, normalized_params, sorted_upstream_output_hashes)` in a dedicated module (`plugins/wan2gp_studio/graph/cache.py`).
-  - Hash `postprocess` nodes through `graph/processors`: `resolve_postprocess` already yields the canonical process id and normalized parameters, so a legacy value (`lanczos2`) and its canonical form (`lanczos` × 2) hash alike.
-  - Persist completed node outputs/artifact pointers in run state (`graph/store.py` / `graph/runner.py`) with an opt-in/toggleable **"Reuse cached outputs"** mode (respecting seed/randomize semantics so randomized nodes re-run intentionally).
-  - Add backend endpoints/actions for **Retry from failed node** and **Run up to node `<id>`** (partial DAG execution).
-  - Add per-node context actions and run-bar controls in `WorkflowView.tsx` with cached/reused badges.
-
----
-
-### P1 — High-Impact Product Differentiators
+### P1 — High-Impact Product Differentiators (next up: `UX-001`)
 
 #### 2. `UX-001` — Starter Workflow Templates & Guided Onboarding
 - Curated, ready-to-run Cockpit graph templates covering core WanGP pipelines:
@@ -178,6 +180,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 - `GenerateView.tsx` (496 lines) and `ParameterForm.tsx` (407 lines) are still moderate in size; split into subcomponents/hooks if they grow during upcoming feature work.
 - Further decompose `graph/comfy/ui_import.py` (542 lines) by extracting the Pass-2 edge resolver if ComfyUI edge-mapping rules expand.
 - `PostprocessEditor.tsx` (339 lines): extract `ParameterControl` into its own module once it gains more control kinds.
+- `graph/runner.py` (483 lines) still holds the per-run progress/node callbacks of `_run_worker`; move them beside `run_record.py` once runner work comes up again.
 
 #### 7. Canvas Editing Ergonomics
 - Multi-select / box selection, keyboard shortcuts (duplicate, disable/bypass node, auto-layout, fit-to-selection), undo/redo history stack, and node search/quick-add palette (`Ctrl+K` / double-click canvas).

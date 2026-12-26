@@ -25,14 +25,9 @@ from ..graph.ir import (
     validate_graph,
 )
 from ..graph.processors import get_catalog
-from ..graph.runner import (
-    GraphRunConflictError,
-    GraphRunLimitError,
-    GraphSessionUnavailableError,
-)
 from ..graph.store import _SAFE_SLUG_RE
 from ..graph.templates import build_templates
-from ..runtime import StudioRuntime
+from ..runtime import StudioRuntime, graph_run_errors
 
 
 def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
@@ -247,11 +242,47 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
 
     @app.post("/api/graph/runs")
     async def graph_runs_start(request: Request):
+        """Start a run. Body: ``{graph, inputs?, reuse_cached?, up_to?}`` — ``up_to`` names the node a
+        partial run stops at, ``reuse_cached`` lets deterministic nodes take earlier outputs."""
         payload = await request.json()
         graph = payload.get("graph") if isinstance(payload, dict) else None
         if not isinstance(graph, dict):
             raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
-        return rt.start_native_graph_run(graph, payload.get("inputs"))
+        up_to = str(payload.get("up_to") or "").strip() or None
+        return rt.start_native_graph_run(
+            graph, payload.get("inputs"), reuse_cached=bool(payload.get("reuse_cached")), up_to=up_to,
+        )
+
+    @app.post("/api/graph/runs/{run_id}/retry")
+    async def graph_runs_retry(run_id: str, request: Request):
+        """Run a failed or cancelled run again from the node it stopped at, keeping the outputs of the
+        nodes it completed. Body: ``{graph?, inputs?, reuse_cached?}``; ``graph`` defaults to the run's own."""
+        raw = await request.body()
+        try:
+            payload = json.loads(raw) if raw else {}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Request body must be a JSON object.") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Request body must be a JSON object.")
+        graph = payload.get("graph")
+        if graph is not None and not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="'graph' must be an object.")
+        return rt.retry_native_graph_run(
+            run_id, graph, payload.get("inputs"), reuse_cached=bool(payload.get("reuse_cached")),
+        )
+
+    @app.post("/api/graph/cache/check")
+    async def graph_cache_check(request: Request):
+        """Per node of the graph: its content hash, whether it randomizes, and whether a run with
+        "Reuse cached outputs" on would take its output from an earlier run instead of running it."""
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        try:
+            return rt.graph_runner.cache_report(graph)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/graph/runs/{run_id}")
     def graph_runs_snapshot(run_id: str):
@@ -304,15 +335,5 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
 
     @app.post("/api/graph/runs/{run_id}/repeat")
     def graph_runs_repeat(run_id: str):
-        try:
+        with graph_run_errors():
             return rt.graph_runner.repeat_run(run_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail="Graph run not found.") from exc
-        except GraphRunConflictError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        except GraphSessionUnavailableError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        except GraphRunLimitError as exc:
-            raise HTTPException(status_code=429, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc

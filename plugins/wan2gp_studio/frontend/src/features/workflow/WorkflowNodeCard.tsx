@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { StudioFlowNode } from "./reactFlowAdapter";
+import { nodeStateLabel } from "./workflowCache";
 
 const PORT_CLASS: Record<string, string> = {
   image: "wf-port-image",
@@ -29,24 +30,36 @@ export const WorkflowNodeCard = memo(function WorkflowNodeCard({ data, selected 
   const outputs = ports.filter(([, p]) => p.direction === "out");
   const status = data.status || "idle";
   const summary = shortText(data.params?.prompt ?? data.params?.text ?? data.params?.path ?? "");
+  // "cached" announces what the next run would reuse; a node this run already took from the cache says "reused".
+  const showCached = Boolean(data.cached) && status !== "reused" && data.enabled !== false;
 
   return (
     <div
       className={`wf-node${selected ? " selected" : ""}${data.enabled === false ? " disabled" : ""} wf-status-${status}`}
       data-node-status={status}
       data-node-type={data.nodeType}
+      data-node-cached={showCached ? "true" : "false"}
     >
       <div className="wf-node-header">
         <span className="wf-node-title">{data.label || data.title || data.nodeType}</span>
+        {showCached ? (
+          <span className="wf-status-badge wf-badge-cached" title="Unchanged since its last run: the next run takes this output from the cache">
+            cached
+          </span>
+        ) : null}
         {status !== "idle" ? (
           <span className={`wf-status-badge wf-badge-${status}`}>
-            {status}
+            {nodeStateLabel(status) ?? status}
             {status === "running" && data.progress !== undefined ? ` ${Math.round(data.progress)}%` : ""}
           </span>
         ) : null}
       </div>
 
-      {data.enabled === false ? <div className="wf-node-note">Skipped (disabled)</div> : null}
+      {data.enabled === false ? (
+        <div className="wf-node-note">Skipped (disabled)</div>
+      ) : status === "excluded" ? (
+        <div className="wf-node-note">Not run (outside the run-up-to scope)</div>
+      ) : null}
 
       {(inputs.length > 0 || outputs.length > 0) && (
         <div className="wf-node-ports">

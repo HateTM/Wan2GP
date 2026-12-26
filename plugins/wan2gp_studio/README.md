@@ -2,6 +2,11 @@
 
 WanGP Cockpit is a full-screen workspace for the existing WanGP runtime: a React single-page app served by the WanGP server at `/cockpit/`, backed by a FastAPI plugin that submits work to the already-running WanGP queue.
 
+> **Workflow engine — 2026-12-26: step memoization (WF-006).**
+> - **Reuse cached outputs** (toolbar toggle, off by default): an unchanged node takes the output of its earlier run instead of running. A node is unchanged when its content hash — node type, enabled flag, params as the executor uses them and the hashes of the nodes it depends on — matches and the files it was produced from are untouched. Nodes with a random seed (`seed < 0`) always run, and so does everything they feed.
+> - **Retry from failed node** continues a failed or cancelled run from the node it stopped at, keeping the outputs of the nodes it completed.
+> - **Run up to this node** (node context menu or inspector) runs a node and its dependencies only; the other nodes are reported as `excluded`.
+
 > **Cockpit 2.1.0 — 2026-12-26: rename and fixes.**
 > - The plugin is renamed from WanGP Studio to WanGP Cockpit and the SPA moves from `/studio/` to `/cockpit/` (see the note below).
 > - Cockpit is an app inside the WanGP UI: the **WanGP Cockpit** tab embeds the SPA in a same-origin iframe, and `app_url` + `fullscreen` in `plugin_info.json` let the Plugin Manager open it. Framing by the same origin is therefore allowed (`X-Frame-Options: SAMEORIGIN`, `Content-Security-Policy: frame-ancestors 'self'`), and the page polls nothing while its WanGP tab is hidden.
@@ -122,7 +127,7 @@ Backend behaviour worth knowing:
 
 ## State on disk
 
-- `<workspaces>/studio/studio_jobs.json` and `<workspaces>/studio/studio_runs.json` — finished generation jobs and workflow runs (bounded history used by Queue).
+- `<workspaces>/studio/studio_jobs.json` and `<workspaces>/studio/studio_runs.json` — finished generation jobs and workflow runs (bounded history used by Queue). Each workflow run also keeps the outputs of the nodes it completed (`node_outputs`), which later runs reuse.
 - `<workspaces>/studio/graphs/` and `<workspaces>/studio/blocks/` — saved graphs and reusable blocks.
 - `<workspaces>/studio/graph_outputs/` — outputs of workflow runs, with `<file>.studio.json` sidecars.
 - `<workspaces>/studio_plugin_health.json` — summary of the latest Plugin Health scan.
@@ -159,7 +164,8 @@ All routes are relative to the mount point, so the full path is `/cockpit` + the
 - `GET /api/graph/workflows` | `POST /api/graph/workflows` | `GET /api/graph/workflows/{slug}` | `PUT /api/graph/workflows/{slug}` | `DELETE /api/graph/workflows/{slug}`
 - `GET /api/graph/workflows/{slug}/export?format=studio|comfyui`
 - `POST /api/graph/import` | `/validate` | `/blocks` (`DELETE /blocks/{block_id}`)
-- `POST /api/graph/runs` with `{graph, inputs}`; `GET /api/graph/runs/{run_id}`; `GET /api/graph/runs/{run_id}/events` (SSE); `POST /api/graph/runs/{run_id}/cancel` and `/repeat`
+- `POST /api/graph/runs` with `{graph, inputs, reuse_cached?, up_to?}`; `GET /api/graph/runs/{run_id}`; `GET /api/graph/runs/{run_id}/events` (SSE); `POST /api/graph/runs/{run_id}/cancel`, `/repeat` and `/retry` (`{graph?, inputs?, reuse_cached?}`)
+- `POST /api/graph/cache/check` with `{graph}` (per node: content hash, whether it randomizes, and whether a run with reuse on would take its output from an earlier run)
 - `GET /api/environment` (capability registry: plugin states, integration levels, licenses)
 - `GET /api/licenses` (license texts shown in Settings)
 - `GET /api/telemetry` (CPU, RAM and GPU snapshot)
@@ -177,11 +183,22 @@ the Studio IR (`wan2gp-studio-graph` v1) stored in `<workspaces>/studio/graphs/`
 and runs persisted in `<workspaces>/studio/studio_runs.json` (`engine: "studio-native"`). ComfyUI JSON import/export is
 built in; old WanFlow-era JSON is normalized on import by the IR layer.
 
+**Step memoization** (`graph/cache.py`, `graph/scope.py`). Every node gets a content hash: node type, enabled flag, its
+params in the form the executor uses them (the WanGP task settings of a generation node, the processor and parameters
+`resolve_postprocess` derives for a `postprocess` node, so a legacy `lanczos2` and `lanczos` × 2 hash alike) and the hashes
+of the nodes it depends on — edge sources in a stable order per port, plus the node declaring a variable its params
+reference. Completed node outputs are kept in run state (`node_outputs`, persisted with the history) and, with "Reuse cached
+outputs" on, a node whose hash matches takes its earlier output instead of running, provided the exact input values are
+unchanged too (files are tracked by path, size and modification time). Nodes with a random seed always run, and so does
+everything they feed. **Retry from failed node** continues a failed or cancelled run with the outputs it completed, and
+**Run up to this node** validates and executes the node and its dependencies only. Outputs of ffmpeg nodes are named after
+the node's content hash (`<node>_<hash>_trim.mp4`) and published atomically, so runs never replace each other's files.
+
 ## Testing
 
 Run the suites with the repo venv:
 
-- `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q`
+- `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` (`test_graph_cache.py` and `test_graph_resume.py` cover content hashing, output reuse, retry and run-up-to-node)
 - `python -m playwright install chromium && python -m pytest plugins/wan2gp_studio/e2e -q` (SPA browser E2E: a real uvicorn server + headless Chromium covering Generate, Workflow, Queue/Media, Pose & Camera, system views, SSE cutover/resume and memory budgets).
 - `python plugins/wan2gp_studio/scripts/gpu_acceptance.py` — end-to-end GPU acceptance against the live API (defaults: `flux2_klein_4b` and `flux2_klein_base_4b`, 4 steps): run 1 cancels mid-denoise, runs 2–3 switch models back and forth, VRAM must return to the baseline; non-zero exit code on any failed checkpoint. Last verified PASS on RTX 5070 Ti Laptop 12 GB with VRAM drift <= 0.02 GiB.
 - `cd plugins/wan2gp_studio/frontend && npm test` (Vitest) and `npm run typecheck`.

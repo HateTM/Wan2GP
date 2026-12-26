@@ -12,6 +12,8 @@ export interface WorkflowNodeData extends Record<string, unknown> {
   status?: string;
   progress?: number;
   lastOutputName?: string;
+  /** A run with "Reuse cached outputs" on would take this node's output from an earlier run. */
+  cached?: boolean;
 }
 
 export type StudioFlowNode = Node<WorkflowNodeData>;

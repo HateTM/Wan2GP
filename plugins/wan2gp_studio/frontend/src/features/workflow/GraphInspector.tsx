@@ -22,6 +22,9 @@ import { PostprocessEditor } from "./PostprocessEditor";
 export interface GraphInspectorProps {
   catalog: GraphCatalogResponse | undefined;
   portsResolver: (nodeType: string, modelType?: string) => Record<string, GraphIRPort>;
+  /** Run the selected node and everything it depends on (absent where the action is not offered). */
+  onRunUpTo?: (nodeId: string) => void;
+  runActive?: boolean;
 }
 
 const GENERATION_TYPES = new Set([
@@ -38,7 +41,7 @@ export function isGenerationNodeType(nodeType: string): boolean {
   return GENERATION_TYPES.has(nodeType);
 }
 
-export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) {
+export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = false }: GraphInspectorProps) {
   const selectedNodeId = useGraphStore((s) => s.selectedNodeId);
   const node = useGraphStore((s) => (s.selectedNodeId ? s.nodes.find((n) => n.id === s.selectedNodeId) : undefined));
   const nodes = useGraphStore((s) => s.nodes);
@@ -381,6 +384,18 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
       ) : null}
 
       <div className="btn-row" style={{ marginTop: 12, borderTop: "1px solid rgba(255,255,255,0.07)", paddingTop: 10 }}>
+        {onRunUpTo ? (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            data-testid="inspector-run-up-to"
+            disabled={runActive || node.data.enabled === false}
+            title="Run this node and everything it depends on; the nodes after it are left as they are"
+            onClick={() => onRunUpTo(node.id)}
+          >
+            Run up to this node
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-danger btn-sm"

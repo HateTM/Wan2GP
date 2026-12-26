@@ -29,6 +29,13 @@ class GraphExecutionResult:
     outputs: list[str]
     variables: dict[str, str] = field(default_factory=dict)
     node_values: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: Node id -> run-state record of the output it produced (``cache.make_output_entry``).
+    node_outputs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    node_hashes: dict[str, str] = field(default_factory=dict)
+    #: Nodes whose output came from an earlier run instead of running.
+    reused: list[str] = field(default_factory=list)
+    #: The nodes the run was limited to, None for the whole graph.
+    scope: set[str] | None = None
 
 
 class JobCallbacks:
@@ -175,11 +182,17 @@ def run_preflight(
     graph: dict[str, Any],
     runtime_inputs: Any,
     model_defs: dict[str, dict[str, Any]] | None = None,
+    node_ids: Any = None,
 ) -> list[str]:
-    """Pre-start checks for input file paths that must exist before the first node starts."""
+    """Pre-start checks for input file paths that must exist before the first node starts.
+
+    ``node_ids`` limits the check to the nodes a partial run executes.
+    """
     problems: list[str] = []
     for node in graph.get("nodes") or []:
         if not node.get("enabled", True):
+            continue
+        if node_ids is not None and str(node["id"]) not in node_ids:
             continue
         ntype = node.get("type")
         if ntype in INPUT_NODE_TYPES:
@@ -214,16 +227,20 @@ def execute_media_op(
     inputs: dict[str, list[Any]],
     root: Path,
     cancel_check,
+    artifact_key: str | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
+    """Run one ffmpeg node. ``artifact_key`` (the node's content hash) goes into the output names, so the
+    outputs of two runs never share a file unless they would have the same content."""
     params = node.get("params") or {}
     nid = node["id"]
     safe_id = "".join(ch for ch in nid if ch.isalnum() or ch in "-_") or "node"
+    prefix = f"{safe_id}_{artifact_key}" if artifact_key else safe_id
 
     if ntype in ("last_frame", "extract_frame"):
         video = _first_input(inputs, "video", params, ("video_source",))
         if not video:
             raise ValueError(f"{node.get('title') or ntype} needs a video input.")
-        out = root / f"{safe_id}_frame.png"
+        out = root / f"{prefix}_frame.png"
         if ntype == "last_frame":
             path = media_ops.extract_last_frame(video, out, cancel_check)
         else:
@@ -241,13 +258,13 @@ def execute_media_op(
 
     if ntype == "image_sequence":
         images = [str(v) for v in (inputs.get("images") or []) if v]
-        out = root / f"{safe_id}_sequence.mp4"
+        out = root / f"{prefix}_sequence.mp4"
         path = media_ops.concat(images, out, cancel_check) if len(images) > 1 else media_ops.trim(images[0], 0, 0, out, cancel_check)
         return {"video": path}, [path]
 
     if ntype == "ffmpeg_trim":
         video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_trim.mp4"
+        out = root / f"{prefix}_trim.mp4"
         path = media_ops.trim(video, float(params.get("start") or 0), float(params.get("duration") or 0), out, cancel_check)
         return {"output": path}, [path]
     if ntype == "ffmpeg_concat":
@@ -259,28 +276,28 @@ def execute_media_op(
                 videos.append(str(item))
         if not videos and isinstance(params.get("videos"), list):
             videos = [str(v) for v in params["videos"]]
-        out = root / f"{safe_id}_concat.mp4"
+        out = root / f"{prefix}_concat.mp4"
         path = media_ops.concat(videos, out, cancel_check)
         return {"output": path}, [path]
     if ntype == "ffmpeg_mux_audio":
         video = _first_input(inputs, "video", params)
         audio = _first_input(inputs, "audio", params)
-        out = root / f"{safe_id}_mux.mp4"
+        out = root / f"{prefix}_mux.mp4"
         path = media_ops.mux_audio(video, audio, out, cancel_check)
         return {"output": path}, [path]
     if ntype == "ffmpeg_remove_audio":
         video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_noaudio.mp4"
+        out = root / f"{prefix}_noaudio.mp4"
         path = media_ops.remove_audio(video, out, cancel_check)
         return {"output": path}, [path]
     if ntype == "ffmpeg_resize":
         video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_resize.mp4"
+        out = root / f"{prefix}_resize.mp4"
         path = media_ops.resize(video, int(params.get("width") or 1280), int(params.get("height") or 720), out, cancel_check)
         return {"output": path}, [path]
     if ntype == "ffmpeg_fps":
         video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_fps.mp4"
+        out = root / f"{prefix}_fps.mp4"
         path = media_ops.fps(video, float(params.get("fps") or 24), out, cancel_check)
         return {"output": path}, [path]
 

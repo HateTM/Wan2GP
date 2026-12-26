@@ -2,6 +2,7 @@
 """Shared runtime context, constants, and model-port helpers for WanGP Cockpit routes."""
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib
 import os
@@ -18,6 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from .graph.ir import GENERATION_NODE_TYPES, node_ports
 from .graph.native_settings import build_native_settings, build_resolution_choices
 from .graph.runner import (
+    GraphRunConflictError,
     GraphRunLimitError,
     GraphRunner,
     GraphSessionUnavailableError,
@@ -162,6 +164,23 @@ SENDTO_BRIDGE_JS = r"""
 """
 
 
+@contextlib.contextmanager
+def graph_run_errors():
+    """Turn the exceptions of a ``GraphRunner`` call into their HTTP responses."""
+    try:
+        yield
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Graph run not found.") from exc
+    except GraphRunConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except GraphSessionUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except GraphRunLimitError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def render_spa_html(index_path: Path, api_base: str) -> str:
     import html as _html
 
@@ -279,6 +298,7 @@ class StudioRuntime:
             session_provider=lambda: plugin._get_session(),
             on_finished=lambda record: self.history.persist_finished_run(record),
             on_output_file=self.index_graph_output,
+            history_provider=self.history.read_disk_runs,
         )
         self.telemetry = Telemetry(
             jobs_provider=lambda: [record.snapshot() for record in list(self.jobs.values())],
@@ -409,15 +429,28 @@ class StudioRuntime:
             })
         return out
 
-    def start_native_graph_run(self, graph: dict[str, Any], inputs: Any) -> dict[str, Any]:
-        try:
-            return self.graph_runner.start_run(graph, inputs)
-        except GraphSessionUnavailableError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        except GraphRunLimitError as exc:
-            raise HTTPException(status_code=429, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def start_native_graph_run(
+        self,
+        graph: dict[str, Any],
+        inputs: Any,
+        *,
+        reuse_cached: bool = False,
+        up_to: str | None = None,
+    ) -> dict[str, Any]:
+        """Start a run; ``reuse_cached`` lets unchanged nodes take earlier outputs, ``up_to`` stops it at a node."""
+        with graph_run_errors():
+            return self.graph_runner.start_run(graph, inputs, reuse_cached=reuse_cached, up_to=up_to)
+
+    def retry_native_graph_run(
+        self,
+        run_id: str,
+        graph: dict[str, Any] | None,
+        inputs: Any,
+        *,
+        reuse_cached: bool = False,
+    ) -> dict[str, Any]:
+        with graph_run_errors():
+            return self.graph_runner.retry_run(run_id, graph, inputs, reuse_cached=reuse_cached)
 
     def run_with_graph(self, task_id: str) -> dict[str, Any]:
         run = self.graph_runner.run_record(task_id)

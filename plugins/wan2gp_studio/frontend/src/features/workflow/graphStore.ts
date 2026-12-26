@@ -4,6 +4,7 @@ import type { Edge, NodeChange, EdgeChange } from "@xyflow/react";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import type { GraphIR, GraphIRPort } from "../../api/graphs";
 import { irToReactFlow, reactFlowToIr, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
+import { loadReuseCached, saveReuseCached } from "./workflowCache";
 
 export interface GraphEditorShape {
   nodes: StudioFlowNode[];
@@ -20,6 +21,8 @@ export interface GraphEditorShape {
   runOutputs: string[];
   runErrors: string[];
   runPartial: boolean;
+  /** "Reuse cached outputs": unchanged nodes take the output of an earlier run instead of running. */
+  reuseCached: boolean;
 
   setGraph: (graph: GraphIR, portsResolver?: PortsResolver, slug?: string | null) => void;
   setNodes: (nodes: StudioFlowNode[]) => void;
@@ -38,8 +41,11 @@ export interface GraphEditorShape {
   setCurrentName: (name: string) => void;
   setDirty: (dirty: boolean) => void;
   setNodeStatus: (nodeId: string, status: string, progress?: number, fileName?: string) => void;
+  setNodeCached: (nodeId: string, cached: boolean) => void;
+  setCachedNodes: (cachedIds: ReadonlySet<string>) => void;
   setRunInfo: (info: { runId?: string | null; status?: string | null; progress?: number; message?: string; outputs?: string[]; errors?: string[]; partial?: boolean }) => void;
   resetRun: () => void;
+  setReuseCached: (reuseCached: boolean) => void;
   toIr: () => GraphIR;
 }
 
@@ -67,6 +73,7 @@ export function createGraphStore() {
     runOutputs: [],
     runErrors: [],
     runPartial: false,
+    reuseCached: loadReuseCached(),
 
     setGraph: (graph, portsResolver, slug = null) => {
       const { nodes, edges } = irToReactFlow(graph, portsResolver);
@@ -239,6 +246,29 @@ export function createGraphStore() {
       });
     },
 
+    setNodeCached: (nodeId, cached) => {
+      set((s) => {
+        const target = s.nodes.find((n) => n.id === nodeId);
+        if (!target || Boolean(target.data.cached) === cached) return s;
+        return {
+          nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, cached } } : n)),
+        };
+      });
+    },
+
+    setCachedNodes: (cachedIds) => {
+      set((s) => {
+        let changed = false;
+        const nodes = s.nodes.map((n) => {
+          const cached = cachedIds.has(n.id);
+          if (Boolean(n.data.cached) === cached) return n;
+          changed = true;
+          return { ...n, data: { ...n.data, cached } };
+        });
+        return changed ? { nodes } : s;
+      });
+    },
+
     setRunInfo: (info) =>
       set(() => ({
         ...(info.runId !== undefined ? { activeRunId: info.runId } : {}),
@@ -249,6 +279,11 @@ export function createGraphStore() {
         ...(info.errors !== undefined ? { runErrors: info.errors } : {}),
         ...(info.partial !== undefined ? { runPartial: info.partial } : {}),
       })),
+
+    setReuseCached: (reuseCached) => {
+      saveReuseCached(reuseCached);
+      set({ reuseCached });
+    },
 
     resetRun: () =>
       set({

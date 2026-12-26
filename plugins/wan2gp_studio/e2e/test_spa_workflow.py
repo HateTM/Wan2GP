@@ -67,6 +67,11 @@ class _GraphJob:
 
     def _run(self) -> None:
         prompt = str(self._settings.get("prompt", ""))
+        if "failgraph" in prompt:  # lets a test stop a run at a chosen node
+            self._sleep(0.2)
+            self._result = SimpleNamespace(success=False, cancelled=False, errors=["synthetic graph failure"], generated_files=[])
+            self._done.set()
+            return
         slow = "slowgraph" in prompt
         durations = (2.5, 3.5, 3.0) if slow else (0.25, 0.35, 0.25)
         cancelled = self._sleep(durations[0])

@@ -7,6 +7,9 @@ export interface WorkflowToolbarProps {
   busy: boolean;
   runActive: boolean;
   activeRunId: string | null;
+  /** The last run stopped at a node: "Retry from failed node" continues it from there. */
+  retryable: boolean;
+  reuseCached: boolean;
   fileInputRef: RefObject<HTMLInputElement | null>;
   onNameChange: (name: string) => void;
   onSave: () => void;
@@ -16,6 +19,8 @@ export interface WorkflowToolbarProps {
   onRun: () => void;
   onCancel: () => void;
   onRepeat: () => void;
+  onRetry: () => void;
+  onReuseCachedChange: (value: boolean) => void;
   onImportFile: (file: File) => void;
   onExportStudio: () => void;
   onExportComfy: () => void;
@@ -28,6 +33,8 @@ export function WorkflowToolbar({
   busy,
   runActive,
   activeRunId,
+  retryable,
+  reuseCached,
   fileInputRef,
   onNameChange,
   onSave,
@@ -37,6 +44,8 @@ export function WorkflowToolbar({
   onRun,
   onCancel,
   onRepeat,
+  onRetry,
+  onReuseCachedChange,
   onImportFile,
   onExportStudio,
   onExportComfy,
@@ -59,6 +68,19 @@ export function WorkflowToolbar({
         New
       </button>
       <span className="spacer" />
+      <label
+        className="wf-reuse-toggle"
+        title="Take the output of an unchanged node from an earlier run instead of running it again. Nodes with a random seed always run."
+      >
+        <input
+          type="checkbox"
+          data-testid="workflow-reuse-cached"
+          checked={reuseCached}
+          disabled={runActive}
+          onChange={(e) => onReuseCachedChange(e.target.checked)}
+        />
+        Reuse cached outputs
+      </label>
       <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-validate" onClick={onValidate}>
         Validate
       </button>
@@ -82,6 +104,16 @@ export function WorkflowToolbar({
         disabled={!activeRunId || runActive || busy}
       >
         Repeat
+      </button>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        data-testid="workflow-retry-failed"
+        onClick={onRetry}
+        disabled={!retryable || runActive || busy}
+        title="Run the last run again from the node it stopped at, keeping the outputs of the nodes it completed"
+      >
+        Retry from failed node
       </button>
       <input
         ref={fileInputRef}

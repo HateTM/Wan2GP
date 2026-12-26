@@ -12,7 +12,6 @@ import {
 import "@xyflow/react/dist/style.css";
 import "./workflow.css";
 import {
-  cancelGraphRun,
   deleteGraphBlock,
   deleteGraphWorkflow,
   getGraphCatalog,
@@ -22,10 +21,8 @@ import {
   listGraphTemplates,
   listGraphWorkflows,
   loadGraphWorkflow,
-  repeatGraphRun,
   saveGraphBlock,
   saveGraphWorkflow,
-  startGraphRun,
   updateGraphWorkflow,
   validateGraph,
   type GraphBlockEntry,
@@ -49,7 +46,8 @@ import {
 import { workflowNodeTypes } from "./WorkflowNodeCard";
 import { GraphInspector, isGenerationNodeType } from "./GraphInspector";
 import { defaultPostprocessParams } from "./postprocessParams";
-import { applyRunSnapshot, isRunTerminal, useRunStream } from "./useRunStream";
+import { applyRunSnapshot, useRunStream } from "./useRunStream";
+import { useWorkflowRuns } from "./useWorkflowRuns";
 import { useWorkflowUiStore } from "./workflowUiStore";
 import {
   EMPTY_GRAPH,
@@ -59,6 +57,7 @@ import {
 } from "./workflowUtils";
 import { WorkflowSidebar } from "./WorkflowSidebar";
 import { WorkflowToolbar } from "./WorkflowToolbar";
+import { WorkflowNodeMenu, type WorkflowNodeMenuState } from "./WorkflowNodeMenu";
 import {
   ImportReportBox,
   RunStatusCard,
@@ -96,11 +95,17 @@ function WorkflowWorkspace() {
   const runOutputs = useGraphStore((s) => s.runOutputs);
   const runErrors = useGraphStore((s) => s.runErrors);
   const runPartial = useGraphStore((s) => s.runPartial);
+  const reuseCached = useGraphStore((s) => s.reuseCached);
+  const setReuseCached = useGraphStore((s) => s.setReuseCached);
 
   const [search, setSearch] = useState("");
   const [validation, setValidation] = useState<GraphValidationResult | null>(null);
   const [importReport, setImportReport] = useState<GraphImportReport | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [nodeMenu, setNodeMenu] = useState<WorkflowNodeMenuState | null>(null);
+  const closeNodeMenu = useCallback(() => setNodeMenu(null), []);
+
+  const { busy, runActive, retryable, run, cancel, repeat, retry } = useWorkflowRuns({ onValidated: setValidation });
 
   useRunStream(activeRunId);
 
@@ -211,63 +216,8 @@ function WorkflowWorkspace() {
     }
   };
 
-  const handleRun = async () => {
-    setBusy(true);
-    try {
-      const ir = graphStore.getState().toIr();
-      const check = await validateGraph(ir);
-      setValidation(check);
-      if (!check.ok) {
-        jobsStore.getState().pushToast("error", `Graph has ${check.errors.length} validation error(s)`);
-        return;
-      }
-      const started = await startGraphRun(ir, []);
-      graphStore.getState().resetRun();
-      graphStore.getState().setRunInfo({
-        runId: started.run_id,
-        status: started.status || "running",
-        progress: 0,
-        message: "Starting graph…",
-      });
-      for (const node of graphStore.getState().nodes) {
-        if (node.data.enabled !== false) graphStore.getState().setNodeStatus(node.id, "queued");
-      }
-    } catch (err) {
-      jobsStore.getState().pushToast("error", `Run failed to start: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCancel = async () => {
-    if (!activeRunId) return;
-    try {
-      await cancelGraphRun(activeRunId);
-      jobsStore.getState().pushToast("info", "Cancellation requested");
-    } catch (err) {
-      jobsStore.getState().pushToast("error", `Cancel failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-
-  const handleRepeat = async () => {
-    if (!activeRunId) return;
-    setBusy(true);
-    try {
-      const started = await repeatGraphRun(activeRunId);
-      graphStore.getState().resetRun();
-      graphStore.getState().setRunInfo({ runId: started.run_id, status: started.status || "running", progress: 0 });
-      for (const node of graphStore.getState().nodes) {
-        if (node.data.enabled !== false) graphStore.getState().setNodeStatus(node.id, "queued");
-      }
-    } catch (err) {
-      jobsStore.getState().pushToast("error", `Repeat failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSave = async () => {
-    setBusy(true);
+    setSaving(true);
     try {
       const ir = graphStore.getState().toIr();
       const saved = currentSlug
@@ -279,12 +229,12 @@ function WorkflowWorkspace() {
     } catch (err) {
       jobsStore.getState().pushToast("error", `Save failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
   const handleSaveAsCopy = async () => {
-    setBusy(true);
+    setSaving(true);
     try {
       const ir = { ...graphStore.getState().toIr(), name: `${currentName} copy` };
       const saved = await saveGraphWorkflow(ir, ir.name);
@@ -294,7 +244,7 @@ function WorkflowWorkspace() {
     } catch (err) {
       jobsStore.getState().pushToast("error", `Save copy failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
@@ -403,7 +353,9 @@ function WorkflowWorkspace() {
     );
   }, [catalog, search]);
 
-  const runActive = Boolean(activeRunId) && !isRunTerminal(runStatus);
+  const menuNodeName = nodeMenu
+    ? String(nodes.find((n) => n.id === nodeMenu.nodeId)?.data.title || nodeMenu.nodeId)
+    : "";
 
   return (
     <div className="wf-layout" data-testid="workflow-view">
@@ -430,9 +382,11 @@ function WorkflowWorkspace() {
           currentName={currentName}
           currentSlug={currentSlug}
           dirty={dirty}
-          busy={busy}
+          busy={busy || saving}
           runActive={runActive}
           activeRunId={activeRunId}
+          retryable={retryable}
+          reuseCached={reuseCached}
           fileInputRef={fileInputRef}
           onNameChange={(name) => graphStore.getState().setCurrentName(name)}
           onSave={() => void handleSave()}
@@ -443,9 +397,11 @@ function WorkflowWorkspace() {
             setImportReport(null);
           }}
           onValidate={() => void runValidate()}
-          onRun={() => void handleRun()}
-          onCancel={() => void handleCancel()}
-          onRepeat={() => void handleRepeat()}
+          onRun={() => void run()}
+          onCancel={() => void cancel()}
+          onRepeat={() => void repeat()}
+          onRetry={() => void retry()}
+          onReuseCachedChange={setReuseCached}
           onImportFile={(file) => void handleImportFile(file)}
           onExportStudio={() => {
             if (currentSlug && !dirty) {
@@ -481,7 +437,15 @@ function WorkflowWorkspace() {
             onConnect={onConnect}
             isValidConnection={(conn) => isValidConnection(conn, graphStore.getState().nodes, graphStore.getState().edges)}
             onNodeClick={(_, node) => graphStore.getState().setSelectedNode(node.id)}
-            onPaneClick={() => graphStore.getState().setSelectedNode(null)}
+            onNodeContextMenu={(event, node) => {
+              event.preventDefault();
+              setNodeMenu({ nodeId: node.id, x: event.clientX, y: event.clientY });
+            }}
+            onPaneClick={() => {
+              graphStore.getState().setSelectedNode(null);
+              setNodeMenu(null);
+            }}
+            onPaneContextMenu={() => setNodeMenu(null)}
             fitView
             fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
             minZoom={0.2}
@@ -492,12 +456,24 @@ function WorkflowWorkspace() {
             <MiniMap pannable zoomable />
             <Controls />
           </ReactFlow>
+          <WorkflowNodeMenu
+            menu={nodeMenu}
+            nodeName={menuNodeName}
+            runActive={runActive}
+            onClose={closeNodeMenu}
+            onRunUpTo={(nodeId) => void run(nodeId)}
+          />
         </div>
       </div>
 
       <aside className="wf-panel" aria-label="Inspector and run status">
         <h3>Inspector</h3>
-        <GraphInspector catalog={catalog} portsResolver={portsResolver} />
+        <GraphInspector
+          catalog={catalog}
+          portsResolver={portsResolver}
+          onRunUpTo={(nodeId) => void run(nodeId)}
+          runActive={runActive || busy}
+        />
 
         <div className="wf-section-title">Run status</div>
         <RunStatusCard

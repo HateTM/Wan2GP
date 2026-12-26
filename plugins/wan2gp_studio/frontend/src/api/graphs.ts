@@ -231,6 +231,11 @@ export interface GraphRunSnapshot {
   nodes: Record<string, string>;
   node_progress?: Record<string, number>;
   node_files?: Record<string, string>;
+  /** Completed node outputs the run kept as its checkpoint (per node: hash, values, files). */
+  node_outputs?: Record<string, unknown>;
+  node_hashes?: Record<string, string>;
+  /** Nodes whose output this run took from an earlier run instead of running. */
+  reused?: string[];
   outputs: string[];
   variables?: Record<string, string>;
   errors: string[];
@@ -239,6 +244,36 @@ export interface GraphRunSnapshot {
   graph?: GraphIR;
   created_at?: number;
   updated_at?: number;
+  reuse_cached?: boolean;
+  up_to?: string | null;
+  retry_of?: string | null;
+  failed_node?: string | null;
+}
+
+/** How a run starts: ``reuseCached`` lets unchanged nodes take earlier outputs, ``upTo`` stops the run at a node. */
+export interface GraphRunOptions {
+  reuseCached?: boolean;
+  upTo?: string | null;
+}
+
+export interface GraphRunStarted {
+  run_id: string;
+  status: string;
+  nodes: Record<string, string>;
+  up_to?: string | null;
+  retry_of?: string | null;
+  /** The first node a retry runs (everything before it is taken from the retried run). */
+  retry_from?: string;
+}
+
+export interface GraphCacheNodeInfo {
+  hash: string;
+  cached: boolean;
+  volatile: boolean;
+}
+
+export interface GraphCacheCheckResponse {
+  nodes: Record<string, GraphCacheNodeInfo>;
 }
 
 export interface GraphNodePortsResponse {
@@ -316,8 +351,33 @@ export function listGraphTemplates(): Promise<GraphTemplateEntry[]> {
   return apiFetch("graph/templates", { timeoutMs: 15000 });
 }
 
-export function startGraphRun(graph: GraphIR, inputs: unknown = []): Promise<{ run_id: string; status: string; nodes: Record<string, string> }> {
-  return postJson("graph/runs", { graph, inputs }, 60000);
+export function startGraphRun(
+  graph: GraphIR,
+  inputs: unknown = [],
+  options: GraphRunOptions = {},
+): Promise<GraphRunStarted> {
+  return postJson(
+    "graph/runs",
+    { graph, inputs, reuse_cached: Boolean(options.reuseCached), ...(options.upTo ? { up_to: options.upTo } : {}) },
+    60000,
+  );
+}
+
+/** Run a failed or cancelled run again from the node it stopped at; ``graph`` defaults to the run's own. */
+export function retryGraphRun(
+  runId: string,
+  options: { graph?: GraphIR; inputs?: unknown; reuseCached?: boolean } = {},
+): Promise<GraphRunStarted> {
+  return postJson(
+    `graph/runs/${encodeURIComponent(runId)}/retry`,
+    { graph: options.graph, inputs: options.inputs ?? [], reuse_cached: Boolean(options.reuseCached) },
+    30000,
+  );
+}
+
+/** Which nodes a run with "Reuse cached outputs" on would take from earlier runs instead of running. */
+export function checkGraphCache(graph: GraphIR): Promise<GraphCacheCheckResponse> {
+  return postJson("graph/cache/check", { graph }, 30000);
 }
 
 export function getGraphRun(runId: string): Promise<GraphRunSnapshot> {
@@ -332,6 +392,6 @@ export function cancelGraphRun(runId: string): Promise<{ run_id: string; status:
   return postJson(`graph/runs/${encodeURIComponent(runId)}/cancel`, {}, 15000);
 }
 
-export function repeatGraphRun(runId: string): Promise<{ run_id: string; status: string }> {
+export function repeatGraphRun(runId: string): Promise<GraphRunStarted> {
   return postJson(`graph/runs/${encodeURIComponent(runId)}/repeat`, {}, 30000);
 }
