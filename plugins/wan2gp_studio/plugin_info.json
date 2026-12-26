@@ -1,11 +1,14 @@
 {
-  "name": "WanGP Studio",
+  "name": "WanGP Cockpit",
   "author": "HateTM",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Full-screen React SPA workspace for WanGP generation, native workflows and 3D pose.",
-  "date": "2026-12-25",
-  "wan2gp_version": "18.84",
+  "date": "2026-12-26",
+  "wan2gp_version": "19.0",
   "type": [
     "app"
-  ]
+  ],
+  "uninstallable": false,
+  "app_url": "/cockpit",
+  "fullscreen": true
 }

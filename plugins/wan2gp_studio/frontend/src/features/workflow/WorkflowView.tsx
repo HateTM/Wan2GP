@@ -60,7 +60,7 @@ function newId(prefix: string): string {
 function defaultModelForType(catalogModels: Array<{ model_type: string; name: string; main_output?: string | string[] }>, nodeType: string): string {
   if (!catalogModels.length) return "";
   const wanted =
-    nodeType === "generate_video" || nodeType === "inpaint_video" || nodeType === "extend_video"
+    nodeType === "generate_video" || nodeType === "inpaint_video" || nodeType === "edit_video"
       ? "video"
       : nodeType === "generate_audio"
         ? "audio"

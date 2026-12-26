@@ -105,15 +105,15 @@ export function ActiveJobsChip() {
         aria-expanded={open}
         data-testid="active-jobs-chip"
         onClick={() => setOpen((value) => !value)}
-        title="Studio generation jobs and live queue status"
+        title="Cockpit generation jobs and live queue status"
       >
         <i className={activeCount > 0 ? "dot-ok pulse-dot" : "dot-neutral"} />
         Jobs <strong data-testid="active-jobs-count">{activeCount}</strong>
       </button>
       {open ? (
-        <div className="active-jobs-pop card" role="dialog" aria-label="Studio jobs">
+        <div className="active-jobs-pop card" role="dialog" aria-label="Cockpit jobs">
           <div className="active-jobs-pop-head">
-            <strong>Studio jobs</strong>
+            <strong>Cockpit jobs</strong>
             <button type="button" className="btn btn-xs btn-quiet" onClick={() => { window.location.hash = "#/queue"; setOpen(false); }}>
               Open Queue →
             </button>

@@ -33,7 +33,7 @@ const GENERATION_TYPES = new Set([
   "edit_image",
   "inpaint_image",
   "inpaint_video",
-  "extend_video",
+  "edit_video",
 ]);
 
 export function isGenerationNodeType(nodeType: string): boolean {

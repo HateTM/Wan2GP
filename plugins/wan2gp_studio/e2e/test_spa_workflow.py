@@ -123,7 +123,7 @@ def graph_server_url(tmp_path_factory):
     plugin._get_session = lambda: session
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -166,7 +166,7 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
     page.on("request", on_request)
 
     try:
-        page.goto(f"{base_url}/studio/#/workflow")
+        page.goto(f"{base_url}/cockpit/#/workflow")
         expect(page.get_by_test_id("workflow-view")).to_be_visible(timeout=20000)
         expect(page.locator(".react-flow")).to_be_visible(timeout=15000)
 
@@ -252,7 +252,7 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
         expect(saved_item).to_be_visible(timeout=15000)
         slug = saved_item.get_attribute("data-workflow-slug")
         assert slug
-        saved_payload = httpx.get(f"{base_url}/studio/api/graph/workflows/{slug}", timeout=10).json()
+        saved_payload = httpx.get(f"{base_url}/cockpit/api/graph/workflows/{slug}", timeout=10).json()
         gen_ir = next(n for n in saved_payload["graph"]["nodes"] if n["id"] == "gen1")
         assert isinstance(gen_ir["params"].get("poseCamera"), dict)
         assert gen_ir["params"]["poseCamera"]["version"] == 1

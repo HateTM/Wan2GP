@@ -10,8 +10,10 @@ export type { ModelDetailResponse };
 export type MediaKind = "image" | "video" | "audio";
 export type ExpectedMediaKind = MediaKind | "any";
 
+// Keep these lists identical to IMAGE_EXTENSIONS / VIDEO_EXTENSIONS / AUDIO_EXTENSIONS in media_index.py:
+// a file the server cannot store must be refused here, before it is uploaded.
 export const EXTENSIONS: Record<MediaKind, string[]> = {
-  image: [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".avif", ".tif", ".tiff"],
+  image: [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"],
   video: [".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v", ".gif"],
   audio: [".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".opus"],
 };

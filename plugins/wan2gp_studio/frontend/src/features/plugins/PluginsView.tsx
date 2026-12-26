@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getPluginHealth, refreshPluginHealth, type PluginHealthSnapshot } from "../../api/system";
+import { isDocumentVisible } from "../../app/visiblePolling";
 import { jobsStore } from "../queue/jobsManager";
 import "../views.css";
 
@@ -15,6 +16,7 @@ const KNOWN_STATES = [
   "fork-unavailable",
   "built-in",
   "no-remote",
+  "no-upstream-ref",
   "unreachable",
 ];
 
@@ -22,7 +24,7 @@ const POLL_WINDOW_MS = 30_000;
 
 function stateBadgeClass(state: string): string {
   if (state === "current") return "vw-badge-ok";
-  if (state === "behind" || state === "fork" || state === "stale-refs" || state === "no-remote") return "vw-badge-warn";
+  if (state === "behind" || state === "fork" || state === "stale-refs" || state === "no-remote" || state === "no-upstream-ref") return "vw-badge-warn";
   if (state === "fork-diverged" || state === "upstream-gone" || state === "unreachable") return "vw-badge-err";
   return "vw-muted-badge";
 }
@@ -36,7 +38,7 @@ export function PluginsView() {
     queryKey: ["plugins", "health"],
     queryFn: getPluginHealth,
     refetchInterval: () => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return false;
+      if (!isDocumentVisible()) return false;
       if (pollUntil === null || gaveUp) return false;
       if (Date.now() >= pollUntil) return false;
       const cached = queryClient.getQueryData<PluginHealthSnapshot>(["plugins", "health"]);

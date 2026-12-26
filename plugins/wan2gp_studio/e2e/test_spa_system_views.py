@@ -41,7 +41,7 @@ def sys_server_url(tmp_path_factory):
     plugin._get_session = lambda: session
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -82,29 +82,29 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         parsed = urlparse(req.url)
         if parsed.path.startswith("/api/"):
             root_api_calls.append(req.url)
-        if parsed.path.endswith("/studio/api/telemetry"):
+        if parsed.path.endswith("/cockpit/api/telemetry"):
             telemetry_calls.append(time.monotonic())
 
     page.on("request", on_request)
 
     try:
         # --- Settings + /api/licenses endpoint ---
-        page.goto(f"{base_url}/studio/#/settings")
+        page.goto(f"{base_url}/cockpit/#/settings")
         expect(page.get_by_test_id("settings-view")).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("settings-core-version")).not_to_be_empty()
         expect(page.get_by_test_id("settings-plugin-version")).not_to_be_empty()
-        expect(page.get_by_test_id("settings-api-url")).to_contain_text("/studio/api/")
+        expect(page.get_by_test_id("settings-api-url")).to_contain_text("/cockpit/api/")
         expect(page.get_by_test_id("settings-open-wangp")).to_have_attribute("href", "/")
         assert page.get_by_test_id("settings-open-classic-studio").count() == 0
-        expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.0.0")
+        expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.1.0")
         expect(page.locator("#settings-registry-table, [data-testid='settings-registry-table'] tbody tr").first).to_be_visible()
         page.get_by_test_id("settings-licenses-toggle").click()
         expect(page.get_by_test_id("license-text")).to_contain_text("Apache", timeout=10000)
-        lic_resp = httpx.get(f"{base_url}/studio/api/licenses", timeout=10)
+        lic_resp = httpx.get(f"{base_url}/cockpit/api/licenses", timeout=10)
         assert lic_resp.status_code == 200 and len(lic_resp.json()["licenses"]) == 2
 
         # --- Models -> Workflow handoff and Generate handoff ---
-        page.goto(f"{base_url}/studio/#/models")
+        page.goto(f"{base_url}/cockpit/#/models")
         expect(page.get_by_test_id("models-view")).to_be_visible(timeout=15000)
         expect(page.locator("[data-testid='models-list'] .vw-list-item")).to_have_count(2, timeout=15000)
         page.locator(f'[data-model-type="{MODEL_QWEN}"]').click()
@@ -112,27 +112,27 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         expect(page.get_by_test_id("model-presets")).to_be_visible()
 
         page.get_by_test_id("model-use-workflow").click()
-        expect(page).to_have_url(f"{base_url}/studio/#/workflow", timeout=10000)
+        expect(page).to_have_url(f"{base_url}/cockpit/#/workflow", timeout=10000)
         expect(page.locator('.wf-node[data-node-type="generate_image"]').first).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("graph-inspector")).to_have_attribute("data-node-type", "generate_image")
         expect(page.get_by_test_id("inspector-model-select")).to_have_value(MODEL_QWEN)
 
-        page.goto(f"{base_url}/studio/#/models")
+        page.goto(f"{base_url}/cockpit/#/models")
         expect(page.get_by_test_id("models-list")).to_be_visible(timeout=15000)
         page.locator(f'[data-model-type="{MODEL_VIDEO}"]').click()
         page.get_by_test_id("model-open-generate").click()
-        expect(page).to_have_url(f"{base_url}/studio/#/generate", timeout=10000)
+        expect(page).to_have_url(f"{base_url}/cockpit/#/generate", timeout=10000)
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_VIDEO, timeout=20000)
 
         # --- Dashboard summary and cards ---
-        page.goto(f"{base_url}/studio/#/dashboard")
+        page.goto(f"{base_url}/cockpit/#/dashboard")
         expect(page.get_by_test_id("dashboard-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("dash-models-card")).to_contain_text("models")
         expect(page.get_by_test_id("dash-plugins-card")).to_be_visible()
 
         # --- Resources polling ~2 s, stops on Models, visibility gating, popover ---
         telemetry_calls.clear()
-        page.goto(f"{base_url}/studio/#/resources")
+        page.goto(f"{base_url}/cockpit/#/resources")
         expect(page.get_by_test_id("resources-view")).to_be_visible(timeout=15000)
         expect(page.locator(".vw-sparkline").first).to_be_visible()
         expect(page.get_by_test_id("resource-cpu-value")).to_be_visible()
@@ -143,7 +143,7 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
 
         # Navigate away with popover closed: over a 4.4 s window an unstopped 2 s poller would produce >=2 calls,
         # whereas the 15 s GPU chip can produce at most 1.
-        page.goto(f"{base_url}/studio/#/models")
+        page.goto(f"{base_url}/cockpit/#/models")
         expect(page.get_by_test_id("models-view")).to_be_visible(timeout=15000)
         page.wait_for_timeout(700)
         mark = len(telemetry_calls)
@@ -164,7 +164,7 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         assert len(telemetry_calls) - mark <= 1
 
         # Tab hidden -> live polling suppressed; restored to visible -> resumes.
-        page.goto(f"{base_url}/studio/#/resources")
+        page.goto(f"{base_url}/cockpit/#/resources")
         expect(page.get_by_test_id("resources-view")).to_be_visible(timeout=15000)
         page.wait_for_timeout(600)
         page.evaluate(
@@ -183,14 +183,14 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         assert len(telemetry_calls) - mark >= 1, "Telemetry did not resume after becoming visible"
 
         # --- Plugin Health table, state legend, refresh POST ---
-        page.goto(f"{base_url}/studio/#/plugins")
+        page.goto(f"{base_url}/cockpit/#/plugins")
         expect(page.get_by_test_id("plugins-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("plugins-table")).to_be_visible(timeout=15000)
         for state in ("current", "behind", "fork", "fork-diverged", "stale-refs", "upstream-gone", "fork-detached"):
             expect(page.locator(".pill-list .vw-badge", has_text=state).first).to_be_visible()
         expect(page.locator('[data-testid="plugin-state-badge"]').first).to_be_visible(timeout=20000)
         expect(page.locator('[data-testid="plugin-compat-cell"] [data-compatible]').first).to_be_visible(timeout=15000)
-        with page.expect_response(lambda r: r.url.endswith("/studio/api/plugins/health/refresh") and r.request.method == "POST", timeout=20000) as resp_info:
+        with page.expect_response(lambda r: r.url.endswith("/cockpit/api/plugins/health/refresh") and r.request.method == "POST", timeout=20000) as resp_info:
             page.get_by_test_id("plugins-refresh").click()
         assert resp_info.value.ok
         expect(page.get_by_test_id("plugin-scan-status")).to_be_visible()

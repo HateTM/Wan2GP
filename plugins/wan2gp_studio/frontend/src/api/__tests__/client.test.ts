@@ -3,11 +3,11 @@ import { ApiError, apiFetch, apiUrl, resolveApiBase } from "../client";
 
 describe("apiUrl and resolveApiBase", () => {
   it("normalizes trailing slashes and leading slashes", () => {
-    expect(resolveApiBase("/studio/api")).toBe("/studio/api/");
-    expect(resolveApiBase("/studio/api/")).toBe("/studio/api/");
-    expect(apiUrl("/models", "/studio/api")).toBe("/studio/api/models");
-    expect(apiUrl("jobs/abc/cancel", "http://lan-host:7860/studio/api/")).toBe(
-      "http://lan-host:7860/studio/api/jobs/abc/cancel",
+    expect(resolveApiBase("/cockpit/api")).toBe("/cockpit/api/");
+    expect(resolveApiBase("/cockpit/api/")).toBe("/cockpit/api/");
+    expect(apiUrl("/models", "/cockpit/api")).toBe("/cockpit/api/models");
+    expect(apiUrl("jobs/abc/cancel", "http://lan-host:7860/cockpit/api/")).toBe(
+      "http://lan-host:7860/cockpit/api/jobs/abc/cancel",
     );
   });
 

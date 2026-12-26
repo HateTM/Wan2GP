@@ -1,6 +1,6 @@
 """Browser E2E for the new React SPA Generate screen (Stage 2).
 
-Uses a real uvicorn server (FastAPI mounted at /studio/ exactly like WanGP does),
+Uses a real uvicorn server (FastAPI mounted at /cockpit/ exactly like WanGP does),
 real /api/jobs submission, real SSE /api/jobs/{id}/events streaming from a slow
 fake SessionJob and the real MediaIndex for preview refresh — no network mocks.
 """
@@ -223,7 +223,7 @@ def spa_server_url(tmp_path_factory):
     plugin._get_session = lambda: session
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -259,14 +259,14 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
     page.on("pageerror", lambda err: page_errors.append(str(err)))
 
     def on_request(req):
-        if "/studio/api/" not in req.url and req.url.startswith(base_url + "/api/"):
+        if "/cockpit/api/" not in req.url and req.url.startswith(base_url + "/api/"):
             root_api_requests.append(req.url)
 
     page.on("request", on_request)
     page.add_init_script("localStorage.clear()")
 
     try:
-        page.goto(f"{base_url}/studio/#/generate")
+        page.goto(f"{base_url}/cockpit/#/generate")
         expect(page.get_by_test_id("generate-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_QWEN, timeout=15000)
         expect(page.get_by_test_id("parameter-form")).to_be_visible()
@@ -425,6 +425,6 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
 
         page.screenshot(path=str(Path("docs/architecture/stage2-generate-e2e.png").resolve()), full_page=False)
         assert page_errors == [], f"Page errors: {page_errors}"
-        assert root_api_requests == [], f"Requests went to root /api instead of /studio/api: {root_api_requests}"
+        assert root_api_requests == [], f"Requests went to root /api instead of /cockpit/api: {root_api_requests}"
     finally:
         context.close()

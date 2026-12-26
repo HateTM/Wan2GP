@@ -19,7 +19,7 @@ export default defineConfig({
       "/api": {
         target: devTarget,
         changeOrigin: true,
-        rewrite: (requestPath) => `/studio${requestPath}`,
+        rewrite: (requestPath) => `/cockpit${requestPath}`,
       },
     },
   },

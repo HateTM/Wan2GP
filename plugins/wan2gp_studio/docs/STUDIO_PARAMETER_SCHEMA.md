@@ -1,5 +1,7 @@
 # Studio parameter schema — what WanGP actually exposes (ST17-01)
 
+> **Historical document.** Written for the vanilla 1.7 inspector, when the plugin was called WanGP Studio. The plugin was renamed WanGP Cockpit on 2026-12-26 and its frontend was replaced by the React SPA in 2.0.0. The data sources audited here (`defaults`, `native_settings`, `schema.metadata`, `presets`) still feed the 2.0 parameter form, but the file names mentioned below belong to the removed legacy frontend.
+
 Audit of the parameter surface Studio 1.7 builds its visual inspector on.
 Written before any UI work so that the frontend never invents a default, a
 range or an enum list that WanGP does not already declare.

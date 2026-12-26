@@ -1,5 +1,5 @@
-# Copyright (c) 2026 WanGP Studio contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
-"""SendTo hand-off between WanGP Studio and other plugins.
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""SendTo hand-off between WanGP Cockpit and other plugins.
 
 Studio runs as its own web app, so it cannot write into another Gradio session:
 the ``state`` dict a plugin drains (``state[inbox_key]``) only exists inside the

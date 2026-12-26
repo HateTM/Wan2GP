@@ -1,5 +1,7 @@
 # Studio 1.7 — visual system and shell rework (ST17-17)
 
+> **Historical document.** It describes the vanilla 1.7 shell of the plugin when it was called WanGP Studio. The plugin was renamed WanGP Cockpit on 2026-12-26, and in 2.0.0 the vanilla frontend was replaced by the React SPA (`frontend/`, built into `web/spa/`). The file names below (`web/index.html`, `web/assets/studio.css`, `studio.js`, …) refer to the removed legacy files.
+
 Status: first delivery. The shell, the tokens and the two floating surfaces are
 done and covered by tests. The large preview area from the reference is the next
 increment (see *Not done yet*).

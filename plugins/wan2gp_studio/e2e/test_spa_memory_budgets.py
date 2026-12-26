@@ -80,7 +80,7 @@ def mem_server_url(tmp_path_factory):
     plugin._get_session = lambda: session
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -129,7 +129,7 @@ def test_memory_budgets_stage7(mem_server_url):
 
         try:
             # 1. Cold start Generate: no 3D WebGL canvas, no modal mounted.
-            page.goto(f"{base_url}/studio/#/generate")
+            page.goto(f"{base_url}/cockpit/#/generate")
             expect(page.get_by_test_id("generate-current-model")).to_contain_text("qwen", timeout=20000)
             page.wait_for_timeout(2000)
             gen_rss_mb = renderer_mb()
@@ -157,7 +157,7 @@ def test_memory_budgets_stage7(mem_server_url):
                     "params": {"model_type": MODEL_QWEN, "prompt": f"gen {i}"},
                 })
             wf_payload = {"schema": "wan2gp-studio-graph", "version": 1, "name": "30-node memory check", "nodes": wf_nodes, "edges": []}
-            page.goto(f"{base_url}/studio/#/workflow")
+            page.goto(f"{base_url}/cockpit/#/workflow")
             expect(page.get_by_test_id("workflow-view")).to_be_visible(timeout=20000)
             page.get_by_test_id("workflow-import-input").set_input_files({
                 "name": "wf30.json",
@@ -189,12 +189,12 @@ def test_memory_budgets_stage7(mem_server_url):
                     })
                 route.fulfill(status=200, content_type="application/json", body=json.dumps({"items": items, "total": 2400}))
 
-            page.route(re.compile(r"/studio/api/media\?"), serve_media)
+            page.route(re.compile(r"/cockpit/api/media\?"), serve_media)
             page.route(
-                re.compile(r"/studio/api/media/[^/?]+/thumbnail"),
+                re.compile(r"/cockpit/api/media/[^/?]+/thumbnail"),
                 lambda r: r.fulfill(status=200, content_type="image/png", body=tiny_png),
             )
-            page.goto(f"{base_url}/studio/#/gallery")
+            page.goto(f"{base_url}/cockpit/#/gallery")
             expect(page.get_by_test_id("mc-scroll")).to_be_visible(timeout=20000)
             page.wait_for_timeout(800)
             base_heap_mc = gc_heap_mb()

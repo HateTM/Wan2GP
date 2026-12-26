@@ -48,7 +48,7 @@ function RuntimePill() {
       ? `WanGP · session ${health.data?.session ?? "?"}`
       : "WanGP unavailable";
   return (
-    <span className="runtime-pill" title={health.error ? String(health.error) : `WanGP WebUI runtime · Studio ${health.data?.version ?? ""}`}>
+    <span className="runtime-pill" title={health.error ? String(health.error) : `WanGP WebUI runtime · Cockpit ${health.data?.version ?? ""}`}>
       <i className={ok ? "dot-ok" : "dot-bad"} />
       {text}
       {health.data?.version ? <small className="muted" data-testid="topbar-plugin-version"> · v{health.data.version}</small> : null}
@@ -97,10 +97,10 @@ export function App() {
           <span className="brand-mark">W</span>
           <span>
             <strong>WanGP</strong>
-            <small>STUDIO</small>
+            <small>COCKPIT</small>
           </span>
         </a>
-        <nav className="nav-strip" aria-label="Studio sections">
+        <nav className="nav-strip" aria-label="Cockpit sections">
           {ROUTES.map((route) => (
             <a
               key={route.key}
@@ -116,7 +116,7 @@ export function App() {
 
       <div className="context-bar">
         <div className="breadcrumbs">
-          <span>Studio</span>
+          <span>Cockpit</span>
           <span className="sep">/</span>
           <strong>{current.label}</strong>
         </div>

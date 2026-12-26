@@ -1,4 +1,4 @@
-# Copyright (c) 2026 WanGP Studio contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 """Plugin Health: installed-vs-upstream state for every folder under ``plugins/``.
 
 Answers, per plugin, the questions a manual audit used to: which version is
@@ -11,6 +11,8 @@ instantly with the last known state.
 States (``entry["state"]``):
 - ``built-in``: not a git checkout (bundled with WanGP or hand-placed);
 - ``no-remote``: a checkout without an ``origin`` remote;
+- ``no-upstream-ref``: an ``origin`` remote exists but none of its branches could be
+  identified as the upstream default (empty or unusual remote);
 - ``unreachable``: no usable origin refs at all;
 - ``stale-refs``: the fetch failed (network/auth trouble) but old origin refs
   allow a best-effort answer;

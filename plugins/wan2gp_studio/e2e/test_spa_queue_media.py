@@ -111,7 +111,7 @@ def qm_server_url(tmp_path_factory):
         return await call_next(request)
 
     outer = FastAPI()
-    outer.mount("/studio", inner)
+    outer.mount("/cockpit", inner)
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -169,9 +169,9 @@ def test_queue_and_media_center_stage4_e2e(qm_server_url, qm_browser, tmp_path):
             }))
 
         import re
-        media_list_pattern = re.compile(r"/studio/api/media\?")
+        media_list_pattern = re.compile(r"/cockpit/api/media\?")
         page.route(media_list_pattern, fake_media_list)
-        page.goto(f"{base_url}/studio/#/gallery")
+        page.goto(f"{base_url}/cockpit/#/gallery")
         expect(page.get_by_test_id("media-center-view")).to_be_visible(timeout=15000)
         scroller = page.get_by_test_id("mc-scroll")
         expect(page.locator('.mc-card[data-media-id="mock-0"]')).to_be_visible(timeout=10000)
@@ -266,7 +266,7 @@ def test_queue_and_media_center_stage4_e2e(qm_server_url, qm_browser, tmp_path):
         # 5. Media Dock: expand loads 24 thumbs in 1 request, does not self-poll, opens lightbox.
         list_calls: list[float] = []
         def track_list(req):
-            if "/studio/api/media?" in req.url:
+            if "/cockpit/api/media?" in req.url:
                 list_calls.append(time.time())
         page.on("request", track_list)
         page.get_by_test_id("media-dock-toggle").click()

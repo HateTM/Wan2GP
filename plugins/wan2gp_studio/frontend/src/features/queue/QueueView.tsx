@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiUrl } from "../../api/client";
 import { cancelTask, getTaskGraph, listTasks, repeatTask } from "../../api/jobs";
 import type { TaskItem } from "../../api/types";
+import { isDocumentVisible } from "../../app/visiblePolling";
 import { isActiveStatus, jobSubscriptions, jobsStore, selectActiveCount, useJobsStore } from "./jobsManager";
 import { statusLabel } from "./JobMonitor";
 import { useMediaUiStore } from "../media/mediaUiStore";
@@ -22,7 +23,7 @@ export function QueueTasksPoller({ activeOnScreen }: { activeOnScreen: boolean }
     staleTime: 1000,
     gcTime: 60_000,
     refetchInterval: () => {
-      if (document.visibilityState !== "visible") return false;
+      if (!isDocumentVisible()) return false;
       return activeOnScreen || selectActiveCount(jobsStore.getState()) > 0 ? 5000 : false;
     },
     refetchIntervalInBackground: false,
@@ -44,7 +45,7 @@ export function QueueTasksPoller({ activeOnScreen }: { activeOnScreen: boolean }
   // Immediate refetch on visibilitychange -> visible when polling should run.
   useEffect(() => {
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && (activeOnScreen || selectActiveCount(jobsStore.getState()) > 0)) {
+      if (isDocumentVisible() && (activeOnScreen || selectActiveCount(jobsStore.getState()) > 0)) {
         void queryClient.invalidateQueries({ queryKey: TASKS_KEY });
       }
     };

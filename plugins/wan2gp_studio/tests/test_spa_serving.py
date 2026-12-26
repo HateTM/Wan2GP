@@ -1,8 +1,9 @@
-"""Tests for the in-place SPA cutover at /studio/ and native_settings without WanFlow UI."""
+"""Tests for the in-place SPA cutover at /cockpit/ and native_settings without WanFlow UI."""
 import json
 import os
 import re
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -17,8 +18,10 @@ for entry in (PLUGIN_DIR, PLUGINS_ROOT, REPO_ROOT):
     if entry not in sys.path:
         sys.path.insert(0, entry)
 
-from wan2gp_studio.plugin import _render_spa_html, WanGPStudioPlugin  # noqa: E402
+from wan2gp_studio.plugin import _render_spa_html, WanGPStudioPlugin, WEB_PATH, APP_TAB_ID  # noqa: E402
+from wan2gp_studio.graph.ir import GENERATION_NODE_TYPES  # noqa: E402
 from wan2gp_studio.graph.native_settings import build_native_settings  # noqa: E402
+from wan2gp_studio.media_index import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS  # noqa: E402
 
 
 def _make_plugin(tmp_path, monkeypatch, model_def=None):
@@ -57,7 +60,7 @@ def _make_plugin(tmp_path, monkeypatch, model_def=None):
 def test_render_spa_html_replaces_marker_and_escapes(tmp_path):
     html_file = tmp_path / "index.html"
     html_file.write_text(f"<html><head><!--STUDIO_API_BASE_META--></head><body>ok</body></html>", encoding="utf-8")
-    out = _render_spa_html(html_file, '/studio/api/?x="1"&y=<2>')
+    out = _render_spa_html(html_file, '/cockpit/api/?x="1"&y=<2>')
     assert "<!--STUDIO_API_BASE_META-->" not in out
     assert "&amp;" in out and "&lt;" in out and "&quot;" in out
 
@@ -68,20 +71,65 @@ def test_studio_spa_served_under_mount_with_correct_api_base(tmp_path, monkeypat
     if not spa_index.is_file():
         pytest.skip("web/spa is not built in this checkout (run npm run build)")
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     client = TestClient(outer)
 
-    response = client.get("/studio/")
+    response = client.get("/cockpit/")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
-    assert '<meta name="studio-api-base" content="/studio/api/">' in response.text
+    # The SPA is embedded in a WanGP tab: same-origin framing only.
+    assert response.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in response.headers["content-security-policy"]
+    assert '<meta name="studio-api-base" content="/cockpit/api/">' in response.text
     assert "<div id=\"root\"></div>" in response.text
 
     srcs = re.findall(r'src="(\./assets/[^"]+\.js)"', response.text)
     assert srcs, response.text[:500]
-    asset = client.get("/studio/" + srcs[0][2:])
+    asset = client.get("/cockpit/" + srcs[0][2:])
     assert asset.status_code == 200
     assert "javascript" in asset.headers["content-type"]
+
+
+def test_web_app_is_registered_at_cockpit(tmp_path, monkeypatch):
+    """/studio belongs to the Omar92 "WanGP Studio" plugin; Cockpit must not claim it."""
+    plugin = _make_plugin(tmp_path, monkeypatch)
+    plugin.setup_ui()
+    assert WEB_PATH == "/cockpit"
+    assert [web_app.path for web_app in plugin._web_apps] == ["/cockpit"]
+    assert plugin.name == "WanGP Cockpit"
+
+
+def test_app_tab_and_navigation_match_plugin_metadata(tmp_path, monkeypatch):
+    """WanGP builds the app's navigation entry at startup: it needs a tab and an app_url equal to WEB_PATH,
+    otherwise the plugin fails to load. The tab embeds the SPA through the registered path."""
+    import gradio as gr
+    from shared.utils.plugins import plugin_navigation
+
+    plugin = _make_plugin(tmp_path, monkeypatch)
+    plugin.setup_ui()
+    assert list(plugin.tabs) == [APP_TAB_ID]
+
+    info = json.loads((Path(PLUGIN_DIR) / "plugin_info.json").read_text(encoding="utf-8"))
+    assert info["app_url"] == WEB_PATH and info["fullscreen"] is True and info["uninstallable"] is False
+    # The app navigation this entry relies on (app_url, fullscreen, embedded web views) exists since WanGP 19.0.
+    assert info["wan2gp_version"] == "19.0"
+    plugin.app_url = info["app_url"]
+    plugin.fullscreen = info["fullscreen"]
+    entry = plugin_navigation("wan2gp_studio", plugin, None)
+    assert (entry.path, entry.tab_id, entry.fullscreen, entry.enabled) == (WEB_PATH, f"plugin_{APP_TAB_ID}", True, True)
+
+    with gr.Blocks() as demo:
+        plugin._build_app_tab()
+    frames = [str(block.value) for block in demo.blocks.values() if isinstance(block, gr.HTML)]
+    assert any(f'data-src="./{WEB_PATH.lstrip("/")}/?embedded=1"' in value for value in frames)
+
+
+def test_sendto_bridge_script_targets_the_registered_web_path():
+    """The bridge JS runs on the WanGP page and calls the API relative to the site root (no leading slash)."""
+    from wan2gp_studio.plugin import SENDTO_BRIDGE_JS
+
+    assert f'"{WEB_PATH.lstrip("/")}/api/sendto/"' in SENDTO_BRIDGE_JS
+    assert "studio/api" not in SENDTO_BRIDGE_JS
 
 
 def test_model_detail_exposes_native_settings_without_wanflow(tmp_path, monkeypatch):
@@ -108,3 +156,35 @@ def test_build_native_settings_from_real_default_json():
     items = build_native_settings(model_def)
     assert isinstance(items, list)
     assert all("key" in item and "type" in item for item in items)
+
+
+def _frontend_source(*parts: str) -> str:
+    return (Path(PLUGIN_DIR) / "frontend" / "src" / Path(*parts)).read_text(encoding="utf-8")
+
+
+def test_frontend_generation_types_match_the_engine():
+    """GraphInspector gives exactly these nodes the model form; the set must equal the engine's generation nodes."""
+    block = re.search(r"const GENERATION_TYPES = new Set\(\[(.*?)\]\);", _frontend_source("features", "workflow", "GraphInspector.tsx"), re.S)
+    assert block is not None
+    assert set(re.findall(r'"([a-z_]+)"', block.group(1))) == GENERATION_NODE_TYPES
+
+
+def test_client_media_extensions_match_the_server_lists():
+    """A file the server cannot store (.avif once did) must be refused before it is uploaded."""
+    block = re.search(r"export const EXTENSIONS: Record<MediaKind, string\[\]> = \{(.*?)\n\};", _frontend_source("features", "parameters", "mediaRoles.ts"), re.S)
+    assert block is not None
+    client = {kind: set(re.findall(r'"(\.[a-z0-9]+)"', items)) for kind, items in re.findall(r"(\w+): \[([^\]]*)\]", block.group(1))}
+    # .gif is legitimately both an image and a video; the server indexes it as an image.
+    assert client["image"] == IMAGE_EXTENSIONS
+    assert client["video"] - {".gif"} == VIDEO_EXTENSIONS
+    assert client["audio"] == AUDIO_EXTENSIONS
+
+
+def test_release_model_returns_none_and_releases_through_the_host(monkeypatch):
+    """Guards against leftovers of the removed WanFlow gate, which made this -> None method return a bool."""
+    calls = []
+    monkeypatch.setitem(sys.modules, "wgp", types.SimpleNamespace(release_model=lambda: calls.append("released")))
+    plugin = WanGPStudioPlugin()
+    plugin.app = types.SimpleNamespace(plugin_manager=types.SimpleNamespace(get_all_plugins=lambda: {}))
+    assert plugin.release_model() is None
+    assert calls == ["released"]

@@ -32,7 +32,8 @@ def cutover_server_url(tmp_path_factory):
         (root / sub).mkdir()
     frontend_dir = Path(PLUGIN_DIR) / "frontend"
     bundle_out = root / "sse-bundle.js"
-    esbuild_cmd = frontend_dir / "node_modules" / ".bin" / "esbuild.cmd"
+    # npm creates "esbuild.cmd" shims on Windows and extension-less links elsewhere.
+    esbuild_cmd = frontend_dir / "node_modules" / ".bin" / ("esbuild.cmd" if os.name == "nt" else "esbuild")
     subprocess.run(
         f'"{esbuild_cmd}" "{frontend_dir / "src" / "api" / "sse.ts"}" --bundle --format=esm --outfile="{bundle_out}"',
         shell=True,
@@ -60,7 +61,7 @@ def cutover_server_url(tmp_path_factory):
     def _serve_sse_bundle():
         return FileResponse(str(bundle_out), media_type="text/javascript")
 
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -99,14 +100,14 @@ def test_client_sse_ts_manual_restart_live(cutover_server_url, cutover_browser):
         ],
         "edges": [],
     }
-    run_id = httpx.post(f"{base_url}/studio/api/graph/runs", json={"graph": graph}, timeout=20).json()["run_id"]
+    run_id = httpx.post(f"{base_url}/cockpit/api/graph/runs", json={"graph": graph}, timeout=20).json()["run_id"]
 
     context = cutover_browser.new_context(viewport={"width": 1400, "height": 900})
     page = context.new_page()
     page_errors: list[str] = []
     page.on("pageerror", lambda err: page_errors.append(str(err)))
     try:
-        page.goto(f"{base_url}/studio/#/queue")
+        page.goto(f"{base_url}/cockpit/#/queue")
         expect(page.get_by_test_id("queue-view")).to_be_visible(timeout=15000)
 
         result = page.evaluate(
@@ -169,7 +170,7 @@ def test_client_sse_ts_manual_restart_live(cutover_server_url, cutover_browser):
         assert urls[1].endswith(f"cursor={last_before_drop}"), f"Unexpected reconnect URL {urls[1]} vs cursor {last_before_drop}"
 
         # Full authoritative event id list from server with cursor=0.
-        full_text = httpx.get(f"{base_url}/studio/api/graph/runs/{run_id}/events?cursor=0", timeout=30).text
+        full_text = httpx.get(f"{base_url}/cockpit/api/graph/runs/{run_id}/events?cursor=0", timeout=30).text
         full_ids = [
             int(line[3:].strip())
             for line in full_text.splitlines()
@@ -198,7 +199,7 @@ def test_breakpoint_under_1025_views(cutover_server_url, cutover_browser):
         for width in (960, 800):
             page.set_viewport_size({"width": width, "height": 950})
 
-            page.goto(f"{base_url}/studio/#/generate")
+            page.goto(f"{base_url}/cockpit/#/generate")
             run_btn = page.get_by_test_id("generate-run")
             expect(run_btn).to_be_visible(timeout=20000)
             box = run_btn.bounding_box()
@@ -206,7 +207,7 @@ def test_breakpoint_under_1025_views(cutover_server_url, cutover_browser):
             sw = page.evaluate("document.documentElement.scrollWidth")
             assert sw <= width, f"Horizontal overflow on Generate at {width}px: scrollWidth={sw}"
 
-            page.goto(f"{base_url}/studio/#/workflow")
+            page.goto(f"{base_url}/cockpit/#/workflow")
             expect(page.get_by_test_id("workflow-view")).to_be_visible(timeout=20000)
             page.locator('[data-template-id="t2i-text-config"]').click()
             expect(page.locator(".react-flow")).to_be_visible(timeout=15000)
@@ -223,12 +224,12 @@ def test_breakpoint_under_1025_views(cutover_server_url, cutover_browser):
             sw_wf = page.evaluate("document.documentElement.scrollWidth")
             assert sw_wf <= width, f"Horizontal overflow on Workflow at {width}px: scrollWidth={sw_wf}"
 
-            page.goto(f"{base_url}/studio/#/queue")
+            page.goto(f"{base_url}/cockpit/#/queue")
             expect(page.get_by_test_id("queue-view")).to_be_visible(timeout=15000)
             sw_q = page.evaluate("document.documentElement.scrollWidth")
             assert sw_q <= width, f"Horizontal overflow on Queue at {width}px: scrollWidth={sw_q}"
 
-            page.goto(f"{base_url}/studio/#/gallery")
+            page.goto(f"{base_url}/cockpit/#/gallery")
             expect(page.get_by_test_id("media-center-view")).to_be_visible(timeout=15000)
             expect(page.get_by_test_id("mc-scroll")).to_be_visible()
             sw_mc = page.evaluate("document.documentElement.scrollWidth")

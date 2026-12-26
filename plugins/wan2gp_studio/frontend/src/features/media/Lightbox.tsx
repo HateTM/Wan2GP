@@ -119,7 +119,7 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
             ) : item.kind === "world" ? (
               <div className="lightbox-world-wrap">
                 <p className="muted">World asset (.wgpworld) — opens in WanGP Worlds.</p>
-                <a className="btn btn-primary" href="/">Open WanGP Worlds</a>
+                <a className="btn btn-primary" href="/" target="_blank" rel="noopener noreferrer">Open WanGP Worlds</a>
               </div>
             ) : (
               <img src={apiUrl(`media/${encodeURIComponent(item.id)}/file`)} alt={item.name} data-testid="lightbox-image" />
@@ -176,7 +176,7 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
               {sendResult ? (
                 <div className="lightbox-sendto-result" data-testid="lightbox-sendto-result">
                   <p className="muted">Handoff created ({sendResult.handoff_id}).</p>
-                  <a className="link" href={sendResult.url} data-testid="lightbox-sendto-link">Open in WanGP UI ({sendResult.url}) →</a>
+                  <a className="link" href={sendResult.url} target="_blank" rel="noopener noreferrer" data-testid="lightbox-sendto-link">Open in WanGP UI ({sendResult.url}) →</a>
                 </div>
               ) : null}
             </section>

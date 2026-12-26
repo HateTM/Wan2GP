@@ -23,7 +23,7 @@ export function SettingsView() {
   } catch {
     // keep raw base
   }
-  const studioHref = typeof window !== "undefined" ? window.location.href.split("#")[0] : "/studio/";
+  const studioHref = typeof window !== "undefined" ? window.location.href.split("#")[0] : "/cockpit/";
   const coreVersion = environment.data?.core.version || "?";
   const pluginVersion = health.data?.version || "?";
   const plugins = environment.data?.plugins || [];
@@ -36,7 +36,7 @@ export function SettingsView() {
           <dl className="kv">
             <dt>WanGP core</dt>
             <dd data-testid="settings-core-version">{coreVersion}</dd>
-            <dt>Studio plugin</dt>
+            <dt>Cockpit plugin</dt>
             <dd data-testid="settings-plugin-version">{pluginVersion}</dd>
             <dt>Runtime</dt>
             <dd>{environment.data?.core.runtime || health.data?.runtime || "?"}</dd>
@@ -55,12 +55,12 @@ export function SettingsView() {
         <section className="card" data-testid="settings-links-card">
           <h3>Interface links</h3>
           <p className="muted" style={{ fontSize: 12 }}>
-            <code>/studio/</code> serves this React SPA. WanGP Gradio lives at <code>/</code>.
+            This React SPA is embedded in the WanGP Cockpit tab. WanGP Gradio lives at <code>/</code>.
           </p>
           <div className="vw-btn-row">
-            <a className="btn btn-secondary btn-sm" href="/" data-testid="settings-open-wangp">Open WanGP UI (/)</a>
+            <a className="btn btn-secondary btn-sm" href="/" target="_blank" rel="noopener noreferrer" data-testid="settings-open-wangp">Open WanGP UI (/)</a>
             <a className="btn btn-secondary btn-sm" href={studioHref} target="_blank" rel="noopener noreferrer" data-testid="settings-open-studio-tab">
-              Open /studio/ in new tab
+              Open Cockpit standalone in new tab
             </a>
             <button
               type="button"

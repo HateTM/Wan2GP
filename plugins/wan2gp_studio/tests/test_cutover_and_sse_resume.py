@@ -1,4 +1,4 @@
-"""Stage 7 tests: version sync, /studio/legacy/ fallback, SSE Last-Event-ID resume with disconnect."""
+"""Stage 7 tests: version sync, /cockpit/legacy/ fallback, SSE Last-Event-ID resume with disconnect."""
 import json
 import os
 import sys
@@ -118,7 +118,7 @@ def sse_server(tmp_path_factory):
     os.environ["STUDIO_PLUGINS_ROOT"] = str(root / "plugins-empty")
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -199,32 +199,32 @@ def _wait_done(base_url: str, poll_path: str, timeout: float = 15.0) -> dict:
 def test_cutover_version_and_legacy_removed(sse_server):
     base_url, _ = sse_server
     with httpx.Client(timeout=10.0) as client:
-        health = client.get(f"{base_url}/studio/api/health").json()
+        health = client.get(f"{base_url}/cockpit/api/health").json()
         info = json.loads((Path(PLUGIN_DIR) / "plugin_info.json").read_text(encoding="utf-8"))
-        assert info["version"] == "2.0.0"
-        assert health["version"] == "2.0.0"
+        assert info["version"] == "2.1.0"
+        assert health["version"] == "2.1.0"
 
-        spa = client.get(f"{base_url}/studio/")
+        spa = client.get(f"{base_url}/cockpit/")
         assert spa.status_code == 200 and '<div id="root"></div>' in spa.text
 
-        for legacy_path in (f"{base_url}/studio/legacy/", f"{base_url}/studio/legacy"):
+        for legacy_path in (f"{base_url}/cockpit/legacy/", f"{base_url}/cockpit/legacy"):
             assert client.get(legacy_path).status_code == 404
 
-        legacy_css = client.get(f"{base_url}/studio/assets/studio.css")
+        legacy_css = client.get(f"{base_url}/cockpit/assets/studio.css")
         assert legacy_css.status_code == 404
 
-        missing = client.get(f"{base_url}/studio/assets/definitely_missing_asset.js")
+        missing = client.get(f"{base_url}/cockpit/assets/definitely_missing_asset.js")
         assert missing.status_code == 404
 
-        traversal = client.get(f"{base_url}/studio/assets/..%2F..%2Fplugin.py")
+        traversal = client.get(f"{base_url}/cockpit/assets/..%2F..%2Fplugin.py")
         assert traversal.status_code in (404, 400)
 
 
 def test_jobs_sse_disconnect_and_last_event_id_resume(sse_server):
     base_url, _ = sse_server
     with httpx.Client(timeout=10.0) as client:
-        job_id = client.post(f"{base_url}/studio/api/jobs", json={"settings": {"model_type": "fake_svg_model", "prompt": "sse resume"}}).json()["job_id"]
-        path = f"/studio/api/jobs/{job_id}/events"
+        job_id = client.post(f"{base_url}/cockpit/api/jobs", json={"settings": {"model_type": "fake_svg_model", "prompt": "sse resume"}}).json()["job_id"]
+        path = f"/cockpit/api/jobs/{job_id}/events"
 
     # Read first 3 events then drop TCP connection mid-run.
     head = _read_stream_until(base_url, path, stop_after_events=3)
@@ -234,7 +234,7 @@ def test_jobs_sse_disconnect_and_last_event_id_resume(sse_server):
     assert last_seen_id is not None
 
     # Reconnect while job may still be running or after completion using Last-Event-ID header.
-    final_snap = _wait_done(base_url, f"/studio/api/jobs/{job_id}")
+    final_snap = _wait_done(base_url, f"/cockpit/api/jobs/{job_id}")
     assert final_snap["status"] == "completed"
     tail = _read_stream_until(base_url, path, headers={"Last-Event-ID": str(last_seen_id)})
     tail_ids = [e["id"] for e in tail if e["id"] is not None]
@@ -269,17 +269,17 @@ def test_graph_run_sse_disconnect_and_resume(sse_server):
         "edges": [],
     }
     with httpx.Client(timeout=20.0) as client:
-        resp = client.post(f"{base_url}/studio/api/graph/runs", json={"graph": graph})
+        resp = client.post(f"{base_url}/cockpit/api/graph/runs", json={"graph": graph})
         assert resp.status_code == 200, resp.text
         run_id = resp.json()["run_id"]
 
-    path = f"/studio/api/graph/runs/{run_id}/events"
+    path = f"/cockpit/api/graph/runs/{run_id}/events"
     head = _read_stream_until(base_url, path, stop_after_events=3)
     assert len(head) == 3
     last_seen_id = head[-1]["id"]
     assert isinstance(last_seen_id, int)
 
-    snap = _wait_done(base_url, f"/studio/api/graph/runs/{run_id}", timeout=25.0)
+    snap = _wait_done(base_url, f"/cockpit/api/graph/runs/{run_id}", timeout=25.0)
     assert snap["status"] == "completed"
 
     tail = _read_stream_until(base_url, path, headers={"Last-Event-ID": str(last_seen_id)})

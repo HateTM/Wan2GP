@@ -1,4 +1,4 @@
-# Copyright (c) 2026 WanGP Studio contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 """Read-only telemetry for the Studio Resource Center (M3).
 
 Sources are the ones WanGP already owns: psutil for RAM/CPU, NVML for GPU

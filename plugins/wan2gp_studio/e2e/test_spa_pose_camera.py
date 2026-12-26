@@ -66,7 +66,7 @@ def pose_server_url(tmp_path_factory):
     plugin._get_session = lambda: session
 
     outer = FastAPI()
-    outer.mount("/studio", plugin.create_web_app())
+    outer.mount("/cockpit", plugin.create_web_app())
     config = uvicorn.Config(outer, host="127.0.0.1", port=_free_port(), log_level="warning")
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -106,7 +106,7 @@ def test_pose_camera_stage3_end_to_end(pose_server_url, pose_browser):
     page.on("pageerror", lambda err: page_errors.append(str(err)))
 
     try:
-        page.goto(f"{base_url}/studio/#/generate")
+        page.goto(f"{base_url}/cockpit/#/generate")
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_QWEN, timeout=15000)
 
         # Slot Pose button opens modal; lazy chunk downloads here (not on cold start).
@@ -174,19 +174,19 @@ def test_pose_camera_stage3_end_to_end(pose_server_url, pose_browser):
 
         # Find completed job id via server jobs list or history.
         import httpx
-        jobs_resp = httpx.get(f"{base_url}/studio/api/jobs", timeout=10).json()
+        jobs_resp = httpx.get(f"{base_url}/cockpit/api/jobs", timeout=10).json()
         job_items = jobs_resp if isinstance(jobs_resp, list) else jobs_resp.get("items") or jobs_resp.get("jobs") or []
         completed = [j for j in job_items if j.get("status") == "completed"]
         assert completed, f"No completed jobs in {jobs_resp}"
         job_id = completed[0]["id"]
-        rep = httpx.post(f"{base_url}/studio/api/jobs/{job_id}/repeat", timeout=15)
+        rep = httpx.post(f"{base_url}/cockpit/api/jobs/{job_id}/repeat", timeout=15)
         assert rep.status_code == 200, rep.text
         new_job_id = rep.json().get("job_id") or rep.json().get("id")
         assert new_job_id and new_job_id != job_id
         deadline = time.time() + 20
         new_snap = {}
         while time.time() < deadline:
-            snap = httpx.get(f"{base_url}/studio/api/jobs/{new_job_id}", timeout=10).json()
+            snap = httpx.get(f"{base_url}/cockpit/api/jobs/{new_job_id}", timeout=10).json()
             if snap.get("status") in ("completed", "failed", "cancelled"):
                 new_snap = snap
                 break

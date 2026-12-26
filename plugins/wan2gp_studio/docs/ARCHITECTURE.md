@@ -1,16 +1,41 @@
-# WanGP Studio — архитектура
+# WanGP Cockpit — архитектура
 
-> **Актуализация на 2026-12-25 — Studio 2.0.0 (React SPA):**
-> Ниже основная часть документа сохранена как описание ванильной Studio 1.8 (теперь legacy). После этапов 1–7 плана
-> `docs/superpowers/plans/2026-12-25-studio-spa-react-pose-camera-plan.md` действует новая конфигурация:
+> **Актуализация на 2026-12-26 — Cockpit 2.1.0: переименование и исправления.**
+> До 2026-12-26 плагин назывался **WanGP Studio** и был доступен по адресу `/studio/`. Это имя и этот путь заняты
+> плагином Omar92 из каталога upstream `plugins.json` (`gitlab.com/ooomar92/wangp-studio`), поэтому плагин переименован
+> в **WanGP Cockpit** и регистрирует веб-приложение на **`/cockpit`** (`WEB_PATH` в `plugin.py`). Не менялись намеренно:
+> папка плагина `plugins/wan2gp_studio` и пакет `wan2gp_studio`, класс `WanGPStudioPlugin`, переменные `STUDIO_*`,
+> meta-тег `studio-api-base`, параметры `studio_sendto` и `studio_image_editor`, ключи `studio_pose_camera` и `poseCamera`,
+> id IR `wan2gp-studio-graph`, формат экспорта `studio` и папка состояния `<workspaces>/studio/`.
+>
+> Исправления 2.1.0: набор генерационных узлов фронта (`GraphInspector.tsx`) приведён к `graph/ir.py` — `edit_video`
+> вместо несуществующего `extend_video`; из `release_model` удалён осиротевший остаток проверки WanFlow; клиент отказывается
+> от `.avif` до загрузки, как и сервер; состояние `no-upstream-ref` добавлено в легенду Plugin Health и docstring
+> `plugin_health.py`; E2E-тест cutover выбирает бинарник esbuild текущей платформы. На исправления добавлены статические
+> тесты в `test_spa_serving.py` (набор узлов, списки расширений, `release_model`).
+>
+> **Точка входа — вкладка WanGP UI.** Плагин объявляет вкладку `wan2gp_cockpit_app` (`add_tab`), которая встраивает SPA
+> через same-origin iframe `./cockpit/?embedded=1` (так же, как Showrunner и Soulmancer), а `plugin_info.json` объявляет
+> `app_url: /cockpit` и `fullscreen: true`. Из этих трёх значений ядро строит запись навигации приложения: Cockpit появляется
+> среди приложений WanGP, у вкладки есть панель ядра с кнопкой Full Screen, а адрес `/cockpit/` открывает страницу запуска
+> WanGP с этой вкладкой на весь экран — сам документ SPA отдаётся только по `/cockpit/?embedded=1`. Заголовки ответов
+> разрешают ровно такое встраивание: `X-Frame-Options: SAMEORIGIN` и `Content-Security-Policy: frame-ancestors 'self'`.
+> Ссылки, ведущие наружу (WanGP UI, SendTo, Worlds), открываются в новой вкладке браузера. Так как во встроенном фрейме
+> `document.visibilityState` остаётся `visible` и при скрытой вкладке WanGP, страница слушает сообщение ядра
+> `{wangpWebView: "hidden" | "shown"}` (`followHostVisibility` в `visiblePolling.ts`) и на `hidden` останавливает все опросы.
+> Минимальная версия ядра поднята с 18.84 до 19.0: навигация приложений появилась в WanGP v19.
+>
+> **Актуализация на 2026-12-25 — 2.0.0 (React SPA):**
+> Ниже основная часть документа (§1–§10) сохранена как описание ванильной версии 1.8 (теперь legacy). После этапов 1–7 плана
+> перехода на SPA (файл плана в репозиторий не входит) действует новая конфигурация:
 >
 > - **Версия:** `2.0.0` (синхронно в `plugin_info.json`, `plugin.py`, топбаре SPA и `SettingsView`).
-> - **Точки входа:** `/studio/` отдаёт собранный React 19 + TypeScript SPA (`web/spa/index.html` с инъекцией
->   `<meta name="studio-api-base" content="<root_path>/api/">`, статика на `/studio/assets/<hash>` — только из `web/spa/assets`).
+> - **Точки входа:** `/cockpit/` отдаёт собранный React 19 + TypeScript SPA (`web/spa/index.html` с инъекцией
+>   `<meta name="studio-api-base" content="<root_path>/api/">`, статика на `/cockpit/assets/<hash>` — только из `web/spa/assets`).
 > - **Удаление legacy выполнено:** после успешной реальной GPU-приёмки (`scripts/gpu_acceptance.py` -> PASS на RTX 5070 Ti,
 >   дрейф VRAM <= 0.02 GiB) и подтверждения владельцем работы по LAN с физического второго устройства удалены
->   `web/index.html`, `web/assets/*`, `workflow_compat.py`, маршруты `/studio/legacy*` и `/api/workflow/*`, а также
->   зависимость от `wan2gp-wanflow-ui`. Откат к классической Studio — git-тег `studio-v1.8-legacy`.
+>   `web/index.html`, `web/assets/*`, `workflow_compat.py`, страницы `legacy*` и маршруты `/api/workflow/*`, а также
+>   зависимость от `wan2gp-wanflow-ui`. Откат к классической версии — git-тег `studio-v1.8-legacy`.
 > - **Стек фронтенда:** React 19, TypeScript (strict), Vite (код в `frontend/`, сборка в `web/spa/`, бандлы коммитятся),
 >   TanStack Query 5 (дефолт `gcTime: 60s`, `refetchOnWindowFocus: false`, `refetchIntervalInBackground: false`),
 >   Zustand 5 (`graphStore`, `generateUiStore`, `jobsStore`). Пять тяжёлых экранов (`WorkflowView`, `DashboardView`,
@@ -18,7 +43,7 @@
 >   `React.lazy`, поэтому холодный старт Generate не загружает ни React Flow, ни three.js.
 > - **Разделы SPA:** Generate (параметрическая триада на `native_settings`, медиа-слоты, 3D Pose & Camera, SSE `/api/jobs`),
 >   Workflow (React Flow поверх собственного ядра `graph/` без `wan2gp-wanflow-ui`, инспектор на `ParameterForm` с бейджами
->   `From node`, импорт/экспорт Studio/ComfyUI JSON, библиотека и блоки, SSE статусов узлов), Queue и Media Center
+>   `From node`, импорт/экспорт в форматах `studio` и ComfyUI JSON, библиотека и блоки, SSE статусов узлов), Queue и Media Center
 >   (виртуальный скроллер, оконный кеш максимум 3 страниц по `PAGE = 200`, Upload Center с 2 параллельными XHR), Models,
 >   Dashboard, Resource Center + SystemPopover (один общий таймер телеметрии 2 с при открытом экране или попапе, SVG-спарклайны
 >   на 60 точек), Plugin Health (ручной refresh, ограниченный опрос до 30 с, без автообновления кода) и Settings
@@ -29,7 +54,7 @@
 >   `nodes.py` (`build_task_settings` исключает сервисные ключи вроде `poseCamera`), `executor.py` (исполнение на `Session.submit_task`,
 >   preflight путей только для input-узлов), `runner.py` (`MAX_ACTIVE_RUNS = 3`, `RLock`, сериализованный релиз VRAM только
 >   при отсутствии активных соседних запусков, буфер 400 событий, `partial=True` при отмене, сайдкары `<file>.studio.json` только
->   внутри `graph_outputs`). Все маршруты `/api/graph/*` работают при отсутствии/выключении `wan2gp-wanflow-ui`; графы Studio
+>   внутри `graph_outputs`). Все маршруты `/api/graph/*` работают при отсутствии/выключении `wan2gp-wanflow-ui`; графы Cockpit
 >   попадают в общий реестр `/api/tasks` с `engine: "studio-native"`, Repeat из Queue ветвится в `/api/graph/runs/{id}/repeat`.
 > - **3D Pose & Camera:** цели портов аудируются на бэкенде (`pose_targets.py`: `image_start`, `image_refs`, а `image_guide`
 >   только для сырого режима `"V"` без переэкстракции). Модалка монтирует `<Canvas frameloop="demand">` только на время открытия,
@@ -40,26 +65,30 @@
 >   заголовку `Last-Event-ID`, так и по `?cursor=`, отдавая только события строго после курсора и одиночный `event: end`.
 >   Клиент `src/api/sse.ts` передаёт последний `id` в `?cursor=` при ручных переподключениях и закрывает сокет навсегда на `end`.
 >
-> **Важно:** основной текст ниже (до обновлённых разделов о SPA) сохранён как архивное описание ванильной Studio 1.8.
-> Упомянутые в нём `web/index.html`, `web/assets/*`, `workflow_compat.py`, `/studio/legacy/` и `/api/workflow/*` удалены из кода
-> и приведены здесь только для исторического контекста. Актуальная инфраструктура — SPA, `/api/graph/*` и нативный `graph/`.
+> **Важно:** основной текст ниже (§1–§10) сохранён как архивное описание ванильной версии 1.8 и написан до переименования:
+> он называет плагин WanGP Studio (коротко «Studio») и указывает адрес `/studio/`. Упомянутые в нём `web/index.html`,
+> `web/assets/*`, `workflow_compat.py`, `/studio/legacy/` и `/api/workflow/*` удалены из кода и приведены здесь только для
+> исторического контекста. Разделы §11–§15 описывают текущее состояние 2.1.0. Актуальная инфраструктура — SPA, `/api/graph/*`
+> и нативный `graph/`.
 
-**Дата фиксации:** 2026-12-24 (блок Studio 2.0.0 добавлен 2026-12-25).
-**Состояние кода:** ветка `main`, после слияния upstream WanGP **v22.02** (`af25c553`, MMGP 5.3.0) и коммита `4ea309fd` (слой Studio 1.7/1.8).
-**Объект описания:** плагин `plugins/wan2gp_studio` (`plugin_info.json`, тип `app`), а также его точки сопряжения с ядром WanGP и опциональным плагином `wan2gp-wanflow-ui`.
+**Дата фиксации:** 2026-12-26 (версия 2.1.0: переименование в WanGP Cockpit, адрес `/cockpit/` и исправления; блок 2.0.0 добавлен 2026-12-25; архивная часть — 2026-12-24).
+**Состояние кода:** ветка `main`, ядро WanGP **v24.01** после выравнивания с upstream 2026-12-25; плагин 2.1.0.
+**Объект описания:** плагин `plugins/wan2gp_studio` (`plugin_info.json`, тип `app`): бэкенд `plugin.py` и `graph/`, SPA в `frontend/`, а также его точки сопряжения с ядром WanGP.
 
-Метод подготовки: чтение исходников плагина, `shared/api.py`, `shared/deepy/plugin_jobs.py`, `shared/utils/plugin_navigation.py`, `shared/utils/plugins.py`, `wgp.py`; сборка и прогон тестовых наборов.
+Метод подготовки: чтение исходников плагина, `shared/api.py`, `shared/utils/plugins.py`, `shared/utils/plugin_navigation.py`, `wgp.py`; сборка SPA, Vitest, typecheck и прогон тестовых наборов.
 
-### Связь с остальной документацией Studio
+### Связь с остальной документацией Cockpit
 
 | Документ | Роль | Актуальность на дату документа |
 |---|---|---|
-| **Настоящий файл** | Сквозное описание текущей архитектуры: бэкенд, фронтенд, контракты, мосты, лимиты | Нормативное по коду `main` после мёржа v22.02 |
-| `STUDIO_PARAMETER_SCHEMA.md` | Аудит источников полей параметров для визуального инспектора (ST17-01) | Проверено автором на коммите `da29209c` (ядро 18.84); источники данных те же, но набор полей моделей v22.02 требует повторной выборочной сверки |
-| `INTEGRATION.md` | Уровни интеграции L1/L2/L3 с внешними плагинами, протокол SendTo, правила деградации | Модель интеграции действует; таблица версий в конце файла ссылается на ядро 18.84 |
-| `STUDIO_17_UI_REPORT.md` | Отчёт по инкрементам ST17 (токены, оболочка, инспектор, слоты медиа) | Описывает поэтапную поставку; раздел о «first delivery» фиксирует промежуточный этап |
+| **Настоящий файл** | Блоки 2.0 и 2.1 вверху и §11–§15 — текущая архитектура; §1–§10 — архив ванильной 1.8 | Нормативное по коду `main` |
+| `README.md` (в корне плагина) | Краткое описание, установка, разделы, полный список маршрутов, расположение состояния | Текущее |
 | `USER_GUIDE.md` | Пользовательские сценарии | Для пользователей |
-| `docs/superpowers/specs/STUDIO_INTEGRATION_ARCHITECTURE.md` | Исторический аудит и состояние v1.6.1 на 2026-11-15 | Часть 2 отражает эпоху до переработки представлений V4.5 |
+| `INTEGRATION.md` | Уровни интеграции L1/L2/L3 с внешними плагинами, протокол SendTo, правила деградации | Текущее |
+| `TROUBLESHOOTING.md` | Ошибки 404/401/503/422, NVML, пустая галерея, известные проблемы | Текущее |
+| `PROMPT_ENGINEER.md` | Замысел отложенного узла Prompt Engineer | Не реализован в 2.1.0 |
+| `STUDIO_PARAMETER_SCHEMA.md` | Аудит источников полей параметров для визуального инспектора (ST17-01) | Проверено автором на коммите `da29209c` (ядро 18.84); источники данных те же, но набор полей моделей v22.02 требует повторной выборочной сверки |
+| `STUDIO_17_UI_REPORT.md` | Отчёт по инкрементам ST17 (токены, оболочка, инспектор, слоты медиа) | Описывает поэтапную поставку ванильной 1.7; исторический |
 
 ---
 
@@ -727,28 +756,29 @@ Workflow-канвас отделён от родительского окна в
 
 ---
 
-## 11. Сводная карта HTTP API (`/studio/api/...`)
+## 11. Сводная карта HTTP API (`/cockpit/api/...`)
 
-Все пути ниже указаны относительно префикса `/studio` и подтверждены декораторами в `plugin.py`.
+Все пути ниже указаны относительно префикса `/cockpit` и подтверждены декораторами в `plugin.py`. Документ SPA (`web/spa/index.html` с инъекцией `<meta name="studio-api-base" content="<root_path>/api/">`) отдаётся по `GET /` подприложения — в работающем WanGP это `/cockpit/?embedded=1`: запрос `/cockpit/` без `embedded=1` перехватывает `AddonNavigationMiddleware` ядра (по точному пути, ассеты и `/cockpit/api/*` проходят дальше) и отдаёт страницу запуска Gradio с вкладкой плагина. `GET /assets/<file>` отдаёт файлы собранного SPA из `web/spa/assets`. Все ответы `/api/*` уходят с `Cache-Control: no-store`; все ответы несут `X-Frame-Options: SAMEORIGIN` и `Content-Security-Policy: frame-ancestors 'self'`.
 
 ### Система, окружение, телеметрия
 
 | Метод и путь | Ответ / назначение |
 |---|---|
-| `GET /api/health` | Статус приложения, версия из `plugin_info.json`, состояние сессии (`ready`/`lazy`) |
+| `GET /api/health` | `{status, application, version, runtime, session}`; `session` — `ready` или `lazy` |
 | `GET /api/environment` | Версия ядра и реестр плагинов: `state`, `integration`, `capabilities`, `license`, `sendto` |
+| `GET /api/licenses` | Тексты лицензий для экрана Settings |
 | `GET /api/telemetry` | Read-only снимок CPU/RAM/GPU и активности задач |
-| `GET /api/plugins/health` | Последний снимок здоровья плагинов |
-| `POST /api/plugins/health/refresh` | Запуск фонового скана upstream (`git fetch` вне потока запроса) |
+| `GET /api/plugins/health[?wait=1]` | Последний снимок здоровья плагинов; `wait=1` однократно обращается к remote |
+| `POST /api/plugins/health/refresh` | Запуск фонового скана upstream (`git fetch` вне потока запроса), с cooldown |
 | `GET /api/plugins/health/history` | История снимков проверок здоровья |
 
 ### Модели
 
 | Метод и путь | Ответ / назначение |
 |---|---|
-| `GET /api/models` | Список моделей с фильтрами `q`, `family`, `inputs`, `output`, `availability` |
+| `GET /api/models` | Список моделей с фильтрами `q`, `family`, `inputs`, `output`, `availability` и постранично (`limit` до 500, `offset`) |
 | `GET /api/models/summary` | Агрегированная сводка по каталогу (для Dashboard и навигации) |
-| `GET /api/models/{model_type}` | Полный пакет модели: `model` (def без вызываемых функций), `metadata` (включая локальную доступность файлов и selection metadata), `schema` (`metadata`: границы кадров, fps), `defaults` (factory settings), `presets` (с выбранным пресетом), `loras` |
+| `GET /api/models/{model_type}` | Полный пакет модели: `model` (def без вызываемых функций), `metadata` (включая локальную доступность файлов и selection metadata), `schema` (`metadata`: границы кадров, fps), `defaults` (factory settings), `presets` (с выбранным пресетом), `native_settings`, `loras` |
 | `GET /api/models/{model_type}/settings?setting_id=...` | Настройки конкретного пресета/профиля, объединённые с заводскими дефолтами |
 
 ### Медиа и SendTo
@@ -756,50 +786,53 @@ Workflow-канвас отделён от родительского окна в
 | Метод и путь | Ответ / назначение |
 |---|---|
 | `GET /api/media` | Страница списка медиа (`kind`, `q`, `sort`, `limit`, `offset`) |
-| `GET /api/media/roots` | Индексируемые корни и статистика последнего скана (режим incremental/full, длительность, переиспользованные каталоги) |
+| `GET /api/media/roots?force=` | Индексируемые корни и статистика последнего скана (режим incremental/full, длительность, переиспользованные каталоги); `force=true` — полный перескани |
 | `GET /api/media/{media_id}` | Факты файла и извлечённые на лету метаданные (сводка для Worlds) |
 | `GET /api/media/{media_id}/thumbnail` | JPEG-миниатюра из `shared.deepy.thumbnails` |
 | `GET /api/media/{media_id}/file` | Поток исходного файла для превью или скачивания |
-| `DELETE /api/media/{media_id}` | Удаление файла медиа |
 | `POST /api/media/upload` | Загрузка image/video/audio до 512 МБ (временный файл → атомарное имя) |
+| `DELETE /api/media/{media_id}?confirm=true` | Удаление файла медиа вместе с `.json`-сайдкаром |
 | `GET /api/sendto/targets` | Цели SendTo из `sendto.json` с учётом enabled и `accepts` |
 | `POST /api/media/{media_id}/sendto` | Парковка hand-off id, тело `{plugin, slot}`, ответ с URL `/?studio_sendto=<id>` |
 | `GET /api/sendto/{handoff_id}` | Статус доставки без раскрытия пути (`delivery`, метаданные цели) |
 
-### Графы (под защитой `workflow_gate`, при недоступности — 503)
+### Графы (собственный движок `graph/`, без внешних зависимостей)
 
 | Метод и путь | Ответ / назначение |
 |---|---|
-| `GET /api/workflow/status` | Доступность WanFlow UI, версия, минимум версии и `state` (всегда 200) |
-| `GET /api/workflow/catalog` | Каталог типов узлов, моделей с `native_settings` и `resolution_choices`, процессов, блоков |
-| `GET /api/workflow/templates` | Встроенные шаблоны графов |
-| `GET /api/workflow/workflows` | Список сохранённых графов |
-| `GET /api/workflow/workflows/{slug}` | Загрузка графа по slug |
-| `POST /api/workflow/workflows` | Создание/сохранение нового графа |
-| `PUT /api/workflow/workflows/{slug}` | Сохранение графа с указанным slug |
-| `DELETE /api/workflow/workflows/{slug}` | Удаление сохранённого графа |
-| `GET /api/workflow/workflows/{slug}/export?format=wanflow\|comfyui...` | Экспорт с `Content-Disposition: attachment` (`.wanflow.json` или `.comfyui.json`) |
-| `POST /api/workflow/import` | Импорт графа (WanFlow / ComfyUI API / ComfyUI UI) с отчётом о несопоставленных узлах |
-| `POST /api/workflow/validate` | Валидация структуры и связей графа без запуска |
-| `POST /api/workflow/blocks` / `DELETE /api/workflow/blocks/{block_id}` | Сохранение и удаление пользовательских переиспользуемых блоков |
-| `POST /api/workflow/runs` | Старт исполнения `{graph, inputs?}`; 429 при достижении лимита 3 активных |
-| `GET /api/workflow/runs/{run_id}` | Снимок состояния запуска и состояний узлов |
-| `GET /api/workflow/runs/{run_id}/events` | SSE событий запуска (`progress`, `node`, `complete`, `error`, `closed`) |
-| `POST /api/workflow/runs/{run_id}/cancel` | Запрос кооперативной отмены запуска |
+| `GET /api/graph/status` | `{state: "available", engine: "studio-native", schema, version, node_types_v1, node_types_deferred}` |
+| `GET /api/graph/catalog` | Каталог: типы узлов с портами (`available`, `deferred`, `reason`), модели с `native_settings`, `resolution_choices` и возможностями, сохранённые блоки |
+| `GET /api/graph/templates` | Шесть встроенных шаблонов |
+| `GET /api/graph/workflows` | Список сохранённых графов (`slug`, `name`, `updated_at`, число узлов) |
+| `GET /api/graph/workflows/{slug}` | Загрузка графа по slug |
+| `POST /api/graph/workflows` | Сохранение нового графа, тело `{graph, name?}` |
+| `PUT /api/graph/workflows/{slug}` | Перезапись графа с указанным slug |
+| `DELETE /api/graph/workflows/{slug}` | Удаление сохранённого графа |
+| `GET /api/graph/workflows/{slug}/export?format=studio\|comfyui` | Скачивание `.studio.json` или `.comfyui.json` |
+| `POST /api/graph/import` | Импорт Studio IR, legacy-графа WanFlow, ComfyUI API или ComfyUI UI с отчётом `report` (`unsupported_nodes`, `warnings`, `migrated`, `partial`); если сопоставить нечего — 422 `{message, report}` |
+| `POST /api/graph/validate` | `{ok, errors[], warnings[]}` без запуска |
+| `POST /api/graph/blocks` · `DELETE /api/graph/blocks/{block_id}` | Сохранение и удаление переиспользуемых блоков |
+| `POST /api/graph/runs` | Старт исполнения `{graph, inputs?}` → `{run_id, status, nodes}`; 429 при лимите 3 активных |
+| `GET /api/graph/runs/{run_id}` | Снимок запуска: статус, прогресс, состояния узлов, выходы, ошибки |
+| `GET /api/graph/runs/{run_id}/events` | SSE запуска (`progress`, `node`, `complete`, `error`, `cancel_requested`, `closed`); возобновление по `Last-Event-ID` или `?cursor=` |
+| `POST /api/graph/runs/{run_id}/cancel` | Запрос кооперативной отмены; уже готовые файлы сохраняются (`partial`) |
+| `POST /api/graph/runs/{run_id}/repeat` | Повтор завершённого запуска по сохранённому `graph` и `inputs`; 409, пока запуск активен |
 
 ### Задания и задачи
 
 | Метод и путь | Ответ / назначение |
 |---|---|
-| `GET /api/jobs` | Список Studio-заданий генерации (память + диск, до 50, со `settings`) |
-| `POST /api/jobs` | Сабмит `{"settings": {...}}` → `{job_id, status}` |
-| `GET /api/jobs/{job_id}` | Снимок одного задания (из оперативной памяти) |
+| `GET /api/jobs` | Список заданий генерации (память + диск, до 50) |
+| `POST /api/jobs` | Сабмит `{"settings": {...}}` → `{job_id, status}`; 429 при 50 активных |
+| `GET /api/jobs/{job_id}` | Снимок одного задания |
 | `POST /api/jobs/{job_id}/repeat` | Повтор с сохранённым `settings` (работает и для записей с диска после рестарта) |
 | `POST /api/jobs/{job_id}/cancel` | `session_job.cancel()`; 409, если WanGP ещё не принял задачу |
 | `GET /api/jobs/{job_id}/events` | SSE событий задания с поддержкой `Last-Event-ID` и `?cursor=` |
-| `GET /api/tasks` | Объединённая лента до 50 задач (генерации + workflow) для экрана Queue; `?summary=true` без полного `graph` |
+| `GET /api/tasks?summary=` | Объединённая лента до 50 задач (генерации + запуски графов) для экрана Queue; `summary=true` без полного `graph` |
 | `GET /api/tasks/{task_id}/graph` | Снимок графа для задачи типа workflow |
 | `POST /api/tasks/{task_id}/repeat` | Повтор workflow-задачи по сохранённому `graph` и `inputs` |
+
+Маршруты `/api/workflow/*`, страницы `legacy*` и адаптер `workflow_compat.py` удалены в 2.0.0 и отвечают 404.
 
 ---
 
@@ -807,44 +840,50 @@ Workflow-канвас отделён от родительского окна в
 
 | Параметр | Значение и место в коде |
 |---|---|
-| Максимальный размер загружаемого файла | 512 МБ (`MEDIA_UPLOAD_MAX_BYTES`, HTTP 413) |
-| Параллельные загрузки из Upload Center (браузер) | 2 (очередь в `gallery.js`) |
-| Активные задания генерации Studio | До 50 одновременно, при превышении HTTP 429 (`_start_job`) |
-| Активные запуски графов одновременно | `MAX_ACTIVE_RUNS = 3` (`workflow_compat.py`, исключение `WorkflowLimitError` → HTTP 429) |
-| Записей в памяти (`jobs`, история на диске) | До 50 терминальных (объединение по id, сортировка по `created_at`, top-50) |
-| Записей `studio_jobs.json` и `studio_runs.json` на диске | По 50 последних терминальных, атомарная запись `tmp` + `os.replace` |
-| Буфер событий одного задания генерации | `deque(maxlen=100)` |
-| Буфер событий одного запуска workflow | `deque(maxlen=400)` |
+| Максимальный размер загружаемого файла | 512 МБ (`MEDIA_UPLOAD_MAX_BYTES` в `plugin.py`, HTTP 413); та же граница проверяется на клиенте (`api/media.ts`) |
+| Параллельные загрузки из Upload Center (браузер) | 2 (`features/media/uploadQueue.ts`) |
+| Активные задания генерации | До 50 одновременно, при превышении HTTP 429 (`_start_job`) |
+| Активные запуски графов одновременно | `MAX_ACTIVE_RUNS = 3` (`graph/runner.py`; `GraphRunLimitError` → HTTP 429) |
+| Запусков в памяти | до 80; терминальные старше 3600 с вытесняются (`graph/runner.py`) |
+| История заданий и запусков | по 50 терминальных записей в `studio_jobs.json` и `studio_runs.json`, атомарная запись `tmp` + `os.replace` |
+| Списки `/api/tasks` и `/api/jobs` | до 50 записей |
+| Буфер событий одного задания / одного запуска | `deque(maxlen=100)` / `deque(maxlen=400)` |
+| Slug графа или блока | `^[a-zA-Z0-9_-]{1,80}$` (`graph/store.py`) |
+| Ожидание остановки отменённого задания WanGP | 30 с (`graph/executor.py`); ffmpeg-процесс завершается с запасом 3 с (`graph/media_ops.py`) |
 | Шаг цикла SSE (async sleep) и keep-alive | 0.35 с и 15 с |
+| Переподключение SSE на клиенте | 1.5 с × 1.5 за попытку, не более 10 с, до 5 попыток (`api/sse.ts`) |
 | Проверка задач в фоне на клиенте | 5 с, только если вкладка видима и (открыта Queue или есть активные задачи) |
-| Health-проба на клиенте | 30 с |
-| Кеш телеметрии | 1.5 с на сервере; опрос 2 с только на открытом экране/попапе, 15 с для чипа GPU |
-| Полный reconcile Media Index | При принудительном refresh и по истечении 60 с с последнего полного скана |
+| Health-проба / чип GPU / экран Resources | 30 с / 15 с / 2 с только на открытом экране или попапе; кеш телеметрии на сервере 1.5 с |
+| Каталог моделей (Generate и Models) | `staleTime` 30 с, без опроса |
+| Окно Media Center | `PAGE = 200`, в памяти не более 3 страниц (600 записей), выборка ≤ 1000 id |
+| Полный reconcile Media Index | при принудительном refresh и по истечении 60 с с последнего полного скана |
 | TTL и гарантия SendTo | 120 с, одноразовый `take`, повторная проверка прав и файла при доставке |
 
 ---
 
-## 13. Приватные и публичные точки сопряжения с ядром
+## 13. Точки сопряжения с ядром
 
-При обновлении WanGP Studio опирается на следующие поверхности. Этот список полезен как чек-лист при ревью мёржей ядра:
+При обновлении WanGP Cockpit опирается на следующие поверхности. Этот список полезен как чек-лист при ревью мёржей ядра.
 
-| Поверхность | Где используется Studio | Тип |
+| Поверхность | Где используется Cockpit | Тип |
 |---|---|---|
-| `WAN2GPPlugin.register_web_app`, `request_global`, `request_component`, `add_custom_js`, `insert_after` | `plugin.py:setup_ui` | Документированный API плагинов |
+| `WAN2GPPlugin.register_web_app`, `add_tab`, `request_global`, `request_component`, `add_custom_js`, `insert_after` | `plugin.py:setup_ui`, `_build_app_tab` | Документированный API плагинов |
+| Навигация приложений ядра (WanGP ≥ 19.0): `app_url` и `fullscreen` в `plugin_info.json` равны `WEB_PATH` и истине; вкладка — iframe `.wangp-addon-web-view` с `data-src=".<path>/?embedded=1"`; `AddonNavigationMiddleware` и `syncWebViews` (`shared/utils/plugin_navigation.py`, `shared/gradio/app_navigation.js`) | Точка входа через вкладку WanGP UI, сообщение `{wangpWebView: "hidden" \| "shown"}` → `followHostVisibility` | Соглашение ядра о встроенных приложениях (так же устроены Showrunner, Soulmancer, Publications) |
 | `self.deepy.web_session()` → `WanGPSession(webui_state=..., webui_append=True)` | `_get_session` | Документированная точка сессии плагинов (сам метод `web_session` возвращает внутренний `service._state` WebUI) |
-| `session.get_model_def`, `get_model_settings`, `merge_settings_with_defaults`, `list_loras`, `list_model_metadata`, `get_model_metadata`, `get_model_selection_metadata`, `get_model_schema`, `get_default_settings`, `submit_task` | Маршруты моделей и `_start_job` | Публичные методы `WanGPSession` (`shared/api.py`) |
-| `SessionJob.result()`, `SessionJob.cancel()`, колбэки `on_status`/`on_progress`/`on_preview`/`on_error` | `_start_job`, `_StudioCallbacks` | Публичный контракт `shared/api.py` |
-| Внутренние поля `session._ui_local` (`call_id`, `defer_load_queue_trigger`, `bound_state`, `bound_gradio_context`) | `workflow_compat.py:_bind_session` | **Приватная точка** — проверять при каждом обновлении ядра |
-| `app.plugin_manager.get_all_plugins()` | Проверки включённости опциональных плагинов (`_wanflow_enabled`, `_plugin_enabled`, `/api/environment`) | Используемая всеми плагинами поверхность реестра |
-| Модуль `wgp` в `sys.modules` → `wgp.release_model()` | Метод `WanGPStudioPlugin.release_model` (прокси к хосту) | Модульный метод монолита; вызывается адаптером/тестами |
+| `session.get_model_def`, `get_model_settings`, `merge_settings_with_defaults`, `list_loras`, `list_model_metadata`, `get_model_selection_metadata`, `get_model_schema`, `get_default_settings`, `submit_task` | Маршруты моделей, `_start_job`, `graph/executor.py` | Публичные методы `WanGPSession` (`shared/api.py`) |
+| `SessionJob.result()`, `SessionJob.cancel()`, колбэки `on_status`/`on_progress`/`on_preview`/`on_error` | `_start_job`, `graph/executor.py` | Публичный контракт `shared/api.py` |
+| `exec_prompt_enhancer_engine` (ищется у адаптера хоста во время выполнения) | Узел `prompt_enhancer` в `graph/executor.py` | Факультативная способность: при её отсутствии узел завершается явной ошибкой |
+| `app.plugin_manager.get_all_plugins()` | `_plugin_enabled`, `/api/environment`, `/api/sendto/targets` | Используемая всеми плагинами поверхность реестра |
+| Модуль `wgp` в `sys.modules` → `wgp.release_model()` | `WanGPStudioPlugin.release_model`, вызывается `graph/runner.py` по флагам выгрузки | Модульный метод монолита |
+| `shared.extra_settings.SettingDef` | `graph/native_settings.py` (диапазоны, шаги, видимость, `custom`) | Внутренний модуль ядра |
 | `shared.deepy.thumbnails`, парсеры метаданных ядра в `media_index.py` | Миниатюры и факты медиа | Прямые внутренние модули ядра, импортируемые лениво |
-| `workspaces/*.json` формат (`storage_mode == "dedicated"`, поле `folder`) и семантика `WorkspaceStore` | `_media_roots`, `_studio_state_dir` | Соглашение хранения ядра; история Studio вынесена в подпапку `workspaces/studio/` |
+| `workspaces/*.json` формат (`storage_mode == "dedicated"`, поле `folder`) и семантика `WorkspaceStore` | `_media_roots`, `_studio_state_dir` | Соглашение хранения ядра; история Cockpit вынесена в подпапку `workspaces/studio/` |
 
 ---
 
 ## 14. Тестирование и верификация
 
-### 14.1 Юнит- и статические тесты (`tests/`)
+### 14.1 Юнит-тесты (`tests/`, pytest)
 
 Команда запуска (окружение репозитория — `env_uv`):
 
@@ -852,56 +891,75 @@ Workflow-канвас отделён от родительского окна в
 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q
 ```
 
-На момент написания `pytest --collect-only` собирает **150 тестов** (в т.ч. параметризованные), 3 теста зависят от окружения/форка и помечены skip в обычном прогоне. Полный прогон после мёржа upstream v22.02 в составе команды `pytest shared/utils/tests plugins/wan2gp_studio/tests` дал результат **156 passed, 3 skipped**.
-
-Карта сьютов:
+Набору нужны закреплённые зависимости ядра, включая `diffusers==0.36.0`: `shared.utils` импортирует его при инициализации пакета, поэтому без diffusers сборка тестов падает ещё на этапе импорта.
 
 | Тест-файл | Что проверяет |
 |---|---|
-| `test_frontend_static.py` | Ссылки `src`/`href` на существующие файлы, `id` в `index.html` и `canvas.html`, наличие плейсхолдеров и закрытия IIFE (ловит синтаксическую потерю скобок без запуска браузера) |
-| `test_parameter_ui.py` | Источники и приоритеты схемы параметров, статусы `default`/`modified`/`inherited`/`unsupported` и разметка текстовых бейджей (без DOM) |
-| `test_jobs_sse.py` | Жизненный цикл Studio-заданий, порядок событий SSE, завершение и сохранение истории после перезапуска, Repeat из сохранённых `settings` |
-| `test_workflow_api.py` | Маршруты графов с тестовым загрузчиком-заглушкой (без реального WanFlow), 503 при недоступности, 429 на лимите запусков, CRUD и валидация |
-| `test_workflow_format.py` | Импорт/экспорт форматов WanFlow и ComfyUI (API и UI JSON), round-trip структуры |
-| `test_workflow_hardening.py` | Защита валидации графов от некорректных ссылок, размеров и подмен |
-| `test_release_paths.py` | Сценарии выгрузки моделей: fail/cancel после `generation_started`, соблюдение unload-флагов при успешном завершении, сериализация с параллельным `start_run` под `_lock` |
-| `test_run_history.py`, `test_history_location.py` | Сайдкары результатов внутри/вне `output_root`, персистентность `studio_runs.json`, расположение файлов истории строго в `workspaces/studio/` (регрессия падения Safe Mode) |
-| `test_media_index.py`, `test_media_index_perf.py` | Инкрементальный скан, полный reconcile, кеш фактов, метаданные, Worlds; бенчмарк сканов по флагу `STUDIO_MEDIA_BENCH=1` |
+| `test_spa_serving.py` | Раздача SPA под `/cockpit/` с корректной `studio-api-base` и заголовками для same-origin iframe, регистрация веб-приложения по `WEB_PATH` (`/cockpit`), запись навигации приложения (`add_tab`, `app_url`, `fullscreen`, минимальная версия 19.0, адрес iframe), `native_settings` без `wan2gp-wanflow-ui`; статические проверки соответствия фронта и бэкенда: адрес SendTo-моста, набор генерационных узлов, списки расширений, `release_model` |
+| `test_cutover_and_sse_resume.py` | Синхронизация версии с `plugin_info.json`, отсутствие legacy-страниц и старой статики, защита `/assets` от path traversal, возобновление SSE по `Last-Event-ID` после разрыва соединения |
+| `test_generate_stage2.py` | Бэкенд этапа 2: нестандартные контролы `custom_settings`, выбор `prompt_enhancer`, загрузка `.gif` |
+| `test_jobs_sse.py` | Жизненный цикл заданий генерации, порядок событий SSE, сохранение истории после перезапуска, Repeat по сохранённым `settings` |
+| `test_history_location.py` | Файлы истории строго в `workspaces/studio/` (регрессия падения Safe Mode из-за `WorkspaceStore`) |
+| `test_graph_ir.py` | IR `wan2gp-studio-graph`: порты, топологический порядок, миграция legacy-графов WanFlow, хранилища графов и блоков |
+| `test_graph_native_settings.py` | `native_settings` и порты узлов на реальных `defaults/*.json` без `wan2gp-wanflow-ui` |
+| `test_graph_executor.py` | Исполнитель и `GraphRunner`: связывание узлов, пропуск выключенных, отмена с частичными результатами, выгрузка VRAM, `poseCamera` |
+| `test_graph_api.py` | Маршруты `/api/graph/*` при выключенном `wan2gp-wanflow-ui` |
+| `test_pose_targets.py` | Правила выбора целей для карты 3D-позы по определению модели |
+| `test_media_index.py` | Инкрементальный скан, полный reconcile, кеш фактов, метаданные, Worlds |
+| `test_media_index_perf.py` | Бенчмарк на 10k файлов по флагу `STUDIO_MEDIA_BENCH=1`; по умолчанию пропускается |
 | `test_media_upload.py` | Санитизация имён, уникальные суффиксы, лимит 512 МБ (413), очистка `.tmp` при ошибке |
 | `test_sendto.py` | Одноразовость токенов, TTL 120 с, отсутствие пути в HTTP-ответе, повторная проверка enabled/файла при доставке |
 | `test_plugin_health.py` | Классификация git-состояний плагинов и `wangp_compatible` |
 | `test_telemetry.py` | Снимок телеметрии, работа без NVML, кеширование |
 | `test_model_center.py` | Агрегированные ответы моделей, пресетов и LoRA |
-| `test_vendored_sync.py` | Два инварианта синхронизации форка: чистое рабочее дерево `.git` внутри `plugins/wan2gp-wanflow-ui` и совпадение вендоренного снимка главного репо с HEAD форка. Если форк клонирован без `.git` (CI-снимок), тест пропускается через `pytest.skip` |
 
-### 14.2 E2E-тесты (`e2e/`, Playwright)
+### 14.2 Браузерные E2E-тесты (`e2e/`, Playwright)
 
-Требуют запущенного сервера и браузера (в обычный прогон `pytest tests/` не входят). Проверяют реальный DOM, геометрию и ошибки страницы (`pageerror`):
+Отдельный набор: поднимает реальный uvicorn-сервер (FastAPI смонтирован на `/cockpit`, как это делает WanGP) и управляет headless Chromium. В обычный прогон `pytest tests/` не входит.
 
-- `test_gallery_e2e.py` и `test_v45_views.py` — базовые сценарии V4.5 и галереи;
-- `test_v17_shell.py` — навигационная оболочка, горизонтальная панель, переходы между разделами;
-- `test_v17_inspector.py` и `test_v17_workflow_inspector.py` — рендер инспектора из схемы, бейджи состояний, редактирование параметров в Generate и внутри канваса;
-- `test_v17_generate_variants.py` — карточка модели, попап выбора, карточка промпта, сетка параметров, split-кнопка Run и меню;
-- `test_v17_media_slots.py` и `test_v18_media_picker.py` — роли медиа-слотов, отказ чужого MIME/расширения, замена и очистка, пикер медиа для Workflow;
-- `test_v17_preview.py` — область предпросмотра, лента, открытие Worlds без встраивания;
-- `test_v17_queue_feedback.py` — отображение очереди, стадий и прогресса;
-- `test_v17_canvas_keyboard.py` — управление узлами, портами и связями с клавиатуры;
-- `test_v17_layout_baseline.py` — геометрический снимок раскладки относительно эталона `e2e/baselines/layout-1.7.json` (обновление эталона: переменная окружения `STUDIO_BASELINE=write`);
-- `test_v17_visual.py` — визуальные проверки (брейкпоинты, включая поведение ниже 1025 px и габариты блоков).
+```bash
+python -m playwright install chromium && python -m pytest plugins/wan2gp_studio/e2e -q
+```
 
-### 14.3 GPU-приёмка
+Каждый модуль заводит свой браузер. Fixture `browser` в `conftest.py` (`scope="session"`) держит контекст Playwright открытым между модулями, и второй sync-контекст в том же потоке отклоняется ошибкой `Playwright Sync API inside an asyncio loop`.
 
-Реальная генерация на GPU (включая отмену на денойзе, выгрузку VRAM после отмены и переключение моделей на 12 ГБ карте) проверяется отдельным ручным скриптом плагина **`plugins/wan2gp_studio/scripts/gpu_acceptance.py`** — он возвращает ненулевой exit code при провале любого контрольного пункта и не входит в штатный pytest-прогон.
+| Тест-файл | Что проверяет |
+|---|---|
+| `test_spa_generate.py` | Экран Generate: рендер нативных настроек, бейджи и валидация полей, JSON-редактор, пресеты с Undo, слоты медиа, Run → SSE → обновление превью; запросы уходят в `/cockpit/api/`, а не в корневой `/api/` |
+| `test_spa_pose_camera.py` | 3D Pose & Camera: выбор цели, карта, пресеты, FOV, запись `image_guide` и `studio_pose_camera`, освобождение WebGL, восстановление при повторном открытии |
+| `test_spa_workflow.py` | Редактор React Flow: узлы, связи, инспектор, сохранение и повтор |
+| `test_spa_queue_media.py` | Queue, виртуализация Media Center, Upload Center, лайтбокс, нижний док |
+| `test_spa_system_views.py` | Models, Dashboard, Resources, Plugins, Settings |
+| `test_spa_cutover_resume.py` | Ручное переподключение `sse.ts` к живому серверу и раскладка при ширине `< 1025 px` |
+| `test_spa_memory_budgets.py` | Бюджеты памяти в реальном Chromium (RSS рендерера и JS heap после GC) |
+| `test_spa_embedded_tab.py` | Cockpit во вкладке WanGP: настоящая разметка вкладки в same-origin iframe на странице-хосте (Chromium принимает заголовки framing), пауза всех опросов по сообщению хоста `{wangpWebView: "hidden"}` и возобновление по `"shown"` |
+
+### 14.3 Фронтенд
+
+```bash
+cd plugins/wan2gp_studio/frontend && npm test && npm run typecheck && npm run build
+```
+
+`npm test` — Vitest для чистых модулей (`api/client.ts`, `api/sse.ts`, `visiblePolling.ts`, `mediaRoles.ts`, `uploadQueue.ts`, `windowCache.ts`, `renderMaps.ts` и др.); `npm run typecheck` — `tsc --noEmit`; `npm run build` пересобирает `web/spa/`, результат коммитится.
+
+### 14.4 GPU-приёмка
+
+Реальная генерация на GPU (отмена на денойзе, возврат VRAM к базовому уровню, переключение моделей) проверяется отдельным ручным скриптом **`plugins/wan2gp_studio/scripts/gpu_acceptance.py`**: ненулевой exit code при провале любого контрольного пункта, в штатный pytest-прогон не входит.
+
+### 14.5 Последний прогон
+
+2026-12-26, GitHub Codespaces (Ubuntu 24.04, Python 3.11, torch 2.16 CPU), версия 2.1.0 (переименование в WanGP Cockpit, вкладка в WanGP UI): `pytest plugins/wan2gp_studio/tests` — 106 passed, 3 skipped; `pytest plugins/wan2gp_studio/e2e` (Playwright, headless Chromium) — 9 passed, включая вкладку во фрейме; Vitest — 59 passed; `tsc --noEmit` и `vite build` — без ошибок. GPU-приёмка и живой WanGP в этом прогоне не запускались: Gradio-вкладка, панель ядра над ней и страница запуска проверяются вручную.
 
 ---
 
-## 15. Известные технические особенности и долг на текущий момент
+## 15. Известные технические особенности
 
-Зафиксированы честно, чтобы не вводить читателя в заблуждение о полноте поставки:
+Зафиксированы честно, чтобы не вводить читателя в заблуждение о полноте поставки.
 
-1. **Расхождение номера версии.** `plugin_info.json` и runtime-версия в `plugin.py` остаются `1.6.1`. В статической разметке `index.html` в правом блоке топбара вшита плашка `<span class="user-button">1.6.1</span>`, а подключаемые файлы используют `?v=1.7.0` (и часть `?v=1.6.1-audit...`). Фактический код содержит как переработку V4.5, так и полный слой ST17/ST18. Перед оформлением релиза 1.7/1.8 следует синхронно поднять версию в `plugin_info.json`, `plugin.py`-fallback и статической плашке.
-2. **Проверка схемы параметров после перехода на ядро 22.02.** Аудит `STUDIO_PARAMETER_SCHEMA.md` выполнен против ядра 18.84. Контракт источников (`defaults`, `native_settings`, `schema.metadata`, `resolution_choices`) не менялся архитектурно, однако в upstream v19–v22 добавились новые семейства моделей и флаги `extra_settings` (DWD, Speculative/PDD-режимы, новые LoRA/профили и т.д.). Рекомендуется повторный аудит `node_registry._native_settings` и поведения энумов на новых моделях.
-3. **Метод ручного релиза VRAM.** Метод `WanGPStudioPlugin.release_model()` существует и вызывает `wgp.release_model()`, но отдельного публичного HTTP-маршрута «выгрузить модель вручную» в `create_web_app()` сейчас не зарегистрировано. Релиз VRAM из веб-интерфейса происходит автоматически по политике завершения workflow-запусков (§6.6).
-4. **Разделение эндпоинтов Repeat.** `POST /api/tasks/{task_id}/repeat` обслуживает только workflow-задачи с сохранённым `graph`. Повтор заданий генерации идёт через `POST /api/jobs/{job_id}/repeat`. Для фронтенда это разнесено на два вызова в зависимости от `task.kind`.
-5. **Скрипт/вкладка Apps в Gradio.** Основной доступ к Studio — прямой URL `/studio/` (и ссылка на App в консоли при старте). Переходы «Image Editor» и «SendTo» возвращают пользователя в корень WanGP с query-параметрами (`studio_image_editor=1`, `studio_sendto=<id>`), которые обрабатываются инжектированным `SENDTO_BRIDGE_JS` внутри шадоу-DOM Gradio. При глобальной смене Gradio-версии структуру поиска вкладок `tabByName` и якоря `gen_status` следует проверить вручную.
-6. **Linux-совместимость.** Сам Studio-плагин путей ОС не хардкодит и использует `pathlib`, однако на этом репозитории весь E2E- и GPU-контур проверен на Windows 11; запуск Linux-стенда проверялся отдельно. (Замечание про сборку библиотек MMGP при вызове из урезанного shell, где пуста `PROCESSOR_ARCHITECTURE`, относится к ядру MMGP, а не к Studio.)
+1. **Отложенные типы узлов.** `ai_analyze`, `prompt_engineer`, `mask_editor`, `magic_mask`, `compare_ab` перечислены в `DEFERRED_NODE_REASONS` (`graph/ir.py`): в каталоге они приходят с `available: false`, в палитру не попадают, а граф с таким узлом не проходит валидацию. `docs/PROMPT_ENGINEER.md` описывает задуманное поведение, а не существующий узел.
+2. **Узел `prompt_enhancer`** зависит от способности хоста `exec_prompt_enhancer_engine`; если она недоступна, узел завершается ошибкой `WanGP native prompt enhancer engine is not available in this runtime.`
+3. **Флаги выгрузки моделей** (`graph_settings`: `unload_each_model`, `unload_models` и др.) не имеют UI: они переносятся из сохранённых и импортированных графов и учитываются `graph/runner.py`.
+4. **Сайдкары `<file>.studio.json`** пишутся только для файлов внутри `graph_outputs`; результаты генерации, сохранённые WanGP в другие папки, сайдкаров не получают.
+5. **Встраивание опирается на соглашение ядра о приложениях (WanGP ≥ 19.0).** Вкладка `wan2gp_cockpit_app` грузит SPA в same-origin iframe `./cockpit/?embedded=1`; `app_url: /cockpit` и `fullscreen: true` в `plugin_info.json` делают адрес `/cockpit/` страницей запуска WanGP с этой вкладкой. Поэтому ответы разрешают framing только с того же origin (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`). Автоматически проверены вкладка, запись навигации, заголовки и пауза опросов по сообщению хоста (`test_spa_serving.py`, `e2e/test_spa_embedded_tab.py` в Chromium); сама Gradio-вкладка, панель ядра над ней и страница запуска проверяются только на живом WanGP. Встроенное SPA не вызывает `window.WanGPAddonNavigation.headerButton`, поэтому над фреймом остаётся панель ядра с кнопкой Full Screen. Переходы SendTo возвращают пользователя в корень WanGP с query-параметрами (`studio_sendto=<id>`, `studio_image_editor=1`), которые обрабатывает инжектированный `SENDTO_BRIDGE_JS`; из вложенного фрейма ссылка открывается в новой вкладке браузера; при глобальной смене версии Gradio поиск вкладок `tabByName` и якорь `gen_status` следует проверять вручную.
+6. **Идентификаторы внутри кода сохраняют прежнее имя** (`wan2gp_studio`, `WanGPStudioPlugin`, `STUDIO_*`, `studio-api-base`, `wan2gp-studio-graph`, папка `workspaces/studio/`) — намеренно, ради совместимости сохранённых данных после переименования плагина в WanGP Cockpit.
+7. **E2E пишет файл в репозиторий.** `e2e/test_spa_generate.py` сохраняет скриншот `docs/architecture/stage2-generate-e2e.png` относительно текущего каталога pytest; после прогона из корня репозитория он остаётся нетрекнутым файлом в рабочем дереве.

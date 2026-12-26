@@ -1,5 +1,5 @@
-# Copyright (c) 2026 WanGP Studio contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
-"""Lightweight full-screen Studio frontend backed by WanGP's in-process web session.
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""Lightweight full-screen WanGP Cockpit frontend backed by WanGP's in-process web session.
 
 The plugin deliberately does not call shared.api.init(): Deepy's web_session()
 binds this plugin to the already-running WanGP WebUI queue and runtime.
@@ -56,6 +56,12 @@ from .graph.templates import build_templates
 from .pose_targets import pose_control_note_for_model, pose_targets_for_model
 
 _SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
+
+#: Path the SPA is served from (registered through WAN2GPPlugin.register_web_app). "/studio"
+#: belongs to the Omar92 "WanGP Studio" plugin, so this plugin must not claim it.
+WEB_PATH = "/cockpit"
+#: Id of the WanGP UI tab that embeds the SPA; plugin_info.json "app_url" must equal WEB_PATH.
+APP_TAB_ID = "wan2gp_cockpit_app"
 
 
 def _render_spa_html(index_path: Path, api_base: str) -> str:
@@ -119,7 +125,7 @@ SENDTO_BRIDGE_JS = r"""
     return null;
   }
   async function statusOf(handoffId){
-    const response = await fetch("studio/api/sendto/" + encodeURIComponent(handoffId), {credentials: "same-origin"});
+    const response = await fetch("cockpit/api/sendto/" + encodeURIComponent(handoffId), {credentials: "same-origin"});
     if(!response.ok) throw new Error("status " + response.status);
     return response.json();
   }
@@ -135,7 +141,7 @@ SENDTO_BRIDGE_JS = r"""
     let info = null;
     try{ info = await statusOf(handoffId); }catch(error){ toast("Send to plugin: " + error.message, true); dropTokenFromAddress(); return; }
     if(!info || info.status !== "pending"){
-      toast("Send to plugin: this hand-off is no longer pending. Send it again from Studio.", true);
+      toast("Send to plugin: this hand-off is no longer pending. Send it again from Cockpit.", true);
       dropTokenFromAddress();
       return;
     }
@@ -143,7 +149,7 @@ SENDTO_BRIDGE_JS = r"""
     const element = await waitFor(() => field("studio_sendto_token"));
     const trigger = await waitFor(() => button("studio_sendto_trigger"));
     if(!element || !trigger){
-      toast("Send to plugin: the WanGP bridge is not installed. Restart WanGP after updating Studio.", true);
+      toast("Send to plugin: the WanGP bridge is not installed. Restart WanGP after updating Cockpit.", true);
       dropTokenFromAddress();
       return;
     }
@@ -154,7 +160,7 @@ SENDTO_BRIDGE_JS = r"""
     trigger.click();
     const delivery = await waitFor(async () => (await statusOf(handoffId)).delivery, 12000, 250);
     if(!delivery){
-      toast("Send to plugin: WanGP did not accept the frame. Retry from Studio.", true);
+      toast("Send to plugin: WanGP did not accept the frame. Retry from Cockpit.", true);
       dropTokenFromAddress();
       return;
     }
@@ -354,15 +360,15 @@ class _StudioCallbacks:
 class WanGPStudioPlugin(WAN2GPPlugin):
     def __init__(self) -> None:
         super().__init__()
-        self.name = "WanGP Studio"
+        self.name = "WanGP Cockpit"
         try:
             self.version = (
                 json.loads((Path(__file__).resolve().parent / "plugin_info.json").read_text(encoding="utf-8"))
                 .get("version")
-                or "2.0.0"
+                or "2.1.0"
             )
         except Exception:
-            self.version = "2.0.0"
+            self.version = "2.1.0"
         self.description = "Lightweight full-screen workspace for WanGP models, generation and workflows."
         self.type = ["app"]
         self._session = None
@@ -386,7 +392,8 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             "get_resolution_choices",
         ):
             self.request_global(name)
-        self.register_web_app("/studio", self.create_web_app)
+        self.register_web_app(WEB_PATH, self.create_web_app)
+        self.add_tab(tab_id=APP_TAB_ID, label=self.name, component_constructor=self._build_app_tab)
         # SendTo needs the session state and a hidden control in the main UI: a
         # Studio request has no Gradio session of its own.
         self.request_component("state")
@@ -394,7 +401,22 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         try:
             self.insert_after("gen_status", self._build_sendto_bridge)
         except Exception as exc:  # a missing anchor must not break startup
-            print(f"[Studio] SendTo bridge could not be registered: {exc}")
+            print(f"[Cockpit] SendTo bridge could not be registered: {exc}")
+
+    def _build_app_tab(self):
+        """WanGP UI tab holding the SPA, embedded the way Showrunner and Soulmancer embed theirs.
+
+        data-src: WanGP's navigation loads the frame when the tab is first shown and tells it when
+        the tab is hidden. The page itself is served by create_web_app() below WEB_PATH."""
+        import gradio as gr
+
+        gr.HTML(
+            f"""<div class="wangp-addon-web-view">
+  <iframe data-src=".{WEB_PATH}/?embedded=1" title="{self.name}" allow="fullscreen; clipboard-write" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:0;background:#0b0d12"></iframe>
+</div>
+""",
+            padding=False,
+        )
 
     def _get_session(self):
         """Return one cached session bound to the existing WanGP WebUI queue."""
@@ -418,15 +440,6 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         release = getattr(host, "release_model", None)
         if callable(release):
             release()
-
-        """WanFlow UI counts as enabled only when the Plugin Manager loaded it."""
-        manager = getattr(getattr(self, "app", None), "plugin_manager", None)
-        if manager is None:
-            return True  # no registry context (tests): assume installed means usable
-        try:
-            return "wan2gp-wanflow-ui" in (manager.get_all_plugins() or {})
-        except Exception:
-            return False
 
     @staticmethod
     def _plugins_root() -> str:
@@ -474,7 +487,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 elem_id="studio_sendto_result",
             )
         if state_component is None:
-            print("[Studio] SendTo bridge is inactive: the host 'state' component was not found.")
+            print("[Cockpit] SendTo bridge is inactive: the host 'state' component was not found.")
             return container
         trigger.click(
             fn=self._apply_sendto_handoff,
@@ -557,7 +570,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         from starlette.concurrency import run_in_threadpool
 
         app = FastAPI(
-            title="WanGP Studio",
+            title="WanGP Cockpit",
             version=self.version,
             docs_url=None,
             redoc_url=None,
@@ -566,7 +579,9 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         @app.middleware("http")
         async def studio_security_headers(request: Request, call_next):
             response = await call_next(request)
-            response.headers["X-Frame-Options"] = "DENY"
+            # The SPA is embedded in a WanGP tab through a same-origin iframe (see _build_app_tab),
+            # so framing is allowed for this origin only.
+            response.headers["X-Frame-Options"] = "SAMEORIGIN"
             # Dynamic API data must never be served from the browser cache:
             # heuristic caching of unmarked GET 200s made the job/run polls
             # return stale records (audit V4, e2e chain test).
@@ -574,7 +589,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 response.headers["Cache-Control"] = "no-store"
 
             if "content-security-policy" not in {key.lower() for key in response.headers}:
-                response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+                response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
             return response
 
         jobs: dict[str, _JobRecord] = {}
@@ -622,7 +637,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             if not index_file.is_file():
                 return HTMLResponse(
                     "<!doctype html><html><body style='font-family:sans-serif;padding:32px;color:#e9eef8;background:#0b0e14'>"
-                    "<h2>WanGP Studio SPA is not built yet</h2>"
+                    "<h2>WanGP Cockpit SPA is not built yet</h2>"
                     "<p>Build it once with <code>cd plugins/wan2gp_studio/frontend &amp;&amp; npm ci &amp;&amp; npm run build</code>.</p>"
                     "<p>Rollback tag before cutover: <code>studio-v1.8-legacy</code>.</p>"
                     "</body></html>",
@@ -653,7 +668,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
         def health():
             return {
                 "status": "ok",
-                "application": "WanGP Studio",
+                "application": "WanGP Cockpit",
                 "version": self.version,
                 "runtime": "WanGP WebUI",
                 "session": "ready" if self._session is not None else "lazy",
@@ -1073,7 +1088,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             base_dir = Path(__file__).resolve().parent
             items = []
             for key, title, filename in (
-                ("apache-2.0", "Apache License 2.0 (Studio code)", "LICENSE-APACHE-2.0.txt"),
+                ("apache-2.0", "Apache License 2.0 (Cockpit code)", "LICENSE-APACHE-2.0.txt"),
                 ("third-party", "Third-party notices", "THIRD_PARTY_NOTICES.md"),
             ):
                 path = base_dir / filename
@@ -1145,7 +1160,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     tmp_file.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
                     os.replace(tmp_file, target)
                 except Exception as exc:
-                    print(f"[Studio] job history persist failed: {exc}")
+                    print(f"[Cockpit] job history persist failed: {exc}")
 
         class _StoredJob:
             """Read-only view of a job restored from the on-disk history."""
@@ -1182,7 +1197,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     tmp_file.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
                     os.replace(tmp_file, target)
                 except Exception as exc:
-                    print(f"[Studio] run history persist failed: {exc}")
+                    print(f"[Cockpit] run history persist failed: {exc}")
 
         def _running_node_title(run: dict[str, Any]) -> str:
             """Title of the node a workflow run is executing right now.
@@ -1295,7 +1310,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
 
         def _start_native_graph_run(graph, inputs):
             if graph_runner is None:
-                raise HTTPException(status_code=503, detail="Studio native graph engine is not initialized.")
+                raise HTTPException(status_code=503, detail="Cockpit native graph engine is not initialized.")
             try:
                 return graph_runner.start_run(graph, inputs)
             except GraphSessionUnavailableError as exc:
@@ -1356,7 +1371,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     for value in jobs.values()
                 )
                 if active_count >= 50:
-                    raise HTTPException(status_code=429, detail="WanGP Studio already has 50 queued or running jobs.")
+                    raise HTTPException(status_code=429, detail="WanGP Cockpit already has 50 queued or running jobs.")
                 jobs[job_id] = record
 
             record.status = "queued"
@@ -1423,7 +1438,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
 
             threading.Thread(
                 target=collect_result,
-                name=f"WanGP-Studio-{job_id[:8]}",
+                name=f"WanGP-Cockpit-{job_id[:8]}",
                 daemon=True,
             ).start()
             return {"job_id": job_id, "status": record.status}
@@ -1463,7 +1478,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             with jobs_lock:
                 record = jobs.get(job_id)
             if record is None:
-                raise HTTPException(status_code=404, detail="Studio job not found.")
+                raise HTTPException(status_code=404, detail="Cockpit job not found.")
             with record._lock:
                 session_job = record.session_job
             if session_job is None:
@@ -1480,7 +1495,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             with jobs_lock:
                 record = jobs.get(job_id)
             if record is None:
-                raise HTTPException(status_code=404, detail="Studio job not found.")
+                raise HTTPException(status_code=404, detail="Cockpit job not found.")
             return record.snapshot()
 
         @app.get("/api/jobs/{job_id}/events")
@@ -1488,7 +1503,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             with jobs_lock:
                 record = jobs.get(job_id)
             if record is None:
-                raise HTTPException(status_code=404, detail="Studio job not found.")
+                raise HTTPException(status_code=404, detail="Cockpit job not found.")
 
             try:
                 cursor = int(request.query_params.get("cursor") or request.headers.get("last-event-id") or 0)

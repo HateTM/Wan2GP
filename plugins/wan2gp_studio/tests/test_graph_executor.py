@@ -178,7 +178,11 @@ def test_runner_cancel_partial_outputs_and_vram_release(tmp_path):
     assert snap["status"] == "cancelled"
     assert snap["partial"] is True
     assert len(snap["outputs"]) >= 1  # file from node a kept
-    # generation_started was True on fail/cancel -> release_model called.
+    # generation_started was True on fail/cancel -> release_model called. The worker releases in its
+    # finally block, right after publishing the status, so the call may land a moment later.
+    deadline = time.time() + 5
+    while time.time() < deadline and not plugin.releases:
+        time.sleep(0.02)
     assert len(plugin.releases) == 1
     # Pose/UI node snapshot retains params.poseCamera in graph if provided.
 

@@ -1,5 +1,5 @@
-# Copyright (c) 2026 WanGP Studio contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
-"""Media Center discovery index for WanGP Studio.
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""Media Center discovery index for WanGP Cockpit.
 
 Indexes the four WanGP output roots (plus dedicated workspace folders and optional
 workflow outputs) without importing the heavy WanGP media stack at module level:
