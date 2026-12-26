@@ -1,0 +1,311 @@
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""Native Studio IR graph routes (/api/graph/*)."""
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import Response, StreamingResponse
+
+from ..graph.comfy import DEFAULT_COMFY_REGISTRY, GraphImportError, export_comfyui_ui, import_payload
+from ..graph.ir import (
+    ALL_KNOWN_NODE_TYPES,
+    CONFIG_NODE_TYPES,
+    DEFERRED_NODE_REASONS,
+    DEFERRED_NODE_TYPES,
+    GENERATION_NODE_TYPES,
+    INPUT_NODE_TYPES,
+    SCHEMA as GRAPH_SCHEMA,
+    V1_NODE_TYPES,
+    _canonical_type,
+    default_title,
+    node_ports,
+    validate_graph,
+)
+from ..graph.runner import (
+    GraphRunConflictError,
+    GraphRunLimitError,
+    GraphSessionUnavailableError,
+)
+from ..graph.store import _SAFE_SLUG_RE
+from ..graph.templates import build_templates
+from ..runtime import StudioRuntime
+
+
+def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
+    @app.get("/api/graph/comfy-mappings")
+    def graph_comfy_mappings():
+        classes = DEFAULT_COMFY_REGISTRY.list_supported_classes()
+        return {"count": len(classes), "classes": classes}
+
+    @app.get("/api/graph/status")
+    def graph_status():
+        return {
+            "state": "available",
+            "engine": "studio-native",
+            "schema": GRAPH_SCHEMA,
+            "version": 1,
+            "node_types_v1": sorted(V1_NODE_TYPES),
+            "node_types_deferred": sorted(DEFERRED_NODE_TYPES),
+        }
+
+    @app.get("/api/graph/ports")
+    def graph_node_ports(node_type: str, model_type: str | None = None):
+        canonical = _canonical_type(node_type)
+        if canonical not in ALL_KNOWN_NODE_TYPES:
+            raise HTTPException(status_code=400, detail=f"Unknown node type '{node_type}'.")
+        mt = str(model_type or "").strip()
+        if canonical in DEFERRED_NODE_TYPES:
+            return {
+                "node_type": canonical,
+                "model_type": mt,
+                "available": False,
+                "reason": DEFERRED_NODE_REASONS.get(canonical, "Deferred to a later release."),
+                "ports": {},
+            }
+        defs = rt.graph_model_defs()
+        ports = node_ports({"type": canonical, "params": {"model_type": mt} if mt else {}}, defs)
+        return {
+            "node_type": canonical,
+            "model_type": mt,
+            "available": True,
+            "ports": ports,
+        }
+
+    @app.get("/api/graph/catalog")
+    def graph_catalog():
+        type_descriptions = []
+        for ntype in sorted(V1_NODE_TYPES):
+            sample_ports = node_ports({"type": ntype, "params": {}}, None)
+            type_descriptions.append({
+                "type": ntype,
+                "title": default_title(ntype),
+                "category": (
+                    "input" if ntype in INPUT_NODE_TYPES
+                    else "generation" if ntype in GENERATION_NODE_TYPES
+                    else "config" if ntype in CONFIG_NODE_TYPES
+                    else "text"
+                ),
+                "available": True,
+                "ports": sample_ports,
+            })
+        for ntype in sorted(DEFERRED_NODE_TYPES):
+            type_descriptions.append({
+                "type": ntype,
+                "title": default_title(ntype),
+                "category": "deferred",
+                "available": False,
+                "deferred": True,
+                "reason": DEFERRED_NODE_REASONS.get(ntype, "Deferred to a later release."),
+                "ports": {},
+            })
+        return {
+            "schema": GRAPH_SCHEMA,
+            "version": 1,
+            "node_types": type_descriptions,
+            "models": rt.graph_models_for_catalog(),
+            "blocks": rt.block_store.list(),
+        }
+
+    @app.get("/api/graph/workflows")
+    def graph_workflows_list():
+        return rt.graph_store.list()
+
+    @app.get("/api/graph/workflows/{slug}")
+    def graph_workflows_load(slug: str):
+        try:
+            record = rt.graph_store.load(slug)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+        return record
+
+    @app.post("/api/graph/workflows")
+    async def graph_workflows_save(request: Request):
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        name = payload.get("name") if isinstance(payload, dict) else None
+        try:
+            return rt.graph_store.save(graph, name=str(name) if name else None)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.put("/api/graph/workflows/{slug}")
+    async def graph_workflows_update(slug: str, request: Request):
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        if not _SAFE_SLUG_RE.match(str(slug)):
+            raise HTTPException(status_code=400, detail=f"Invalid slug '{slug}'.")
+        try:
+            return rt.graph_store.save(graph, name=payload.get("name"), slug=slug)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/graph/workflows/{slug}")
+    def graph_workflows_delete(slug: str):
+        try:
+            ok = rt.graph_store.delete(slug)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not ok:
+            raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+        return {"deleted": slug}
+
+    @app.get("/api/graph/workflows/{slug}/export")
+    def graph_workflows_export(slug: str, format: str = "studio"):
+        try:
+            record = rt.graph_store.load(slug)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if record is None:
+            raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
+        fmt = (format or "studio").strip().lower()
+        data = (
+            record["graph"]
+            if fmt == "studio"
+            else export_comfyui_ui(record["graph"], rt.graph_model_defs())
+            if fmt == "comfyui"
+            else None
+        )
+        if data is None:
+            raise HTTPException(status_code=400, detail="format must be 'studio' or 'comfyui'.")
+        return Response(
+            content=json.dumps(data, ensure_ascii=False, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="{slug}.{fmt}.json"'},
+        )
+
+    @app.post("/api/graph/import")
+    async def graph_import(request: Request):
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=422, detail={"message": "Import body must be a JSON object.", "report": {}})
+        inner_graph = body.get("graph")
+        use_inner = (
+            isinstance(inner_graph, dict)
+            and not any(k in body for k in ("nodes", "links", "prompt", "schema", "class_type"))
+        )
+        source = inner_graph if use_inner else body
+        custom_name = str(body.get("name")) if body.get("name") else None
+        try:
+            graph, report = import_payload(source, name=custom_name, model_defs=rt.graph_model_defs())
+        except GraphImportError as exc:
+            raise HTTPException(status_code=422, detail={"message": str(exc), "report": exc.report}) from exc
+        return {
+            "graph": graph,
+            "report": report,
+            "name": graph.get("name"),
+            "node_count": len(graph.get("nodes") or []),
+        }
+
+    @app.post("/api/graph/validate")
+    async def graph_validate(request: Request):
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        return validate_graph(graph, rt.graph_model_defs())
+
+    @app.post("/api/graph/blocks")
+    async def graph_blocks_save(request: Request):
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        try:
+            return rt.block_store.save(graph, payload.get("name"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/graph/blocks/{block_id}")
+    def graph_blocks_delete(block_id: str):
+        try:
+            ok = rt.block_store.delete(block_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not ok:
+            raise HTTPException(status_code=404, detail=f"Block '{block_id}' not found.")
+        return {"deleted": block_id}
+
+    @app.get("/api/graph/templates")
+    def graph_templates():
+        return build_templates()
+
+    @app.post("/api/graph/runs")
+    async def graph_runs_start(request: Request):
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        return rt.start_native_graph_run(graph, payload.get("inputs"))
+
+    @app.get("/api/graph/runs/{run_id}")
+    def graph_runs_snapshot(run_id: str):
+        snapshot = rt.graph_runner.snapshot(run_id)
+        if snapshot is None:
+            raise HTTPException(status_code=404, detail="Graph run not found.")
+        return snapshot
+
+    @app.get("/api/graph/runs/{run_id}/events")
+    async def graph_runs_events(run_id: str, request: Request):
+        if rt.graph_runner.snapshot(run_id) is None:
+            raise HTTPException(status_code=404, detail="Graph run not found.")
+        try:
+            cursor = int(request.query_params.get("cursor") or request.headers.get("last-event-id") or 0)
+        except ValueError:
+            cursor = 0
+
+        async def stream():
+            position = max(0, cursor)
+            last_beat = time.monotonic()
+            while True:
+                bundle = rt.graph_runner.events_after(run_id, position)
+                if bundle is None:
+                    yield "event: end\ndata: {}\n\n"
+                    return
+                events, latest = bundle
+                for event in events:
+                    position = event["id"]
+                    yield f"id: {position}\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+                snapshot = rt.graph_runner.snapshot(run_id)
+                if snapshot is None or (snapshot["status"] in {"completed", "failed", "cancelled"} and position >= latest):
+                    yield "event: end\ndata: {}\n\n"
+                    return
+                if time.monotonic() - last_beat >= 15:
+                    yield ": keep-alive\n\n"
+                    last_beat = time.monotonic()
+                await asyncio.sleep(0.35)
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/graph/runs/{run_id}/cancel")
+    def graph_runs_cancel(run_id: str):
+        if not rt.graph_runner.cancel(run_id):
+            raise HTTPException(status_code=404, detail="Graph run not found.")
+        return {"run_id": run_id, "status": "cancellation_requested"}
+
+    @app.post("/api/graph/runs/{run_id}/repeat")
+    def graph_runs_repeat(run_id: str):
+        try:
+            return rt.graph_runner.repeat_run(run_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Graph run not found.") from exc
+        except GraphRunConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except GraphSessionUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except GraphRunLimitError as exc:
+            raise HTTPException(status_code=429, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc

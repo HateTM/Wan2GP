@@ -50,56 +50,23 @@ import { workflowNodeTypes } from "./WorkflowNodeCard";
 import { GraphInspector, isGenerationNodeType } from "./GraphInspector";
 import { applyRunSnapshot, isRunTerminal, useRunStream } from "./useRunStream";
 import { useWorkflowUiStore } from "./workflowUiStore";
+import {
+  EMPTY_GRAPH,
+  defaultModelForType,
+  downloadJsonFile,
+  newId,
+} from "./workflowUtils";
+import { WorkflowSidebar } from "./WorkflowSidebar";
+import { WorkflowToolbar } from "./WorkflowToolbar";
+import {
+  ImportReportBox,
+  RunStatusCard,
+  UnsupportedNodesPanel,
+  ValidationReportBox,
+} from "./WorkflowReports";
 
 const EMPTY_UNSUPPORTED_NODES: NonNullable<GraphIR["unsupported"]>["nodes"] = [];
 const EMPTY_UNSUPPORTED_EDGES: NonNullable<GraphIR["unsupported"]>["edges"] = [];
-
-const EMPTY_GRAPH: GraphIR = {
-  schema: "wan2gp-studio-graph",
-  version: 1,
-  name: "Untitled workflow",
-  nodes: [],
-  edges: [],
-};
-
-function newId(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function defaultModelForType(catalogModels: Array<{ model_type: string; name: string; main_output?: string | string[] }>, nodeType: string): string {
-  if (!catalogModels.length) return "";
-  const wanted =
-    nodeType === "generate_video" || nodeType === "inpaint_video" || nodeType === "edit_video"
-      ? "video"
-      : nodeType === "generate_audio"
-        ? "audio"
-        : "image";
-  const match = catalogModels.find((m) => {
-    const outs = Array.isArray(m.main_output) ? m.main_output : m.main_output ? [m.main_output] : [];
-    return outs.includes(wanted);
-  });
-  return (match || catalogModels[0]).model_type;
-}
-
-function downloadJsonFile(filename: string, data: unknown): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  try {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function basename(path: string): string {
-  const parts = String(path).split(/[\\/]/);
-  return parts[parts.length - 1] || path;
-}
 
 function WorkflowWorkspace() {
   const queryClient = useQueryClient();
@@ -122,7 +89,7 @@ function WorkflowWorkspace() {
   const currentName = useGraphStore((s) => s.currentName);
   const dirty = useGraphStore((s) => s.dirty);
   const activeRunId = useGraphStore((s) => s.activeRunId);
-  const runStatus = useGraphStore((s) => s.runStatus);
+  const runStatus = useGraphStore((s) => s.runStatus || "");
   const runProgress = useGraphStore((s) => s.runProgress);
   const runMessage = useGraphStore((s) => s.runMessage);
   const runOutputs = useGraphStore((s) => s.runOutputs);
@@ -136,7 +103,6 @@ function WorkflowWorkspace() {
 
   useRunStream(activeRunId);
 
-  // Synchronize model-aware port metadata once catalog arrives or refreshes.
   useEffect(() => {
     if (!catalog) return;
     graphStore.getState().syncNodePorts(portsResolver);
@@ -216,24 +182,21 @@ function WorkflowWorkspace() {
     [catalog, portsResolver],
   );
 
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      const state = graphStore.getState();
-      if (isValidConnection(connection, state.nodes, state.edges)) {
-        state.addEdge({
-          id: newId("edge"),
-          source: connection.source,
-          target: connection.target,
-          sourceHandle: connection.sourceHandle,
-          targetHandle: connection.targetHandle,
-          type: "smoothstep",
-        });
-      } else {
-        jobsStore.getState().pushToast("info", "Connection rejected: incompatible port types, cycle or duplicate edge");
-      }
-    },
-    [],
-  );
+  const onConnect = useCallback((connection: Connection) => {
+    const state = graphStore.getState();
+    if (isValidConnection(connection, state.nodes, state.edges)) {
+      state.addEdge({
+        id: newId("edge"),
+        source: connection.source,
+        target: connection.target,
+        sourceHandle: connection.sourceHandle,
+        targetHandle: connection.targetHandle,
+        type: "smoothstep",
+      });
+    } else {
+      jobsStore.getState().pushToast("info", "Connection rejected: incompatible port types, cycle or duplicate edge");
+    }
+  }, []);
 
   const runValidate = async (): Promise<GraphValidationResult | null> => {
     try {
@@ -264,7 +227,6 @@ function WorkflowWorkspace() {
         progress: 0,
         message: "Starting graph…",
       });
-      // Seed queued status for active nodes.
       for (const node of graphStore.getState().nodes) {
         if (node.data.enabled !== false) graphStore.getState().setNodeStatus(node.id, "queued");
       }
@@ -443,255 +405,69 @@ function WorkflowWorkspace() {
 
   return (
     <div className="wf-layout" data-testid="workflow-view">
-      <aside className="wf-panel" aria-label="Node palette and library">
-        <div className="wf-section-title">Add node</div>
-        <input
-          className="input"
-          type="search"
-          placeholder="Search node types…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          data-testid="workflow-node-search"
-        />
-        <div className="wf-type-list">
-          {availableTypes.map((info) => (
-            <button
-              key={info.type}
-              type="button"
-              className="wf-type-btn"
-              data-node-type={info.type}
-              onClick={() => graphStore.getState().addNodes([buildNodeFromType(info)])}
-            >
-              <span>{info.title}</span>
-              <small>{info.type}</small>
-            </button>
-          ))}
-          {catalogQuery.isLoading ? <p className="muted">Loading catalog…</p> : null}
-          {catalogQuery.error ? <p className="error-text">Catalog failed: {String(catalogQuery.error)}</p> : null}
-        </div>
-
-        <div className="wf-section-title">Reusable blocks</div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleSaveBlock()}>
-          Save selection as block
-        </button>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {(catalog?.blocks || []).map((block) => (
-            <div className="wf-library-item" key={block.id}>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => handleInsertBlock(block)}>
-                + {block.name}
-              </button>
-              <button
-                type="button"
-                className="btn btn-quiet btn-sm"
-                title="Delete block"
-                onClick={() => void deleteGraphBlock(block.id).then(() => queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] }))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="wf-section-title">Templates</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {(templatesQuery.data || []).map((template) => (
-            <button
-              key={template.id}
-              type="button"
-              className="btn btn-quiet btn-sm"
-              style={{ textAlign: "left" }}
-              data-template-id={template.id}
-              onClick={() => handleLoadTemplate(template)}
-            >
-              {template.name}
-            </button>
-          ))}
-        </div>
-
-        <div className="wf-section-title">Saved workflows</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-          {(workflowsQuery.data || []).map((item) => (
-            <div className="wf-library-item" key={item.slug} data-workflow-slug={item.slug}>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => void handleOpenWorkflow(item.slug)}>
-                {item.name}
-              </button>
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => void handleDeleteWorkflow(item.slug)}>
-                ×
-              </button>
-            </div>
-          ))}
-          {!(workflowsQuery.data || []).length ? <span className="muted" style={{ fontSize: 11 }}>No saved workflows yet</span> : null}
-        </div>
-      </aside>
+      <WorkflowSidebar
+        search={search}
+        onSearchChange={setSearch}
+        availableTypes={availableTypes}
+        catalogLoading={catalogQuery.isLoading}
+        catalogError={catalogQuery.error}
+        blocks={catalog?.blocks || []}
+        templates={templatesQuery.data || []}
+        workflows={workflowsQuery.data || []}
+        onAddNode={(info) => graphStore.getState().addNodes([buildNodeFromType(info)])}
+        onSaveBlock={() => void handleSaveBlock()}
+        onInsertBlock={handleInsertBlock}
+        onDeleteBlock={(blockId) => void deleteGraphBlock(blockId).then(() => queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] }))}
+        onLoadTemplate={handleLoadTemplate}
+        onOpenWorkflow={(slug) => void handleOpenWorkflow(slug)}
+        onDeleteWorkflow={(slug) => void handleDeleteWorkflow(slug)}
+      />
 
       <div className="wf-center">
-        <div className="wf-toolbar">
-          <input
-            className="input wf-name-input"
-            aria-label="Workflow name"
-            value={currentName}
-            onChange={(e) => graphStore.getState().setCurrentName(e.target.value)}
-          />
-          <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-save" onClick={() => void handleSave()} disabled={busy}>
-            Save
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void handleSaveAsCopy()} disabled={busy}>
-            Save copy
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() => {
-              graphStore.getState().setGraph(EMPTY_GRAPH, portsResolver, null);
-              setValidation(null);
-              setImportReport(null);
-            }}
-          >
-            New
-          </button>
-          <span className="spacer" />
-          <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-validate" onClick={() => void runValidate()}>
-            Validate
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            data-testid="workflow-run"
-            onClick={() => void handleRun()}
-            disabled={busy || runActive}
-          >
-            Run
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-cancel" onClick={() => void handleCancel()} disabled={!runActive}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-repeat" onClick={() => void handleRepeat()} disabled={!activeRunId || runActive || busy}>
-            Repeat
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            style={{ display: "none" }}
-            data-testid="workflow-import-input"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleImportFile(file);
-              e.target.value = "";
-            }}
-          />
-          <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-import-btn" onClick={() => fileInputRef.current?.click()}>
-            Import JSON
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            data-testid="workflow-export-studio"
-            onClick={() => {
-              if (currentSlug && !dirty) {
-                window.open(graphExportUrl(currentSlug, "studio"), "_blank", "noopener");
-              } else {
-                downloadJsonFile(`${currentName.replace(/\s+/g, "-").toLowerCase() || "workflow"}.studio.json`, graphStore.getState().toIr());
-              }
-            }}
-          >
-            Export Studio
-          </button>
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            data-testid="workflow-export-comfy"
-            onClick={() => {
-              if (currentSlug) {
-                window.open(graphExportUrl(currentSlug, "comfyui"), "_blank", "noopener");
-                return;
-              }
-              jobsStore.getState().pushToast("info", "Save the workflow first to export ComfyUI format");
-            }}
-          >
-            Export ComfyUI
-          </button>
-        </div>
+        <WorkflowToolbar
+          currentName={currentName}
+          currentSlug={currentSlug}
+          dirty={dirty}
+          busy={busy}
+          runActive={runActive}
+          activeRunId={activeRunId}
+          fileInputRef={fileInputRef}
+          onNameChange={(name) => graphStore.getState().setCurrentName(name)}
+          onSave={() => void handleSave()}
+          onSaveAsCopy={() => void handleSaveAsCopy()}
+          onNew={() => {
+            graphStore.getState().setGraph(EMPTY_GRAPH, portsResolver, null);
+            setValidation(null);
+            setImportReport(null);
+          }}
+          onValidate={() => void runValidate()}
+          onRun={() => void handleRun()}
+          onCancel={() => void handleCancel()}
+          onRepeat={() => void handleRepeat()}
+          onImportFile={(file) => void handleImportFile(file)}
+          onExportStudio={() => {
+            if (currentSlug && !dirty) {
+              window.open(graphExportUrl(currentSlug, "studio"), "_blank", "noopener");
+            } else {
+              downloadJsonFile(`${currentName.replace(/\s+/g, "-").toLowerCase() || "workflow"}.studio.json`, graphStore.getState().toIr());
+            }
+          }}
+          onExportComfy={() => {
+            if (currentSlug) {
+              window.open(graphExportUrl(currentSlug, "comfyui"), "_blank", "noopener");
+              return;
+            }
+            jobsStore.getState().pushToast("info", "Save the workflow first to export ComfyUI format");
+          }}
+        />
 
-        {validation ? (
-          <div className="wf-report-box" data-testid="workflow-validation-report" data-ok={String(validation.ok)}>
-            <strong>{validation.ok ? "Validation OK" : `Validation failed (${validation.errors.length})`}</strong>
-            {validation.warnings.length ? <div className="muted">Warnings: {validation.warnings.length}</div> : null}
-            {validation.errors.length ? (
-              <ul>
-                {validation.errors.map((message, i) => (
-                  <li key={i}>
-                    <button type="button" className="btn-link" style={{ color: "#ff8787", background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left" }} onClick={() => jumpToError(message)}>
-                      {message}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-
-        {importReport ? (
-          <div className="wf-report-box" data-testid="workflow-import-report">
-            <strong>
-              Import report: {importReport.node_count ?? nodes.length} node(s), {importReport.edge_count ?? edges.length} edge(s)
-              {importReport.partial ? " (partial)" : ""}
-              {importReport.migrated ? " (migrated legacy)" : ""}
-              {importReport.lossless_preserved ? " · lossless preserved" : ""}
-            </strong>
-            {importReport.mapped_nodes?.length ? (
-              <div className="muted">
-                Mapped {importReport.mapped_nodes.length} ComfyUI node(s) to Studio IR
-              </div>
-            ) : null}
-            {importReport.unsupported_nodes?.length ? (
-              <ul>
-                {importReport.unsupported_nodes.map((u, i) => (
-                  <li key={i} data-testid="import-unsupported-item">
-                    {u.class_type || u.type || "unknown"}: {u.reason || "unsupported"}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="muted">No unsupported nodes skipped</div>
-            )}
-            {importReport.validation_errors?.length ? (
-              <ul>
-                {importReport.validation_errors.map((msg, i) => (
-                  <li key={`ve-${i}`} className="error-text">{msg}</li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-        ) : null}
-
-        {unsupportedNodes.length > 0 ? (
-          <div className="wf-report-box" data-testid="workflow-unsupported-panel">
-            <strong>
-              Preserved unsupported ComfyUI nodes: {unsupportedNodes.length}
-              {unsupportedEdges.length > 0 ? ` (${unsupportedEdges.length} preserved link(s))` : ""}
-            </strong>
-            <ul>
-              {unsupportedNodes.map((u) => (
-                <li key={u.id} data-testid="workflow-unsupported-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                  <span>
-                    <strong>{u.class_type}</strong>
-                    {u.title && u.title !== u.class_type ? ` (${u.title})` : ""}: {u.reason || "preserved for lossless export"}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-quiet btn-sm"
-                    title="Remove preserved unsupported node"
-                    data-remove-unsupported={u.id}
-                    onClick={() => graphStore.getState().removeUnsupportedNode(u.id)}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+        <ValidationReportBox validation={validation} onJumpToError={jumpToError} />
+        <ImportReportBox report={importReport} nodeCount={nodes.length} edgeCount={edges.length} />
+        <UnsupportedNodesPanel
+          nodes={unsupportedNodes}
+          edgeCount={unsupportedEdges.length}
+          onRemove={(id) => graphStore.getState().removeUnsupportedNode(id)}
+        />
 
         <div className="wf-canvas-wrap">
           <ReactFlow
@@ -722,28 +498,15 @@ function WorkflowWorkspace() {
         <GraphInspector catalog={catalog} portsResolver={portsResolver} />
 
         <div className="wf-section-title">Run status</div>
-        <div className="card" style={{ padding: 10 }} data-testid="graph-run-status" data-status={runStatus || "idle"} data-run-id={activeRunId || ""}>
-          <div className="stat-row" style={{ justifyContent: "space-between" }}>
-            <strong>{runStatus || "Idle"}</strong>
-            {runPartial ? <span className="chip" data-testid="run-partial-badge">partial</span> : null}
-            {activeRunId ? <span className="muted" style={{ fontSize: 11 }}>{Math.round(runProgress)}%</span> : null}
-          </div>
-          {runMessage ? <p className="muted" style={{ margin: "4px 0", fontSize: 12 }}>{runMessage}</p> : null}
-          {runOutputs.length ? (
-            <div className="wf-run-outputs" data-testid="graph-run-outputs">
-              {runOutputs.map((path) => (
-                <div key={path} className="wf-run-file" title={path}>{basename(path)}</div>
-              ))}
-            </div>
-          ) : (
-            <div className="muted" style={{ fontSize: 11 }}>No output files yet</div>
-          )}
-          {runErrors.length ? (
-            <ul className="error-text" style={{ marginTop: 6, fontSize: 11 }}>
-              {runErrors.map((e, i) => <li key={i}>{e}</li>)}
-            </ul>
-          ) : null}
-        </div>
+        <RunStatusCard
+          activeRunId={activeRunId}
+          runStatus={runStatus}
+          runProgress={runProgress}
+          runMessage={runMessage}
+          runOutputs={runOutputs}
+          runErrors={runErrors}
+          runPartial={runPartial}
+        />
       </aside>
     </div>
   );

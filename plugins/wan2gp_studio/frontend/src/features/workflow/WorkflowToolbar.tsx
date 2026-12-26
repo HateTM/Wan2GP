@@ -1,0 +1,115 @@
+import type { RefObject } from "react";
+
+export interface WorkflowToolbarProps {
+  currentName: string;
+  currentSlug: string | null;
+  dirty: boolean;
+  busy: boolean;
+  runActive: boolean;
+  activeRunId: string | null;
+  fileInputRef: RefObject<HTMLInputElement | null>;
+  onNameChange: (name: string) => void;
+  onSave: () => void;
+  onSaveAsCopy: () => void;
+  onNew: () => void;
+  onValidate: () => void;
+  onRun: () => void;
+  onCancel: () => void;
+  onRepeat: () => void;
+  onImportFile: (file: File) => void;
+  onExportStudio: () => void;
+  onExportComfy: () => void;
+}
+
+export function WorkflowToolbar({
+  currentName,
+  currentSlug,
+  dirty,
+  busy,
+  runActive,
+  activeRunId,
+  fileInputRef,
+  onNameChange,
+  onSave,
+  onSaveAsCopy,
+  onNew,
+  onValidate,
+  onRun,
+  onCancel,
+  onRepeat,
+  onImportFile,
+  onExportStudio,
+  onExportComfy,
+}: WorkflowToolbarProps) {
+  return (
+    <div className="wf-toolbar">
+      <input
+        className="input wf-name-input"
+        aria-label="Workflow name"
+        value={currentName}
+        onChange={(e) => onNameChange(e.target.value)}
+      />
+      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-save" onClick={onSave} disabled={busy}>
+        Save
+      </button>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={onSaveAsCopy} disabled={busy}>
+        Save copy
+      </button>
+      <button type="button" className="btn btn-quiet btn-sm" onClick={onNew}>
+        New
+      </button>
+      <span className="spacer" />
+      <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-validate" onClick={onValidate}>
+        Validate
+      </button>
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        data-testid="workflow-run"
+        onClick={onRun}
+        disabled={busy || runActive}
+      >
+        Run
+      </button>
+      <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-cancel" onClick={onCancel} disabled={!runActive}>
+        Cancel
+      </button>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        data-testid="workflow-repeat"
+        onClick={onRepeat}
+        disabled={!activeRunId || runActive || busy}
+      >
+        Repeat
+      </button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        style={{ display: "none" }}
+        data-testid="workflow-import-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onImportFile(file);
+          e.target.value = "";
+        }}
+      />
+      <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-import-btn" onClick={() => fileInputRef.current?.click()}>
+        Import JSON
+      </button>
+      <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-export-studio" onClick={onExportStudio}>
+        {currentSlug && !dirty ? "Export Studio" : "Export Studio"}
+      </button>
+      <button
+        type="button"
+        className="btn btn-quiet btn-sm"
+        data-testid="workflow-export-comfy"
+        onClick={onExportComfy}
+        title={currentSlug ? "Export saved workflow as ComfyUI UI JSON" : "Save workflow first to export ComfyUI"}
+      >
+        Export ComfyUI
+      </button>
+    </div>
+  );
+}

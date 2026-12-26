@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Edge } from "@xyflow/react";
 import { getModelDetail } from "../../api/models";
-import { getNodePorts, type CatalogModelEntry, type GraphCatalogResponse, type GraphIRPort } from "../../api/graphs";
+import { getNodePorts, type GraphCatalogResponse, type GraphIRPort } from "../../api/graphs";
 import { buildSchema, schemaInputFromDetail, type ParameterDescriptor } from "../parameters/schemaAdapter";
 import {
   resetAllParameters,
@@ -15,11 +15,8 @@ import { MediaPickerDialog, type PickedMedia } from "../media/MediaPickerDialog"
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
 import type { StudioFlowNode } from "./reactFlowAdapter";
-import type { ExpectedMediaKind } from "../parameters/mediaRoles";
-
-const PoseCameraModal = lazy(() =>
-  import("../pose-camera/PoseCameraModal").then((module) => ({ default: module.PoseCameraModal })),
-);
+import { JsonParamsEditor, mediaKindForInput, selectableModelsForNode } from "./JsonParamsEditor";
+import { PoseForNode } from "./PoseForNode";
 
 export interface GraphInspectorProps {
   catalog: GraphCatalogResponse | undefined;
@@ -38,103 +35,6 @@ const GENERATION_TYPES = new Set([
 
 export function isGenerationNodeType(nodeType: string): boolean {
   return GENERATION_TYPES.has(nodeType);
-}
-
-function selectableModelsForNode(
-  catalog: GraphCatalogResponse | undefined,
-  isGen: boolean,
-  nodeType: string,
-): CatalogModelEntry[] {
-  const all = catalog?.models || [];
-  if (!isGen) return all;
-  const wanted =
-    nodeType === "generate_video" || nodeType === "inpaint_video" || nodeType === "edit_video"
-      ? "video"
-      : nodeType === "generate_audio"
-        ? "audio"
-        : "image";
-  const matching = all.filter((m) => {
-    const outs = Array.isArray(m.main_output) ? m.main_output : m.main_output ? [m.main_output] : [];
-    return outs.includes(wanted);
-  });
-  return matching.length > 0 ? matching : all;
-}
-
-function JsonParamsEditor({
-  nodeId,
-  params,
-  onApply,
-}: {
-  nodeId: string;
-  params: Record<string, unknown>;
-  onApply: (next: Record<string, unknown>) => void;
-}) {
-  const [draft, setDraft] = useState(() => JSON.stringify(params, null, 2));
-  const [error, setError] = useState("");
-  const [dirty, setDirty] = useState(false);
-
-  useEffect(() => {
-    if (!dirty) setDraft(JSON.stringify(params, null, 2));
-  }, [params, dirty]);
-
-  return (
-    <div className="field">
-      <label className="field-label">params (JSON)</label>
-      <textarea
-        className="input wf-json-editor"
-        data-testid="inspector-json-editor"
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          setDirty(true);
-        }}
-      />
-      {error ? <div className="error-text">{error}</div> : null}
-      <div className="btn-row" style={{ marginTop: 6 }}>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => {
-            try {
-              const parsed = JSON.parse(draft) as unknown;
-              if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-                setError("params must be a JSON object");
-                return;
-              }
-              setError("");
-              setDirty(false);
-              onApply(parsed as Record<string, unknown>);
-            } catch (err) {
-              setError(err instanceof Error ? err.message : String(err));
-            }
-          }}
-        >
-          Apply JSON
-        </button>
-        {dirty ? (
-          <button
-            type="button"
-            className="btn btn-quiet btn-sm"
-            onClick={() => {
-              setDraft(JSON.stringify(params, null, 2));
-              setDirty(false);
-              setError("");
-            }}
-          >
-            Revert
-          </button>
-        ) : null}
-      </div>
-      <span className="muted" style={{ fontSize: 10 }}>Node: {nodeId}</span>
-    </div>
-  );
-}
-
-function mediaKindForInput(nodeType: string): ExpectedMediaKind {
-  if (nodeType.includes("image")) return "image";
-  if (nodeType.includes("video")) return "video";
-  if (nodeType.includes("audio")) return "audio";
-  return "any";
 }
 
 export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) {
@@ -488,26 +388,21 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
 
       {poseOpen && poseModelType ? (
         <Suspense fallback={<div className="pose-modal-backdrop"><div className="card pose-loading">Loading 3D engine…</div></div>}>
-          {(() => {
-            const genDetail = poseModelType === modelType ? detail : undefined;
-            return (
-              <PoseForNode
-                key={`${node.id}-${poseModelType}`}
-                modelType={poseModelType}
-                knownDetail={genDetail}
-                nodeParams={params}
-                fallbackResolution={String(defaults.resolution || "1024x1024")}
-                onApplyNodeParams={(patch, meta) => {
-                  let nextParams = patch.params;
-                  if (nodeType === "input_image" || nodeType === "load_media") {
-                    nextParams = { ...nextParams, path: meta.path };
-                  }
-                  updateParams(nextParams);
-                }}
-                onClose={() => setPoseOpen(false)}
-              />
-            );
-          })()}
+          <PoseForNode
+            key={`${node.id}-${poseModelType}`}
+            modelType={poseModelType}
+            knownDetail={poseModelType === modelType ? detail : undefined}
+            nodeParams={params}
+            fallbackResolution={String(defaults.resolution || "1024x1024")}
+            onApplyNodeParams={(patch, meta) => {
+              let nextParams = patch.params;
+              if (nodeType === "input_image" || nodeType === "load_media") {
+                nextParams = { ...nextParams, path: meta.path };
+              }
+              updateParams(nextParams);
+            }}
+            onClose={() => setPoseOpen(false)}
+          />
         </Suspense>
       ) : null}
 
@@ -523,43 +418,5 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
         />
       ) : null}
     </div>
-  );
-}
-
-function PoseForNode({
-  modelType,
-  knownDetail,
-  nodeParams,
-  fallbackResolution,
-  onApplyNodeParams,
-  onClose,
-}: {
-  modelType: string;
-  knownDetail?: ComponentProps<typeof PoseCameraModal>["detail"];
-  nodeParams: Record<string, unknown>;
-  fallbackResolution: string;
-  onApplyNodeParams: NonNullable<React.ComponentProps<typeof PoseCameraModal>["onApplyNodeParams"]>;
-  onClose: () => void;
-}) {
-  const query = useQuery({
-    queryKey: ["models", "detail", modelType],
-    queryFn: () => getModelDetail(modelType),
-    initialData: knownDetail,
-    staleTime: 60_000,
-  });
-  if (!query.data) {
-    return <div className="pose-modal-backdrop"><div className="card pose-loading">Loading model…</div></div>;
-  }
-  return (
-    <PoseCameraModal
-      modelType={modelType}
-      detail={query.data}
-      settings={nodeParams}
-      resolution={String(nodeParams.resolution || fallbackResolution)}
-      mode="nodeParams"
-      onApplyNodeParams={onApplyNodeParams}
-      onClose={onClose}
-      onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
-    />
   );
 }

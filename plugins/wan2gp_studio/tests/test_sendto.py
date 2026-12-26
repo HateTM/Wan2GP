@@ -312,9 +312,11 @@ def test_environment_reports_sendto_capability(client):
 
 
 def test_bridge_is_wired_into_the_gradio_ui():
+    from wan2gp_studio.plugin import SENDTO_BRIDGE_JS
+
     with open(os.path.join(PLUGIN_DIR, "plugin.py"), encoding="utf-8") as handle:
         source = handle.read()
     assert 'self.insert_after("gen_status", self._build_sendto_bridge)' in source
     assert "self.add_custom_js(SENDTO_BRIDGE_JS)" in source
     assert 'studio_sendto_token' in source and 'studio_sendto_trigger' in source
-    assert 'studio_sendto=' in source
+    assert 'studio_sendto' in SENDTO_BRIDGE_JS

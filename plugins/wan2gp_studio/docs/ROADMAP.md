@@ -71,6 +71,21 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
   - `comfy_api_wan_mixed.json`
 - Added [`tests/test_comfy_corpus.py`](../tests/test_comfy_corpus.py), expanded [`test_graph_ir.py`](../tests/test_graph_ir.py), [`test_graph_api.py`](../tests/test_graph_api.py), [`workflow.test.ts`](../frontend/src/features/workflow/workflow.test.ts), and [`e2e/test_spa_workflow.py`](../e2e/test_spa_workflow.py).
 
+### Modular Architecture Refactoring (No Monoliths)
+**Status**: Done & verified (zero behavioral regressions; full pytest + Playwright E2E + Vitest)
+
+- **Backend**:
+  - `plugin.py`: **1,988 → ~220 lines** — split into [`runtime_jobs.py`](../runtime_jobs.py), [`runtime.py`](../runtime.py) (510L), [`routes/{system,models,media,sendto,jobs,graphs}.py`](../routes/) and thin `WanGPStudioPlugin` facade.
+  - `media_index.py` (**648 lines**) → [`media_index/{probe,index,__init__}.py`](../media_index/).
+  - `graph/ir.py` (**639 lines**) → [`graph/ir/{schema,ports,normalize,validate,__init__}.py`](../graph/ir/).
+  - `graph/executor.py` (**535 → ~240 lines**) + [`graph/exec_support.py`](../graph/exec_support.py).
+  - `graph/comfy/ui_import.py` (**729 → 542 lines**) + [`graph/comfy/ui_context.py`](../graph/comfy/ui_context.py).
+- **Frontend**:
+  - `WorkflowView.tsx` (**760 → 523 lines**) → extracted [`WorkflowSidebar.tsx`](../frontend/src/features/workflow/WorkflowSidebar.tsx), [`WorkflowToolbar.tsx`](../frontend/src/features/workflow/WorkflowToolbar.tsx), [`WorkflowReports.tsx`](../frontend/src/features/workflow/WorkflowReports.tsx), [`workflowUtils.ts`](../frontend/src/features/workflow/workflowUtils.ts).
+  - `GraphInspector.tsx` (**565 → 422 lines**) → extracted [`JsonParamsEditor.tsx`](../frontend/src/features/workflow/JsonParamsEditor.tsx) and [`PoseForNode.tsx`](../frontend/src/features/workflow/PoseForNode.tsx).
+  - `PoseCameraModal.tsx` (**806 → 453 lines**) → extracted Three.js/R3F scene + `forceContextLoss()` lifecycle into [`PoseScene3D.tsx`](../frontend/src/features/pose-camera/PoseScene3D.tsx) (356L).
+  - `schemaAdapter.ts` (**541 → 409 lines**) → extracted core group/parameter descriptors into [`schemaCore.ts`](../frontend/src/features/parameters/schemaCore.ts).
+
 ---
 
 ## 3. Verification Baseline (2026-12-26)
@@ -78,8 +93,8 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 | Suite | Command | Result |
 |---|---|---|
 | Backend unit, IR, API & ComfyUI corpus | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 117 passed, 2 skipped, 0 failed |
-| Browser E2E (Playwright Chromium + live uvicorn) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py -q` | 2 passed, 0 failed |
-| Combined Python suite | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e/test_spa_workflow.py -q` | **119 passed, 2 skipped, 0 failed** |
+| Browser E2E (Workflow + 3D Pose Camera in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py -q` | 3 passed, 0 failed |
+| Combined Python suite | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py -q` | **120 passed, 2 skipped, 0 failed** |
 | Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` | **0 errors** |
 | Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **12 files / 63 tests passed** |
 | Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` |
@@ -146,9 +161,9 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ### P2 — Refactoring, Canvas UX & Extended ComfyUI Coverage
 
-#### 7. Modular Decomposition of Existing Large Files
-- Split route groups in `plugin.py` into focused FastAPI router modules (`routes/graphs.py`, `routes/media.py`, `routes/models.py`, etc.).
-- Extract canvas toolbar, unsupported-nodes drawer, and run-status bar out of `WorkflowView.tsx` and inspector sub-panels out of `GraphInspector.tsx` as those areas are touched.
+#### 7. Optional Follow-Up Splits & Cleanup
+- `GenerateView.tsx` (496 lines) and `ParameterForm.tsx` (407 lines) are still moderate in size; split into subcomponents/hooks if they grow during upcoming feature work.
+- Further decompose `graph/comfy/ui_import.py` (535 lines) by extracting the Pass-2 edge resolver if ComfyUI edge-mapping rules expand.
 
 #### 8. Canvas Editing Ergonomics
 - Multi-select / box selection, keyboard shortcuts (duplicate, disable/bypass node, auto-layout, fit-to-selection), undo/redo history stack, and node search/quick-add palette (`Ctrl+K` / double-click canvas).

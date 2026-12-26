@@ -1,12 +1,27 @@
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
 """Execute Studio IR graphs through public WanGPSession methods with responsive cancel."""
 from __future__ import annotations
 
-import os
-import time
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import media_ops
+from .exec_support import (
+    AUDIO_EXTS,
+    IMAGE_EXTS,
+    VIDEO_EXTS,
+    GraphCancelled,
+    GraphExecutionResult,
+    HostAdapter,
+    JobCallbacks,
+    connected_values,
+    execute_media_op,
+    input_node_path,
+    is_cancelled,
+    run_preflight,
+    select_file_for_kind,
+    wait_session_job,
+)
 from .ir import (
     CONFIG_NODE_TYPES,
     GENERATION_NODE_TYPES,
@@ -16,203 +31,22 @@ from .ir import (
     topological_order,
     validate_graph,
 )
-from . import media_ops
 from .nodes import (
     build_task_settings,
     config_settings_for_node,
     substitute_variables,
 )
 
-IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tiff", ".tif"}
-VIDEO_EXTS = {".mp4", ".webm", ".mkv", ".mov", ".avi"}
-AUDIO_EXTS = {".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac"}
-
-
-class GraphCancelled(InterruptedError):
-    """Cancellation carrying outputs already produced before the interrupt."""
-
-    def __init__(self, message: str = "Graph run cancelled.", partial_outputs: list[str] | None = None) -> None:
-        super().__init__(message)
-        self.partial_outputs = list(partial_outputs or [])
-
-
-@dataclass
-class GraphExecutionResult:
-    outputs: list[str]
-    variables: dict[str, str] = field(default_factory=dict)
-    node_values: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-
-class _JobCallbacks:
-    """Public callback interface accepted by WanGPSession.submit_task."""
-
-    def __init__(self, on_node_progress) -> None:
-        self._on_node_progress = on_node_progress
-
-    def on_progress(self, update: Any) -> None:
-        pct = float(getattr(update, "progress", 0) or 0)
-        self._on_node_progress(max(0.0, min(100.0, pct)))
-
-    def on_status(self, status: str) -> None:
-        return None
-
-    def on_preview(self, preview: Any) -> None:
-        return None
-
-    def on_error(self, error: Any) -> None:
-        return None
-
-
-def _is_cancelled(cancel_check) -> bool:
-    return bool(cancel_check()) if callable(cancel_check) else False
-
-
-def _wait_session_job(job: Any, cancel_check, on_node_progress) -> Any:
-    """Wait for a SessionJob using public attributes (.done, .cancel(), .result())."""
-    cancel_started: float | None = None
-    while not getattr(job, "done", False):
-        if _is_cancelled(cancel_check):
-            if cancel_started is None:
-                cancel_started = time.monotonic()
-                cancel_fn = getattr(job, "cancel", None)
-                if callable(cancel_fn):
-                    try:
-                        cancel_fn()
-                    except Exception:
-                        pass
-            elif time.monotonic() - cancel_started > 30.0:
-                raise InterruptedError("Timed out waiting for cancelled WanGP job to stop.")
-        time.sleep(0.1)
-
-    result = job.result()
-    if _is_cancelled(cancel_check) or getattr(result, "cancelled", False):
-        raise InterruptedError("WanGP job cancelled.")
-    if not getattr(result, "success", True):
-        errors = list(getattr(result, "errors", None) or [])
-        message = str(errors[0]) if errors else "WanGP job failed without an error message."
-        raise RuntimeError(message)
-    return result
-
-
-def _select_file_for_kind(files: list[str], kind: str) -> str:
-    exts = IMAGE_EXTS if kind == "image" else VIDEO_EXTS if kind == "video" else AUDIO_EXTS if kind == "audio" else set()
-    if exts:
-        for f in files:
-            if isinstance(f, str) and os.path.splitext(f)[1].lower() in exts:
-                return f
-    return next((str(f) for f in files if f), "")
-
-
-def _input_node_path(node: dict[str, Any], runtime_inputs: Any) -> str:
-    params = node.get("params") if isinstance(node.get("params"), dict) else {}
-    for key in ("path", "file", "image", "video", "audio", "media", "value"):
-        val = params.get(key)
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-    slot = params.get("slot")
-    if isinstance(runtime_inputs, dict):
-        for key in (str(node.get("id")), str(slot) if slot is not None else ""):
-            if key and key in runtime_inputs and runtime_inputs[key]:
-                return str(runtime_inputs[key])
-    if isinstance(runtime_inputs, (list, tuple)):
-        try:
-            idx = int(slot) if slot is not None else 0
-        except (TypeError, ValueError):
-            idx = 0
-        if 0 <= idx < len(runtime_inputs) and runtime_inputs[idx]:
-            return str(runtime_inputs[idx])
-    return ""
-
-
-def _connected_values(edges: list[dict[str, Any]], target_node_id: str, values: dict[str, dict[str, Any]]) -> dict[str, list[Any]]:
-    inputs: dict[str, list[Any]] = {}
-    for edge in edges:
-        tgt = edge.get("target") or {}
-        src = edge.get("source") or {}
-        if tgt.get("node") != target_node_id:
-            continue
-        src_node = src.get("node")
-        src_port = src.get("port")
-        src_values = values.get(src_node) or {}
-        val = src_values.get(src_port)
-        if val is None:
-            # Fallback: if a single-output node is connected from a generic port name, pass its main output.
-            if len(src_values) == 1:
-                val = next(iter(src_values.values()))
-        if val is not None:
-            inputs.setdefault(str(tgt.get("port") or ""), []).append(val)
-    return inputs
-
-
-class _HostAdapter:
-    """Adapter giving build_task_settings host methods backed by session / plugin."""
-
-    def __init__(self, session: Any, host: Any = None) -> None:
-        self._session = session
-        self._host = host
-
-    def get_default_settings(self, model_type: str) -> dict[str, Any]:
-        for obj in (self._session, self._host):
-            fn = getattr(obj, "get_default_settings", None)
-            if callable(fn):
-                try:
-                    res = fn(model_type)
-                    if isinstance(res, dict):
-                        return res
-                except Exception:
-                    continue
-        return {}
-
-    def get_model_def(self, model_type: str) -> dict[str, Any] | None:
-        for obj in (self._host, self._session):
-            fn = getattr(obj, "get_model_def", None)
-            if callable(fn):
-                try:
-                    res = fn(model_type)
-                    if isinstance(res, dict):
-                        return res
-                except Exception:
-                    continue
-        return None
-
-    def __getattr__(self, name: str) -> Any:
-        for obj in (self._host, self._session):
-            if obj is None:
-                continue
-            val = getattr(obj, name, None)
-            if val is not None:
-                return val
-        raise AttributeError(name)
-
-
-def run_preflight(
-    graph: dict[str, Any],
-    runtime_inputs: Any,
-    model_defs: dict[str, dict[str, Any]] | None = None,
-) -> list[str]:
-    """Pre-start checks for input file paths that must exist before the first node starts.
-
-    Files arriving through edges from upstream nodes are intentionally NOT checked here:
-    upstream nodes have not produced them yet.
-    """
-    problems: list[str] = []
-    for node in graph.get("nodes") or []:
-        if not node.get("enabled", True):
-            continue
-        ntype = node.get("type")
-        if ntype in INPUT_NODE_TYPES:
-            path = _input_node_path(node, runtime_inputs)
-            if not path:
-                problems.append(f"Input node {node['id']} ({node.get('title')}) needs a file path (params.path or runtime_inputs).")
-            elif not os.path.exists(path):
-                problems.append(f"Input node {node['id']} references missing file: {path}")
-        if ntype == "postprocess":
-            media_params = node.get("params") or {}
-            for key in ("media", "video_source", "audio_source"):
-                val = media_params.get(key)
-                if isinstance(val, str) and val.strip() and not os.path.exists(val):
-                    problems.append(f"Postprocess node {node['id']} params.{key} file does not exist: {val}")
-    return problems
+__all__ = [
+    "AUDIO_EXTS",
+    "GraphCancelled",
+    "GraphExecutionResult",
+    "IMAGE_EXTS",
+    "VIDEO_EXTS",
+    "execute_graph",
+    "media_ops",
+    "run_preflight",
+]
 
 
 def execute_graph(
@@ -249,7 +83,7 @@ def execute_graph(
     active_index = {nid: idx + 1 for idx, nid in enumerate(active_nodes)}
     active_total = max(1, len(active_nodes))
 
-    host_adapter = _HostAdapter(session, host)
+    host_adapter = HostAdapter(session, host)
     variables: dict[str, str] = {}
     values: dict[str, dict[str, Any]] = {}
     produced_paths_by_node: dict[str, list[str]] = {}
@@ -259,7 +93,6 @@ def execute_graph(
     def report_progress(message: str, overall_pct: float) -> None:
         nonlocal last_reported_pct
         clamped = max(0.0, min(100.0, float(overall_pct)))
-        # Keep global progress monotonic.
         if clamped < last_reported_pct:
             clamped = last_reported_pct
         last_reported_pct = clamped
@@ -281,14 +114,14 @@ def execute_graph(
         node = node_by_id[node_id]
         ntype = node["type"]
         title = node.get("title") or ntype
-        if _is_cancelled(cancel_check):
+        if is_cancelled(cancel_check):
             raise GraphCancelled("Graph run cancelled.", partial_outputs=all_produced)
         if not node.get("enabled", True):
             values[node_id] = {}
             emit_node(node_id, "skipped", None)
             continue
 
-        inputs = _connected_values(edges, node_id, values)
+        inputs = connected_values(edges, node_id, values)
         emit_node(node_id, "running", None)
         mark_node_progress(node_id, 0.0)
         out: dict[str, Any] = {}
@@ -296,9 +129,8 @@ def execute_graph(
 
         try:
             if ntype in INPUT_NODE_TYPES:
-                path = _input_node_path(node, runtime_inputs)
-                out_ports = [name for name, p in node_ports(node).items() if p.get("direction") == "out"]
-                for pname in out_ports:
+                path = input_node_path(node, runtime_inputs)
+                for pname in (name for name, p in node_ports(node).items() if p.get("direction") == "out"):
                     out[pname] = path
             elif ntype in CONFIG_NODE_TYPES:
                 cfg = config_settings_for_node(node)
@@ -358,19 +190,16 @@ def execute_graph(
                     model_def=model_def if isinstance(model_def, dict) else None,
                     variables=variables,
                 )
-                cbs = _JobCallbacks(lambda pct: mark_node_progress(node_id, pct))
+                cbs = JobCallbacks(lambda pct: mark_node_progress(node_id, pct))
                 job = session.submit_task(task_settings, callbacks=cbs)
                 try:
-                    result = _wait_session_job(job, cancel_check, mark_node_progress)
+                    result = wait_session_job(job, cancel_check, mark_node_progress)
                 except InterruptedError:
                     raise GraphCancelled("Generation cancelled.", partial_outputs=all_produced)
                 files = [str(f) for f in (getattr(result, "generated_files", None) or []) if f]
                 ports = node_ports(node)
-                out_specs = [(name, p) for name, p in ports.items() if p.get("direction") == "out"]
-                for pname, pdef in out_specs:
-                    chosen = _select_file_for_kind(files, str(pdef.get("type") or "image"))
-                    if not chosen and files:
-                        chosen = files[0]
+                for pname, pdef in ((name, p) for name, p in ports.items() if p.get("direction") == "out"):
+                    chosen = select_file_for_kind(files, str(pdef.get("type") or "image")) or (files[0] if files else "")
                     out[pname] = chosen
                     if chosen:
                         node_files.append(chosen)
@@ -394,25 +223,23 @@ def execute_graph(
                     audio_vals = inputs.get("audio") or []
                     audio_src = str(audio_vals[-1]) if audio_vals else None
                     job = session.submit_audio_remux(source, postprocess_audio=method or "mmaudio", audio_source=audio_src, postprocess_audio_prompt=str(params.get("prompt") or ""), return_media=True)
-                elif ptype in ("voice_replacement", "audio_edit"):
-                    if ptype == "voice_replacement":
-                        job = session.submit_audio_remux(source, postprocess_audio=method, replace_voice_sample=params.get("replace_voice_sample"), return_media=True)
-                    else:
-                        job = session.submit_audio_postprocessing(source, postprocess_audio=method, return_media=True, **extra_params)
+                elif ptype == "voice_replacement":
+                    job = session.submit_audio_remux(source, postprocess_audio=method, replace_voice_sample=params.get("replace_voice_sample"), return_media=True)
+                elif ptype == "audio_edit":
+                    job = session.submit_audio_postprocessing(source, postprocess_audio=method, return_media=True, **extra_params)
                 else:
                     raise ValueError(f"Unsupported postprocess type '{ptype}' on node {node_id}.")
                 try:
-                    result = _wait_session_job(job, cancel_check, lambda _pct: None)
+                    result = wait_session_job(job, cancel_check, lambda _pct: None)
                 except InterruptedError:
                     raise GraphCancelled("Postprocess cancelled.", partial_outputs=all_produced)
                 files = [str(f) for f in (getattr(result, "generated_files", None) or []) if f]
-                chosen = _select_file_for_kind(files, "media") or (files[0] if files else "")
+                chosen = select_file_for_kind(files, "media") or (files[0] if files else "")
                 out = {"output": chosen}
                 if chosen:
                     node_files.append(chosen)
             else:
-                # Pure ffmpeg / non-ML media operations.
-                out, node_files = _execute_media_op(ntype, node, inputs, root, cancel_check)
+                out, node_files = execute_media_op(ntype, node, inputs, root, cancel_check)
         except GraphCancelled:
             emit_node(node_id, "cancelled", None)
             raise
@@ -432,10 +259,7 @@ def execute_graph(
         if release_unload_model is not None and callable(release_unload_model):
             release_unload_model(node, out)
 
-    # Terminal outputs: file outputs of nodes whose outgoing ports have no consumers.
-    consumed_sources: set[tuple[str, str]] = set()
-    for edge in edges:
-        consumed_sources.add((str(edge["source"]["node"]), str(edge["source"]["port"])))
+    consumed_sources = {(str(e["source"]["node"]), str(e["source"]["port"])) for e in edges}
     final_outputs: list[str] = []
     for nid, files in produced_paths_by_node.items():
         ports = node_ports(node_by_id[nid])
@@ -449,87 +273,3 @@ def execute_graph(
 
     report_progress("Complete", 100.0)
     return GraphExecutionResult(outputs=final_outputs, variables=variables, node_values=values)
-
-
-def _first_input(inputs: dict[str, list[Any]], port: str, params: dict[str, Any], fallback_keys: tuple[str, ...] = ()) -> str:
-    vals = [v for v in (inputs.get(port) or []) if v not in (None, "")]
-    if vals:
-        return str(vals[-1])
-    for key in (port, *fallback_keys):
-        val = params.get(key)
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-    return ""
-
-
-def _execute_media_op(ntype: str, node: dict[str, Any], inputs: dict[str, list[Any]], root: Path, cancel_check) -> tuple[dict[str, Any], list[str]]:
-    params = node.get("params") or {}
-    nid = node["id"]
-    safe_id = "".join(ch for ch in nid if ch.isalnum() or ch in "-_") or "node"
-
-    if ntype in ("last_frame", "extract_frame"):
-        video = _first_input(inputs, "video", params, ("video_source",))
-        if not video:
-            raise ValueError(f"{node.get('title') or ntype} needs a video input.")
-        out = root / f"{safe_id}_frame.png"
-        if ntype == "last_frame":
-            path = media_ops.extract_last_frame(video, out, cancel_check)
-        else:
-            frame_no = int(params.get("frame") or params.get("frame_index") or 1)
-            path = media_ops.extract_frame(video, frame_no, out, cancel_check)
-        return {"image": path}, [path]
-
-    if ntype == "video_probe":
-        video = _first_input(inputs, "video", params, ("video_source",))
-        if not video:
-            raise ValueError("video_probe needs a video input.")
-        import json as _json
-        info = _json.dumps(media_ops.probe(video), ensure_ascii=False)
-        return {"text": info, "metadata": info}, []
-
-    if ntype == "image_sequence":
-        images = [str(v) for v in (inputs.get("images") or []) if v]
-        out = root / f"{safe_id}_sequence.mp4"
-        path = media_ops.concat(images, out, cancel_check) if len(images) > 1 else media_ops.trim(images[0], 0, 0, out, cancel_check)
-        return {"video": path}, [path]
-
-    if ntype == "ffmpeg_trim":
-        video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_trim.mp4"
-        path = media_ops.trim(video, float(params.get("start") or 0), float(params.get("duration") or 0), out, cancel_check)
-        return {"output": path}, [path]
-    if ntype == "ffmpeg_concat":
-        videos: list[str] = []
-        for item in inputs.get("videos") or []:
-            if isinstance(item, list):
-                videos.extend(str(x) for x in item if x)
-            elif item:
-                videos.append(str(item))
-        if not videos and isinstance(params.get("videos"), list):
-            videos = [str(v) for v in params["videos"]]
-        out = root / f"{safe_id}_concat.mp4"
-        path = media_ops.concat(videos, out, cancel_check)
-        return {"output": path}, [path]
-    if ntype == "ffmpeg_mux_audio":
-        video = _first_input(inputs, "video", params)
-        audio = _first_input(inputs, "audio", params)
-        out = root / f"{safe_id}_mux.mp4"
-        path = media_ops.mux_audio(video, audio, out, cancel_check)
-        return {"output": path}, [path]
-    if ntype == "ffmpeg_remove_audio":
-        video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_noaudio.mp4"
-        path = media_ops.remove_audio(video, out, cancel_check)
-        return {"output": path}, [path]
-    if ntype == "ffmpeg_resize":
-        video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_resize.mp4"
-        path = media_ops.resize(video, int(params.get("width") or 1280), int(params.get("height") or 720), out, cancel_check)
-        return {"output": path}, [path]
-    if ntype == "ffmpeg_fps":
-        video = _first_input(inputs, "video", params)
-        out = root / f"{safe_id}_fps.mp4"
-        path = media_ops.fps(video, float(params.get("fps") or 24), out, cancel_check)
-        return {"output": path}, [path]
-
-    raise ValueError(f"Unsupported node type '{ntype}' in native Studio graph executor.")
