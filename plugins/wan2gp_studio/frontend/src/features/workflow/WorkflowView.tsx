@@ -128,6 +128,10 @@ function WorkflowWorkspace() {
   const pendingMedia = useWorkflowUiStore((s) => s.pendingMedia);
   const clearPendingLoad = useWorkflowUiStore((s) => s.clearPendingLoad);
   const clearPendingMedia = useWorkflowUiStore((s) => s.clearPendingMedia);
+  const sideCollapsed = useWorkflowUiStore((s) => s.sideCollapsed);
+  const panelCollapsed = useWorkflowUiStore((s) => s.panelCollapsed);
+  const toggleSide = useWorkflowUiStore((s) => s.toggleSide);
+  const togglePanel = useWorkflowUiStore((s) => s.togglePanel);
 
   useEffect(() => {
     if (!pendingGraph) return;
@@ -386,8 +390,11 @@ function WorkflowWorkspace() {
     ? String(nodes.find((n) => n.id === nodeMenu.nodeId)?.data.title || nodeMenu.nodeId)
     : "";
 
+  const layoutClass = `wf-layout${sideCollapsed ? " wf-side-collapsed" : ""}${panelCollapsed ? " wf-panel-collapsed" : ""}`;
+
   return (
-    <div className="wf-layout" data-testid="workflow-view">
+    <div className={layoutClass} data-testid="workflow-view">
+      {!sideCollapsed ? (
       <WorkflowSidebar
         search={search}
         onSearchChange={setSearch}
@@ -406,6 +413,7 @@ function WorkflowWorkspace() {
         onOpenWorkflow={(slug) => void handleOpenWorkflow(slug)}
         onDeleteWorkflow={(slug) => void handleDeleteWorkflow(slug)}
       />
+      ) : null}
 
       <div className="wf-center">
         <WorkflowToolbar
@@ -500,6 +508,24 @@ function WorkflowWorkspace() {
               <WorkflowEmptyState onOpen={() => setTemplatesOpen(true)} />
             </Suspense>
           ) : null}
+          <button
+            type="button"
+            className="wf-rail-toggle wf-rail-left"
+            title={sideCollapsed ? "Show node palette" : "Hide node palette"}
+            aria-label={sideCollapsed ? "Show node palette" : "Hide node palette"}
+            onClick={toggleSide}
+          >
+            {sideCollapsed ? "»" : "«"}
+          </button>
+          <button
+            type="button"
+            className="wf-rail-toggle wf-rail-right"
+            title={panelCollapsed ? "Show inspector" : "Hide inspector"}
+            aria-label={panelCollapsed ? "Show inspector" : "Hide inspector"}
+            onClick={togglePanel}
+          >
+            {panelCollapsed ? "«" : "»"}
+          </button>
           <WorkflowNodeMenu
             menu={nodeMenu}
             nodeName={menuNodeName}
@@ -528,6 +554,7 @@ function WorkflowWorkspace() {
         </Suspense>
       ) : null}
 
+      {!panelCollapsed ? (
       <aside className="wf-panel" aria-label="Inspector and run status">
         <h3>Inspector</h3>
         <GraphInspector
@@ -548,6 +575,7 @@ function WorkflowWorkspace() {
           runPartial={runPartial}
         />
       </aside>
+      ) : null}
     </div>
   );
 }
