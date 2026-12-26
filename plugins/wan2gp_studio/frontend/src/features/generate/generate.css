@@ -249,7 +249,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #8a6dff, #6b4ce6);
+  background: linear-gradient(180deg, #785af5, #6b4ce6);
   border-color: #8a6dff;
   color: #fff;
   font-weight: 700;
@@ -257,7 +257,7 @@
 
 .btn-primary:hover:not(:disabled) {
   border-color: #b3a0ff;
-  background: linear-gradient(180deg, #957cff, #7657ec);
+  background: linear-gradient(180deg, #7959f5, #7657ec);
 }
 
 .run-main-btn {

@@ -484,7 +484,7 @@ function WorkflowWorkspace() {
           }}
         />
 
-        <ValidationReportBox validation={validation} onJumpToError={jumpToError} />
+        <ValidationReportBox validation={validation} empty={nodes.length === 0} onJumpToError={jumpToError} />
         <ImportReportBox report={importReport} nodeCount={nodes.length} edgeCount={edges.length} />
         <UnsupportedNodesPanel
           nodes={unsupportedNodes}
@@ -518,7 +518,7 @@ function WorkflowWorkspace() {
             proOptions={{ hideAttribution: true }}
           >
             <Background />
-            <MiniMap pannable zoomable />
+            {nodes.length > 0 && <MiniMap pannable zoomable />}
             <Controls />
           </ReactFlow>
           {!nodes.length ? (

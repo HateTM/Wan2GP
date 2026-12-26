@@ -176,7 +176,7 @@ Controls use 7px corners, matching `--radius-sm`. Cards use `--radius` at 10px. 
 
 [Standard buttons](frontend/src/features/parameters/parameters.css) use Control Surface and 6px 12px padding. Enabled hover changes the border to Blue Accent. Disabled buttons use 0.5 opacity and a blocked cursor. Quiet buttons use Elevated Surface. Extra-small buttons use 11px text and 2px 8px padding.
 
-[Primary actions](frontend/src/features/generate/generate.css) use white text over a vertical gradient from `#8a6dff` to `#6b4ce6`. Hover changes the stops to `#957cff` and `#7657ec` with a `#b3a0ff` border. The main Run segment overrides padding to 10px 14px and squares its right corners to join the adjacent control.
+[Primary actions](frontend/src/features/generate/generate.css) use white text over a vertical gradient from `#785af5` to `#6b4ce6`. Hover changes the stops to `#7959f5` and `#7657ec` with a `#b3a0ff` border. The main Run segment overrides padding to 10px 14px and squares its right corners to join the adjacent control.
 
 ### Parameter fields
 

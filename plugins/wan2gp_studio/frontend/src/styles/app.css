@@ -2,6 +2,14 @@
   box-sizing: border-box;
 }
 
+.input::placeholder, .mc-search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.input:focus-visible, .mc-search:focus-visible {
+  outline: 2px solid var(--accent-2);
+}
+
 html,
 body,
 #root {

@@ -5,15 +5,21 @@ type UnsupportedNodeList = NonNullable<GraphIR["unsupported"]>["nodes"];
 
 export function ValidationReportBox({
   validation,
+  empty,
   onJumpToError,
 }: {
   validation: GraphValidationResult | null;
+  empty: boolean;
   onJumpToError: (message: string) => void;
 }) {
   if (!validation) return null;
   return (
     <div className="wf-report-box" data-testid="workflow-validation-report" data-ok={String(validation.ok)}>
-      <strong>{validation.ok ? "Validation OK" : `Validation failed (${validation.errors.length})`}</strong>
+      <strong>
+        {!validation.ok
+          ? `Validation failed (${validation.errors.length})`
+          : empty ? "Empty draft. Add a node or choose a template to run." : "Validation OK"}
+      </strong>
       {validation.warnings.length ? <div className="muted">Warnings: {validation.warnings.length}</div> : null}
       {validation.errors.length ? (
         <ul>

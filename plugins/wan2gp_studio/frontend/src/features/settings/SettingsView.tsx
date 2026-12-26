@@ -19,7 +19,7 @@ export function SettingsView() {
 
   let fullApiUrl = getApiBase();
   try {
-    fullApiUrl = new URL(getApiBase(), window.location.origin).href;
+    fullApiUrl = new URL(getApiBase(), document.baseURI).href;
   } catch {
     // keep raw base
   }

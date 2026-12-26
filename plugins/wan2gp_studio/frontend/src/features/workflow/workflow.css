@@ -482,6 +482,8 @@
 
   .wf-center { order: -1; }
 
+  .wf-canvas-wrap .react-flow__minimap { display: none; }
+
   .wf-canvas-wrap:has(.wf-empty-state) {
     order: -1;
     flex: none;

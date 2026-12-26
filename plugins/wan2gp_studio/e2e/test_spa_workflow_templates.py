@@ -32,11 +32,15 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
 
         # Empty canvas offers the picker; it opens lazy-loaded.
         expect(page.get_by_test_id("workflow-empty-state")).to_be_visible(timeout=15000)
+        expect(page.locator(".react-flow__minimap")).to_have_count(0)
         expect(page.locator(".react-flow__node")).to_have_count(0)
         run_button = page.get_by_test_id("workflow-run")
         expect(run_button).to_be_disabled()
         expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
         expect(page.get_by_test_id("workflow-save")).to_be_enabled()
+        page.get_by_test_id("workflow-validate").click()
+        expect(page.get_by_test_id("workflow-validation-report")).to_contain_text("Empty draft")
+        expect(run_button).to_be_disabled()
         empty = {"schema": "wan2gp-studio-graph", "nodes": [], "edges": []}
         rejected = httpx.post(f"{base_url}/cockpit/api/graph/runs", json={"graph": empty}, timeout=10)
         assert rejected.status_code == 400

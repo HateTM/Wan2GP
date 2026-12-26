@@ -88,8 +88,21 @@ function GpuChip({ onClick }: { onClick: () => void }) {
 
 export function App() {
   const [current] = useHashRoute();
+  const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    document.querySelector(".nav-link.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const nav = navRef.current;
+    const active = nav?.querySelector<HTMLElement>(".nav-link.active");
+    if (!nav || !active) return;
+    const reveal = () => {
+      const bounds = nav.getBoundingClientRect();
+      const link = active.getBoundingClientRect();
+      if (link.left < bounds.left) nav.scrollLeft += link.left - bounds.left;
+      if (link.right > bounds.right) nav.scrollLeft += link.right - bounds.right;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, [current.key]);
   const [sysPopoverOpen, setSysPopoverOpen] = useState(false);
   const gpuChipTriggerRef = useRef<HTMLSpanElement>(null);
@@ -104,7 +117,7 @@ export function App() {
             <small>COCKPIT</small>
           </span>
         </a>
-        <nav className="nav-strip" aria-label="Cockpit sections">
+        <nav ref={navRef} className="nav-strip" aria-label="Cockpit sections">
           {ROUTES.map((route) => (
             <a
               key={route.key}

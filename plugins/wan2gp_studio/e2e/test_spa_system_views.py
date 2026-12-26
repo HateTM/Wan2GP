@@ -94,6 +94,14 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         expect(page.get_by_test_id("settings-core-version")).not_to_be_empty()
         expect(page.get_by_test_id("settings-plugin-version")).not_to_be_empty()
         expect(page.get_by_test_id("settings-api-url")).to_contain_text("/cockpit/api/")
+        original_size = page.viewport_size
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_function("""() => {
+            const nav = document.querySelector('.nav-strip').getBoundingClientRect();
+            const active = document.querySelector('.nav-link.active').getBoundingClientRect();
+            return active.left >= nav.left - 1 && active.right <= nav.right + 1;
+        }""")
+        page.set_viewport_size(original_size)
         expect(page.get_by_test_id("settings-open-wangp")).to_have_attribute("href", "/")
         assert page.get_by_test_id("settings-open-classic-studio").count() == 0
         expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.1.0")
