@@ -162,26 +162,48 @@ def _as_float(value: Any, default: float = 0.0) -> float:
     return out if out == out else default
 
 
+def _choice_strings(raw: Any) -> list[str]:
+    if isinstance(raw, dict):
+        raw = raw.get("choices") if "choices" in raw else raw.get("selection")
+    if isinstance(raw, (list, tuple)):
+        return [str(v or "") for v in raw if v is not None]
+    return []
+
+
 def _image_inputs_caps(model_def: dict[str, Any] | None) -> dict[str, bool]:
     if not isinstance(model_def, dict):
-        return {"start": True, "end": True, "reference": True, "control": True, "inpaint": False}
+        return {"start": True, "end": True, "reference": True, "control": False, "inpaint": False}
     meta = model_def.get("metadata") if isinstance(model_def.get("metadata"), dict) else {}
     mi = meta.get("media_inputs") if isinstance(meta.get("media_inputs"), dict) else {}
-    img = mi.get("image") if isinstance(mi.get("image"), dict) else {}
+    img = mi.get("image") if isinstance(mi.get("image"), dict) else None
+    if img is not None and {"start", "end", "reference", "control"} <= set(img.keys()):
+        return {
+            "start": bool(img.get("start")),
+            "end": bool(img.get("end")),
+            "reference": bool(img.get("reference")),
+            "control": bool(img.get("control")),
+            "inpaint": bool(img.get("mask")) or bool(model_def.get("inpaint_support")),
+        }
     allowed = str(model_def.get("image_prompt_types_allowed") or "")
-    ref_choices = model_def.get("image_ref_choices")
-    has_refs = bool(model_def.get("image_ref_choices"))
-    if isinstance(ref_choices, dict) and not ref_choices.get("choices"):
-        has_refs = False
-    guide_pre = model_def.get("guide_preprocessing")
-    guide_sel = guide_pre.get("selection") if isinstance(guide_pre, dict) else []
-    has_control = bool(img.get("control")) or any("V" in str(v or "") for v in (guide_sel or []))
+    image_outputs = bool(model_def.get("image_outputs", False))
+    ref_values = _choice_strings(model_def.get("image_ref_choices")) + _choice_strings(model_def.get("guide_custom_choices"))
+    reference_choices = [v for v in ref_values if "F" not in v]
+    has_reference = any("I" in v for v in reference_choices)
+    guide_values = (
+        _choice_strings(model_def.get("guide_preprocessing"))
+        + _choice_strings(model_def.get("guide_custom_choices"))
+        + _choice_strings(model_def.get("custom_video_selection"))
+    )
+    has_control = any("V" in v for v in guide_values)
+    image_control = image_outputs and not bool(model_def.get("reference_video_enabled", False))
+    mask_values = _choice_strings(model_def.get("mask_preprocessing"))
+    img_map = img or {}
     return {
-        "start": bool(img.get("start")) or "S" in allowed,
-        "end": bool(img.get("end")) or "E" in allowed or bool(model_def.get("end_frames_always_enabled")),
-        "reference": bool(img.get("reference")) or has_refs,
-        "control": has_control or bool(model_def.get("inpaint_support")) or bool(allowed),
-        "inpaint": bool(model_def.get("inpaint_support")) or bool(img.get("mask")),
+        "start": bool(img_map["start"]) if "start" in img_map else ("S" in allowed),
+        "end": bool(img_map["end"]) if "end" in img_map else ("E" in allowed or bool(model_def.get("end_frames_always_enabled"))),
+        "reference": bool(img_map["reference"]) if "reference" in img_map else has_reference,
+        "control": bool(img_map["control"]) if "control" in img_map else ((image_control and has_control) or (image_outputs and bool(model_def.get("inpaint_support")))),
+        "inpaint": bool(img_map["mask"]) if "mask" in img_map else (image_outputs and (any("A" in v for v in mask_values) or bool(model_def.get("inpaint_support")))),
     }
 
 
@@ -190,12 +212,49 @@ def _video_inputs_caps(model_def: dict[str, Any] | None) -> dict[str, bool]:
         return {"guide": True, "continue": True}
     meta = model_def.get("metadata") if isinstance(model_def.get("metadata"), dict) else {}
     mi = meta.get("media_inputs") if isinstance(meta.get("media_inputs"), dict) else {}
-    vid = mi.get("video") if isinstance(mi.get("video"), dict) else {}
+    vid = mi.get("video") if isinstance(mi.get("video"), dict) else None
+    if vid is not None and {"control", "continue"} <= set(vid.keys()):
+        return {
+            "guide": bool(vid.get("control")) or bool(vid.get("reference")) or bool(model_def.get("video_edit")) or bool(model_def.get("inpaint_support")),
+            "continue": bool(vid.get("continue")),
+        }
     allowed = str(model_def.get("image_prompt_types_allowed") or "")
-    guide_pre = model_def.get("guide_preprocessing")
-    guide_sel = guide_pre.get("selection") if isinstance(guide_pre, dict) else []
-    has_guide = bool(vid.get("control")) or any("V" in str(v or "") for v in (guide_sel or [])) or bool(model_def.get("video_edit"))
-    return {"guide": has_guide or "V" in allowed or "L" in allowed or bool(model_def.get("inpaint_support")), "continue": "V" in allowed or bool(vid.get("continue"))}
+    image_outputs = bool(model_def.get("image_outputs", False))
+    guide_values = (
+        _choice_strings(model_def.get("guide_preprocessing"))
+        + _choice_strings(model_def.get("guide_custom_choices"))
+        + _choice_strings(model_def.get("custom_video_selection"))
+    )
+    has_guide = (not image_outputs) and (
+        any("V" in v for v in guide_values)
+        or "V" in allowed
+        or "L" in allowed
+        or bool(model_def.get("reference_video_enabled"))
+        or bool(model_def.get("video_edit"))
+        or bool(model_def.get("inpaint_support"))
+    )
+    vid_map = vid or {}
+    return {
+        "guide": bool(vid_map["control"]) if "control" in vid_map else has_guide,
+        "continue": bool(vid_map["continue"]) if "continue" in vid_map else ("V" in allowed),
+    }
+
+
+def _audio_inputs_caps(model_def: dict[str, Any] | None) -> dict[str, bool]:
+    if not isinstance(model_def, dict):
+        return {"prompt": False, "reference": False}
+    meta = model_def.get("metadata") if isinstance(model_def.get("metadata"), dict) else {}
+    mi = meta.get("media_inputs") if isinstance(meta.get("media_inputs"), dict) else {}
+    aud = mi.get("audio") if isinstance(mi.get("audio"), dict) else None
+    if aud is not None and ("prompt" in aud or "reference" in aud):
+        return {
+            "prompt": bool(aud.get("prompt")),
+            "reference": bool(aud.get("reference")),
+        }
+    return {
+        "prompt": bool(model_def.get("any_audio_prompt")) or bool(model_def.get("audio_prompt_choices")),
+        "reference": bool(model_def.get("reference_audio_enabled")),
+    }
 
 
 def _out(out_type: str, **extra: Any) -> dict[str, Any]:
@@ -227,33 +286,34 @@ def node_ports(node: dict[str, Any], model_defs: dict[str, dict[str, Any]] | Non
         ports: dict[str, dict[str, Any]] = {"prompt": _in("prompt", optional=True)}
         icaps = _image_inputs_caps(model_def)
         vcaps = _video_inputs_caps(model_def)
+        acaps = _audio_inputs_caps(model_def)
 
         if node_type in ("edit_image", "inpaint_image"):
             ports["image_start"] = _in("image", optional=False, attachment="image_start")
-            if node_type == "edit_image":
+            if node_type == "edit_image" and (model_def is None or icaps["control"]):
                 ports["image_guide"] = _in("image", optional=True, attachment="image_guide")
-        else:
+        elif node_type != "generate_audio":
             if model_def is None or icaps["start"]:
                 ports["image_start"] = _in("image", optional=True, attachment="image_start")
             if model_def is not None and icaps["control"]:
                 ports["image_guide"] = _in("image", optional=True, attachment="image_guide")
 
-        if icaps["end"] and node_type not in ("inpaint_image",):
+        if icaps["end"] and node_type not in ("inpaint_image", "generate_audio"):
             ports["image_end"] = _in("image", optional=True, attachment="image_end")
-        if (model_def is None or icaps["reference"]) and node_type not in ("inpaint_video",):
+        if (model_def is None or icaps["reference"]) and node_type not in ("inpaint_video", "generate_audio"):
             ports["image_refs"] = _in("image", optional=True, variadic=True, attachment="image_refs")
 
-        if node_type in ("edit_video", "inpaint_video") or node_type == "generate_video":
+        if node_type in ("edit_video", "inpaint_video") or (node_type == "generate_video" and (model_def is None or vcaps["guide"])):
             ports["video_guide"] = _in("video", optional=True, attachment="video_guide")
         if node_type == "inpaint_image":
             ports["image_mask"] = _in("mask", optional=True, attachment="image_mask")
         if node_type == "inpaint_video":
             ports["video_mask"] = _in("mask", optional=True, attachment="video_mask")
-        if node_type == "generate_audio" or (model_def and model_def.get("any_audio_prompt")):
+        if node_type == "generate_audio" or (model_def is not None and (acaps["prompt"] or acaps["reference"])):
             ports["audio_guide"] = _in("audio", optional=True, attachment="audio_guide")
 
         for port_name, kind in _CONFIG_INPUT_KINDS.items():
-            if port_name == "resolution_config" and node_type == "generate_audio":
+            if port_name in ("resolution_config", "reference_composition") and node_type == "generate_audio":
                 continue
             ports[port_name] = _in("config", optional=True, config_kind=kind)
         ports["output"] = _out(output_type)
@@ -398,6 +458,8 @@ def normalize_graph(graph: Any) -> dict[str, Any]:
     }
     if "ui" in graph and isinstance(graph["ui"], dict):
         out["ui"] = copy.deepcopy(graph["ui"])
+    if "unsupported" in graph and isinstance(graph["unsupported"], dict):
+        out["unsupported"] = copy.deepcopy(graph["unsupported"])
     return out
 
 

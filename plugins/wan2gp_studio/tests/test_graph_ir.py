@@ -173,3 +173,114 @@ def test_all_templates_are_valid_studio_ir():
     for item in templates:
         v = validate_graph(item["graph"])
         assert v["ok"] is True, f"Template {item['id']} invalid: {v['errors']}"
+
+
+def test_model_aware_ports_follow_wan2gp_media_inputs():
+    model_defs = {
+        "kontext_img": {
+            "model_type": "kontext_img",
+            "image_outputs": True,
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": True, "control": False, "mask": True},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+        "qwen_edit": {
+            "model_type": "qwen_edit",
+            "image_outputs": True,
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": True, "control": True, "mask": True},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+        "i2v_only": {
+            "model_type": "i2v_only",
+            "image_outputs": False,
+            "image_prompt_types_allowed": "SE",
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": True, "end": True, "reference": False, "control": False, "mask": False},
+                    "video": {"control": True, "continue": True},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+        "t2v_plain": {
+            "model_type": "t2v_plain",
+            "image_outputs": False,
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": False, "control": False, "mask": False},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+        "av_video": {
+            "model_type": "av_video",
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": True, "end": True, "reference": True, "control": False, "mask": False},
+                    "video": {"control": True, "continue": True},
+                    "audio": {"prompt": True, "reference": True},
+                }
+            },
+        },
+        "audio_only": {
+            "model_type": "audio_only",
+            "audio_only": True,
+            "any_audio_prompt": True,
+        },
+    }
+
+    kontext_ports = node_ports({"type": "generate_image", "params": {"model_type": "kontext_img"}}, model_defs)
+    assert "image_refs" in kontext_ports
+    assert "image_start" not in kontext_ports
+    assert "image_end" not in kontext_ports
+    assert "image_guide" not in kontext_ports
+
+    qwen_ports = node_ports({"type": "generate_image", "params": {"model_type": "qwen_edit"}}, model_defs)
+    assert "image_guide" in qwen_ports and "image_refs" in qwen_ports
+    assert "image_start" not in qwen_ports and "image_end" not in qwen_ports
+
+    i2v_ports = node_ports({"type": "generate_video", "params": {"model_type": "i2v_only"}}, model_defs)
+    assert {"image_start", "image_end", "video_guide"} <= set(i2v_ports.keys())
+    assert "image_guide" not in i2v_ports and "image_refs" not in i2v_ports and "audio_guide" not in i2v_ports
+
+    t2v_ports = node_ports({"type": "generate_video", "params": {"model_type": "t2v_plain"}}, model_defs)
+    assert "video_guide" not in t2v_ports and "image_start" not in t2v_ports
+
+    av_ports = node_ports({"type": "generate_video", "params": {"model_type": "av_video"}}, model_defs)
+    assert {"image_start", "image_end", "image_refs", "video_guide", "audio_guide"} <= set(av_ports.keys())
+    assert "image_guide" not in av_ports
+
+    audio_ports = node_ports({"type": "generate_audio", "params": {"model_type": "audio_only"}}, model_defs)
+    assert {"prompt", "audio_guide", "lora_stack", "sampling_config", "attention_config", "output"} == set(audio_ports.keys())
+
+    # Validation enforces model-aware ports: image_start is valid on av_video, rejected on kontext_img.
+    ok_graph = {
+        "nodes": [
+            {"id": "src", "type": "input_image", "params": {"path": "/tmp/a.png"}},
+            {"id": "dst", "type": "generate_video", "params": {"model_type": "av_video"}},
+        ],
+        "edges": [{"id": "e1", "source": {"node": "src", "port": "image"}, "target": {"node": "dst", "port": "image_start"}}],
+    }
+    assert validate_graph(ok_graph, model_defs)["ok"] is True
+
+    bad_graph = {
+        "nodes": [
+            {"id": "src", "type": "input_image", "params": {"path": "/tmp/a.png"}},
+            {"id": "dst", "type": "generate_image", "params": {"model_type": "kontext_img"}},
+        ],
+        "edges": [{"id": "e1", "source": {"node": "src", "port": "image"}, "target": {"node": "dst", "port": "image_start"}}],
+    }
+    bad_val = validate_graph(bad_graph, model_defs)
+    assert bad_val["ok"] is False
+    assert any("image_start" in err for err in bad_val["errors"])
+

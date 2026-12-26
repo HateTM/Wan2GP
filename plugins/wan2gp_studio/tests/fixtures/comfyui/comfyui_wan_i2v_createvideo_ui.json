@@ -1,0 +1,94 @@
+{
+  "last_node_id": 10,
+  "last_link_id": 10,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "UNETLoader",
+      "pos": [40, 80],
+      "inputs": [],
+      "outputs": [{"name": "MODEL", "type": "MODEL", "links": [1]}],
+      "widgets_values": ["wan2.1_i2v_480p_14B_fp8_e4m3fn.safetensors", "fp8_e4m3fn"]
+    },
+    {
+      "id": 2,
+      "type": "ModelSamplingSD3",
+      "pos": [320, 80],
+      "inputs": [{"name": "model", "type": "MODEL", "link": 1}],
+      "outputs": [{"name": "MODEL", "type": "MODEL", "links": [2]}],
+      "widgets_values": [5.0]
+    },
+    {
+      "id": 3,
+      "type": "LoadImage",
+      "pos": [40, 260],
+      "inputs": [],
+      "outputs": [{"name": "IMAGE", "type": "IMAGE", "links": [3]}],
+      "widgets_values": ["first_frame.png", "image"]
+    },
+    {
+      "id": 4,
+      "type": "CLIPTextEncode",
+      "pos": [40, 440],
+      "inputs": [],
+      "outputs": [{"name": "CONDITIONING", "type": "CONDITIONING", "links": [4]}],
+      "widgets_values": ["gentle camera pan across a misty pine valley at sunrise"]
+    },
+    {
+      "id": 5,
+      "type": "WanImageToVideo",
+      "pos": [340, 320],
+      "inputs": [{"name": "start_image", "type": "IMAGE", "link": 3}],
+      "outputs": [{"name": "LATENT", "type": "LATENT", "links": [5]}],
+      "widgets_values": [832, 480, 49, 1]
+    },
+    {
+      "id": 6,
+      "type": "KSampler",
+      "pos": [640, 180],
+      "inputs": [
+        {"name": "model", "type": "MODEL", "link": 2},
+        {"name": "positive", "type": "CONDITIONING", "link": 4},
+        {"name": "latent_image", "type": "LATENT", "link": 5}
+      ],
+      "outputs": [{"name": "LATENT", "type": "LATENT", "links": [6]}],
+      "widgets_values": [9001, "randomize", 20, 6.0, "uni_pc", "normal", 1]
+    },
+    {
+      "id": 7,
+      "type": "VAEDecode",
+      "pos": [920, 180],
+      "inputs": [{"name": "samples", "type": "LATENT", "link": 6}],
+      "outputs": [{"name": "IMAGE", "type": "IMAGE", "links": [7]}],
+      "widgets_values": []
+    },
+    {
+      "id": 8,
+      "type": "CreateVideo",
+      "pos": [1160, 180],
+      "inputs": [{"name": "images", "type": "IMAGE", "link": 7}],
+      "outputs": [{"name": "VIDEO", "type": "VIDEO", "links": [8]}],
+      "widgets_values": [16]
+    },
+    {
+      "id": 9,
+      "type": "SaveVideo",
+      "pos": [1400, 180],
+      "inputs": [{"name": "video", "type": "VIDEO", "link": 8}],
+      "outputs": [],
+      "widgets_values": ["wan_i2v_out", "auto", "auto"]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "MODEL"],
+    [2, 2, 0, 6, 0, "MODEL"],
+    [3, 3, 0, 5, 0, "IMAGE"],
+    [4, 4, 0, 6, 1, "CONDITIONING"],
+    [5, 5, 0, 6, 2, "LATENT"],
+    [6, 6, 0, 7, 0, "LATENT"],
+    [7, 7, 0, 8, 0, "IMAGE"],
+    [8, 8, 0, 9, 0, "VIDEO"]
+  ],
+  "groups": [],
+  "version": 0.4
+}

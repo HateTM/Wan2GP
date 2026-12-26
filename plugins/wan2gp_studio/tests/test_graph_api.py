@@ -260,3 +260,81 @@ def test_graph_runs_503_when_session_unavailable(tmp_path, monkeypatch):
     graph = {"schema": "wan2gp-studio-graph", "nodes": [{"id": "t", "type": "text", "params": {"text": "x"}}], "edges": []}
     resp = client.post("/api/graph/runs", json={"graph": graph})
     assert resp.status_code == 503
+
+
+def test_graph_catalog_ports_endpoint_and_runner_enforce_model_aware_ports(tmp_path, monkeypatch):
+    plugin = _make_plugin(tmp_path, monkeypatch)
+    models = {
+        "kontext_refs": {
+            "model_type": "kontext_refs",
+            "name": "Kontext Refs",
+            "image_outputs": True,
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": True, "control": False, "mask": True},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+        "qwen_ctrl": {
+            "model_type": "qwen_ctrl",
+            "name": "Qwen Control",
+            "image_outputs": True,
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": True, "control": True, "mask": True},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        },
+    }
+    metas = [
+        {"model_type": mt, "name": md["name"], "main_output": ["image"], "media_inputs": md["metadata"]["media_inputs"]}
+        for mt, md in models.items()
+    ]
+
+    class _MultiModelSession(_ApiSession):
+        def get_model_def(self, mt):
+            return models.get(mt)
+
+        def list_model_defs(self, **k):
+            return list(models.values())
+
+        def list_model_metadata(self, **k):
+            return metas
+
+    plugin._get_session = lambda: _MultiModelSession(tmp_path)
+    app = plugin.create_web_app()
+    client = TestClient(app)
+
+    cat = client.get("/api/graph/catalog").json()
+    by_mt = {m["model_type"]: m for m in cat["models"]}
+    kontext_ports = by_mt["kontext_refs"]["ports_by_node"]["generate_image"]
+    qwen_ports = by_mt["qwen_ctrl"]["ports_by_node"]["generate_image"]
+    assert "image_refs" in kontext_ports and "image_guide" not in kontext_ports and "image_start" not in kontext_ports
+    assert "image_guide" in qwen_ports and "image_refs" in qwen_ports and "image_start" not in qwen_ports
+
+    # /api/graph/ports matches /api/graph/catalog and backend validate_graph.
+    ep_kontext = client.get("/api/graph/ports", params={"node_type": "generate_image", "model_type": "kontext_refs"})
+    assert ep_kontext.status_code == 200
+    assert ep_kontext.json()["ports"] == kontext_ports
+    assert client.get("/api/graph/ports", params={"node_type": "nonexistent_node"}).status_code == 400
+
+    # Runner rejects starting a graph with a port unsupported by the chosen model (image_guide on kontext_refs).
+    bad_graph = {
+        "schema": "wan2gp-studio-graph",
+        "name": "Invalid Port For Model",
+        "nodes": [
+            {"id": "src", "type": "input_image", "params": {"path": str(tmp_path / "images" / "x.png")}},
+            {"id": "gen", "type": "generate_image", "params": {"model_type": "kontext_refs", "prompt": "hi"}},
+        ],
+        "edges": [{"id": "e1", "source": {"node": "src", "port": "image"}, "target": {"node": "gen", "port": "image_guide"}}],
+    }
+    val = client.post("/api/graph/validate", json={"graph": bad_graph})
+    assert val.status_code == 200 and val.json()["ok"] is False
+    run_resp = client.post("/api/graph/runs", json={"graph": bad_graph})
+    assert run_resp.status_code == 400
+    assert "image_guide" in run_resp.text
+

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type ComponentProps } fro
 import { useQuery } from "@tanstack/react-query";
 import type { Edge } from "@xyflow/react";
 import { getModelDetail } from "../../api/models";
-import type { GraphCatalogResponse, GraphIRPort } from "../../api/graphs";
+import { getNodePorts, type CatalogModelEntry, type GraphCatalogResponse, type GraphIRPort } from "../../api/graphs";
 import { buildSchema, schemaInputFromDetail, type ParameterDescriptor } from "../parameters/schemaAdapter";
 import {
   resetAllParameters,
@@ -38,6 +38,26 @@ const GENERATION_TYPES = new Set([
 
 export function isGenerationNodeType(nodeType: string): boolean {
   return GENERATION_TYPES.has(nodeType);
+}
+
+function selectableModelsForNode(
+  catalog: GraphCatalogResponse | undefined,
+  isGen: boolean,
+  nodeType: string,
+): CatalogModelEntry[] {
+  const all = catalog?.models || [];
+  if (!isGen) return all;
+  const wanted =
+    nodeType === "generate_video" || nodeType === "inpaint_video" || nodeType === "edit_video"
+      ? "video"
+      : nodeType === "generate_audio"
+        ? "audio"
+        : "image";
+  const matching = all.filter((m) => {
+    const outs = Array.isArray(m.main_output) ? m.main_output : m.main_output ? [m.main_output] : [];
+    return outs.includes(wanted);
+  });
+  return matching.length > 0 ? matching : all;
 }
 
 function JsonParamsEditor({
@@ -193,14 +213,44 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
     );
   }
 
+  const selectableModels = selectableModelsForNode(catalog, isGen, nodeType);
+
   const store = graphStore.getState();
   const updateParams = (next: Record<string, unknown>) => store.updateNodeParams(node.id, next);
   const inputPorts = Object.entries(node.data.ports || {}).filter(([, p]) => p.direction === "in");
 
   const handleModelChange = (nextModel: string) => {
     const nextParams = { ...params, model_type: nextModel };
+    const nextPorts = portsResolver(nodeType, nextModel);
+    const removedPorts = store.updateNodePorts(node.id, nextPorts);
     store.updateNodeParams(node.id, nextParams);
-    store.updateNodePorts(node.id, portsResolver(nodeType, nextModel));
+    if (removedPorts.length > 0) {
+      jobsStore.getState().pushToast(
+        "info",
+        `Removed incompatible connection(s) for ${nextModel}: ${removedPorts.join(", ")}`,
+      );
+    }
+    const hasCatalogPorts = Boolean(
+      (catalog?.models || []).find((m) => m.model_type === nextModel)?.ports_by_node?.[nodeType],
+    );
+    if (!hasCatalogPorts && nextModel) {
+      void getNodePorts(nodeType, nextModel)
+        .then((res) => {
+          if (res?.ports && Object.keys(res.ports).length > 0) {
+            const latest = graphStore.getState().nodes.find((n) => n.id === node.id);
+            if (latest && String(latest.data.params.model_type || "") === nextModel) {
+              const lateRemoved = graphStore.getState().updateNodePorts(node.id, res.ports);
+              if (lateRemoved.length > 0) {
+                jobsStore.getState().pushToast(
+                  "info",
+                  `Removed incompatible connection(s) for ${nextModel}: ${lateRemoved.join(", ")}`,
+                );
+              }
+            }
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const firstGenModel = nodes.find((n: StudioFlowNode) => isGenerationNodeType(n.data.nodeType))?.data.params?.model_type;
@@ -298,12 +348,12 @@ export function GraphInspector({ catalog, portsResolver }: GraphInspectorProps) 
               value={modelType}
               onChange={(e) => handleModelChange(e.target.value)}
             >
-              {(catalog?.models || []).map((m) => (
+              {selectableModels.map((m) => (
                 <option key={m.model_type} value={m.model_type}>
                   {m.name || m.model_type}
                 </option>
               ))}
-              {modelType && !(catalog?.models || []).some((m) => m.model_type === modelType) ? (
+              {modelType && !selectableModels.some((m) => m.model_type === modelType) ? (
                 <option value={modelType}>{modelType}</option>
               ) : null}
             </select>

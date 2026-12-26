@@ -97,6 +97,49 @@ class _GraphSession(_GenSession):
         super().__init__(root)
         self.submitted: list[dict] = []
         self._models[MODEL_QWEN]["image_prompt_types_allowed"] = "SE"
+        self._metadata[0]["media_inputs"] = {
+            "image": {"start": True, "end": True, "reference": False, "control": False},
+            "video": {"control": False, "continue": False},
+            "audio": {"prompt": False, "reference": False},
+        }
+        refs_model = {
+            "model_type": "fake_flux_refs",
+            "name": "Fake Flux Refs",
+            "image_outputs": True,
+            "flow_shift": True,
+            "guidance_max_phases": 1,
+            "sample_solvers": [("Euler", "euler")],
+            "metadata": {
+                "media_inputs": {
+                    "image": {"start": False, "end": False, "reference": True, "control": False, "mask": False},
+                    "video": {"control": False, "continue": False},
+                    "audio": {"prompt": False, "reference": False},
+                }
+            },
+        }
+        self._models["fake_flux_refs"] = refs_model
+        self._defaults["fake_flux_refs"] = {
+            "model_type": "fake_flux_refs",
+            "prompt": "",
+            "negative_prompt": "",
+            "resolution": "1024x1024",
+            "num_inference_steps": 4,
+            "guidance_scale": 1.0,
+            "seed": -1,
+            "batch_size": 1,
+        }
+        self._metadata.append({
+            "model_type": "fake_flux_refs",
+            "name": "Fake Flux Refs",
+            "family": "flux",
+            "family_label": "Flux",
+            "main_output": ["image"],
+            "outputs": ["image"],
+            "inputs": ["text", "image"],
+            "media_inputs": copy.deepcopy(refs_model["metadata"]["media_inputs"]),
+            "capabilities": {"outputs": ["image"], "lora": False},
+            "availability": {"available": True, "status": "available"},
+        })
 
     def submit_task(self, settings, callbacks=None):
         self.submitted.append(copy.deepcopy(settings))
@@ -293,10 +336,87 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
         report_box = page.get_by_test_id("workflow-import-report")
         expect(report_box).to_be_visible(timeout=15000)
         expect(report_box).to_contain_text("(partial)")
+        expect(report_box).to_contain_text("lossless preserved")
         expect(report_box.locator('[data-testid="import-unsupported-item"]')).to_contain_text("KSampler")
         expect(page.locator(".wf-node")).to_have_count(1)
+
+        # Preserved unsupported ComfyUI node panel appears and survives removal test.
+        unsup_panel = page.get_by_test_id("workflow-unsupported-panel")
+        expect(unsup_panel).to_be_visible(timeout=10000)
+        expect(unsup_panel.locator('[data-testid="workflow-unsupported-item"]')).to_have_count(1)
+        expect(unsup_panel).to_contain_text("KSampler")
+        unsup_panel.locator("[data-remove-unsupported]").first.click()
+        expect(unsup_panel).to_be_hidden(timeout=5000)
 
         assert page_errors == [], f"Page errors: {page_errors}"
         assert root_api_calls == [], f"Requests leaked to root /api/: {root_api_calls[:5]}"
     finally:
         context.close()
+
+
+def test_workflow_model_aware_ports_sync_and_edge_pruning(graph_server_url, graph_browser):
+    base_url, _server_root, _session = graph_server_url
+    # Save a workflow wiring input_image -> generate_image.image_start for MODEL_QWEN (SE model).
+    seeded_graph = {
+        "schema": "wan2gp-studio-graph",
+        "version": 1,
+        "name": "Model Aware Ports E2E",
+        "nodes": [
+            {"id": "img1", "type": "input_image", "title": "Input Image", "enabled": True, "position": {"x": 80, "y": 140}, "params": {"path": ""}},
+            {"id": "gen1", "type": "generate_image", "title": "Generate Image", "enabled": True, "position": {"x": 420, "y": 140}, "params": {"model_type": MODEL_QWEN, "prompt": "port check"}},
+        ],
+        "edges": [
+            {"id": "e1", "source": {"node": "img1", "port": "image"}, "target": {"node": "gen1", "port": "image_start"}},
+        ],
+    }
+    saved = httpx.post(f"{base_url}/cockpit/api/graph/workflows", json={"graph": seeded_graph, "name": "Model Aware Ports E2E"}, timeout=10)
+    assert saved.status_code == 200, saved.text
+    slug = saved.json()["slug"]
+
+    context = graph_browser.new_context(viewport={"width": 1720, "height": 1080})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    try:
+        page.goto(f"{base_url}/cockpit/#/workflow")
+        expect(page.get_by_test_id("workflow-view")).to_be_visible(timeout=20000)
+        page.locator(f'.wf-library-item[data-workflow-slug="{slug}"] button').first.click()
+
+        gen_node = page.locator('.react-flow__node[data-id="gen1"]')
+        expect(gen_node).to_be_visible(timeout=15000)
+        # MODEL_QWEN has image_prompt_types_allowed="SE": image_start + image_end visible; image_guide + image_refs absent.
+        expect(gen_node.locator('[data-handleid="image_start"]')).to_have_count(1)
+        expect(gen_node.locator('[data-handleid="image_end"]')).to_have_count(1)
+        expect(gen_node.locator('[data-handleid="image_guide"]')).to_have_count(0)
+        expect(gen_node.locator('[data-handleid="image_refs"]')).to_have_count(0)
+        assert page.locator(".react-flow__edge").count() == 1
+
+        # Open Inspector on gen1 and verify Input ports match the model.
+        gen_node.locator(".wf-node-header").click()
+        inspector = page.get_by_test_id("graph-inspector")
+        expect(inspector).to_have_attribute("data-node-id", "gen1", timeout=10000)
+        expect(inspector.locator('[data-port="image_start"]')).to_have_count(1)
+        expect(inspector.locator('[data-port="image_end"]')).to_have_count(1)
+        expect(inspector.locator('[data-port="image_guide"]')).to_have_count(0)
+        expect(inspector.locator('[data-port="image_refs"]')).to_have_count(0)
+
+        # Switch model to fake_flux_refs (reference=True, start=False, end=False, control=False).
+        page.get_by_test_id("inspector-model-select").select_option("fake_flux_refs")
+
+        # Ports update live on both card and inspector, and the incompatible image_start edge is pruned.
+        expect(gen_node.locator('[data-handleid="image_refs"]')).to_have_count(1, timeout=10000)
+        expect(gen_node.locator('[data-handleid="image_start"]')).to_have_count(0)
+        expect(gen_node.locator('[data-handleid="image_end"]')).to_have_count(0)
+        expect(gen_node.locator('[data-handleid="image_guide"]')).to_have_count(0)
+        expect(inspector.locator('[data-port="image_refs"]')).to_have_count(1)
+        expect(inspector.locator('[data-port="image_start"]')).to_have_count(0)
+        assert page.locator(".react-flow__edge").count() == 0
+
+        # Backend validation agrees with the updated graph.
+        page.get_by_test_id("workflow-validate").click()
+        expect(page.get_by_test_id("workflow-validation-report")).to_have_attribute("data-ok", "true", timeout=15000)
+
+        assert page_errors == [], f"Page errors: {page_errors}"
+    finally:
+        context.close()
+

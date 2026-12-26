@@ -1,0 +1,63 @@
+{
+  "last_node_id": 6,
+  "last_link_id": 5,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "VHS_LoadVideo",
+      "pos": [40, 120],
+      "mode": 0,
+      "inputs": [],
+      "outputs": [{ "name": "IMAGE", "type": "IMAGE", "links": [1] }],
+      "widgets_values": ["raw_clip.mp4"]
+    },
+    {
+      "id": 2,
+      "type": "UpscaleModelLoader",
+      "pos": [40, 340],
+      "mode": 0,
+      "inputs": [],
+      "outputs": [{ "name": "UPSCALE_MODEL", "type": "UPSCALE_MODEL", "links": [2] }],
+      "widgets_values": ["4x-UltraSharp.pth"]
+    },
+    {
+      "id": 3,
+      "type": "ImageUpscaleWithModel",
+      "pos": [340, 140],
+      "mode": 0,
+      "inputs": [
+        { "name": "upscale_model", "type": "UPSCALE_MODEL", "link": 2 },
+        { "name": "image", "type": "IMAGE", "link": 1 }
+      ],
+      "outputs": [{ "name": "IMAGE", "type": "IMAGE", "links": [3] }],
+      "widgets_values": []
+    },
+    {
+      "id": 4,
+      "type": "RIFE VFI",
+      "pos": [640, 140],
+      "mode": 0,
+      "inputs": [{ "name": "frames", "type": "IMAGE", "link": 3 }],
+      "outputs": [{ "name": "IMAGE", "type": "IMAGE", "links": [4] }],
+      "widgets_values": ["rife49.pth", 10, 2, true, true, 1.0]
+    },
+    {
+      "id": 5,
+      "type": "VHS_VideoCombine",
+      "pos": [940, 140],
+      "mode": 0,
+      "inputs": [{ "name": "images", "type": "IMAGE", "link": 4 }],
+      "outputs": [],
+      "widgets_values": [48, 0, "smooth_out", "video/h264-mp4", false, true]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 3, 1, "IMAGE"],
+    [2, 2, 0, 3, 0, "UPSCALE_MODEL"],
+    [3, 3, 0, 4, 0, "IMAGE"],
+    [4, 4, 0, 5, 0, "IMAGE"]
+  ],
+  "groups": [],
+  "config": {},
+  "version": 0.4
+}

@@ -119,7 +119,7 @@ class GraphRunner:
             raise GraphSessionUnavailableError("WanGP session is not available (503).")
 
         norm = normalize_graph(graph)
-        validation = validate_graph(norm, None)
+        validation = validate_graph(norm, self._model_defs() or None)
         if not validation["ok"]:
             raise ValueError("; ".join(validation["errors"]) or "Invalid workflow graph.")
 
@@ -248,7 +248,7 @@ class GraphRunner:
                 on_node=on_node,
                 cancel_check=lambda: bool(record["cancel_requested"]),
                 release_unload_model=on_between_nodes if unload_flags["unload_each_model"] else None,
-                model_defs=None,
+                model_defs=self._model_defs() or None,
                 host=self.plugin,
             )
             # Merge any remaining media outputs.

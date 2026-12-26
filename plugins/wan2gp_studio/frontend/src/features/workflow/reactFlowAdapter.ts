@@ -1,6 +1,6 @@
 // Bidirectional conversion between Studio Graph IR and React Flow nodes/edges.
 import type { Edge, Node } from "@xyflow/react";
-import type { GraphIR, GraphIREdge, GraphIRNode, GraphIRPort } from "../../api/graphs";
+import type { GraphCatalogResponse, GraphIR, GraphIREdge, GraphIRNode, GraphIRPort } from "../../api/graphs";
 
 export interface WorkflowNodeData extends Record<string, unknown> {
   label: string;
@@ -23,6 +23,21 @@ function clone<T>(value: T): T {
 
 export function defaultPortsResolver(): PortsResolver {
   return () => ({});
+}
+
+export function createCatalogPortsResolver(catalog: GraphCatalogResponse | undefined): PortsResolver {
+  return (nodeType, modelType) => {
+    const trimmed = modelType ? String(modelType).trim() : "";
+    if (trimmed && catalog?.models?.length) {
+      const model = catalog.models.find((m) => m.model_type === trimmed);
+      const modelPorts = model?.ports_by_node?.[nodeType];
+      if (modelPorts && Object.keys(modelPorts).length > 0) {
+        return clone(modelPorts);
+      }
+    }
+    const found = catalog?.node_types.find((t) => t.type === nodeType);
+    return found?.ports ? clone(found.ports) : {};
+  };
 }
 
 export function irToReactFlow(
@@ -93,5 +108,10 @@ export function reactFlowToIr(
     edges: irEdges,
     groups: clone(base?.groups || []),
     graph_settings: clone(base?.graph_settings || {}),
+    ...(base?.ui && Object.keys(base.ui).length ? { ui: clone(base.ui) } : {}),
+    ...(base?.unsupported &&
+    ((base.unsupported.nodes?.length || 0) > 0 || (base.unsupported.edges?.length || 0) > 0)
+      ? { unsupported: clone(base.unsupported) }
+      : {}),
   };
 }

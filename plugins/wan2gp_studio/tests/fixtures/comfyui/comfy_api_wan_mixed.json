@@ -1,0 +1,38 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "ltx2_25_22B_distilled.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "WanVideoTextEncode",
+    "inputs": {
+      "positive_prompt": "Drone shot over neon Tokyo rain"
+    }
+  },
+  "3": {
+    "class_type": "WanVideoSampler",
+    "inputs": {
+      "model": ["1", 0],
+      "positive": ["2", 0],
+      "steps": 12,
+      "cfg": 3.5,
+      "seed": 2026
+    }
+  },
+  "4": {
+    "class_type": "ControlNetApplyAdvanced",
+    "inputs": {
+      "positive": ["3", 0],
+      "strength": 0.75
+    }
+  },
+  "5": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": ["3", 0],
+      "frame_rate": 24
+    }
+  }
+}

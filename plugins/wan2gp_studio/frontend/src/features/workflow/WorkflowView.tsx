@@ -39,11 +39,20 @@ import { ApiError } from "../../api/client";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
 import { isValidConnection } from "./validation";
-import { irToReactFlow, reactFlowToIr, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
+import {
+  createCatalogPortsResolver,
+  irToReactFlow,
+  reactFlowToIr,
+  type PortsResolver,
+  type StudioFlowNode,
+} from "./reactFlowAdapter";
 import { workflowNodeTypes } from "./WorkflowNodeCard";
 import { GraphInspector, isGenerationNodeType } from "./GraphInspector";
 import { applyRunSnapshot, isRunTerminal, useRunStream } from "./useRunStream";
 import { useWorkflowUiStore } from "./workflowUiStore";
+
+const EMPTY_UNSUPPORTED_NODES: NonNullable<GraphIR["unsupported"]>["nodes"] = [];
+const EMPTY_UNSUPPORTED_EDGES: NonNullable<GraphIR["unsupported"]>["edges"] = [];
 
 const EMPTY_GRAPH: GraphIR = {
   schema: "wan2gp-studio-graph",
@@ -103,16 +112,12 @@ function WorkflowWorkspace() {
   const workflowsQuery = useQuery({ queryKey: ["graph", "workflows"], queryFn: listGraphWorkflows });
   const catalog = catalogQuery.data;
 
-  const portsResolver: PortsResolver = useCallback(
-    (nodeType, _modelType) => {
-      const found = catalog?.node_types.find((t) => t.type === nodeType);
-      return found?.ports ? { ...found.ports } : {};
-    },
-    [catalog],
-  );
+  const portsResolver: PortsResolver = useMemo(() => createCatalogPortsResolver(catalog), [catalog]);
 
   const nodes = useGraphStore((s) => s.nodes);
   const edges = useGraphStore((s) => s.edges);
+  const unsupportedNodes = useGraphStore((s) => s.baseGraph.unsupported?.nodes || EMPTY_UNSUPPORTED_NODES);
+  const unsupportedEdges = useGraphStore((s) => s.baseGraph.unsupported?.edges || EMPTY_UNSUPPORTED_EDGES);
   const currentSlug = useGraphStore((s) => s.currentSlug);
   const currentName = useGraphStore((s) => s.currentName);
   const dirty = useGraphStore((s) => s.dirty);
@@ -131,16 +136,10 @@ function WorkflowWorkspace() {
 
   useRunStream(activeRunId);
 
-  // Fill missing port metadata once catalog arrives (e.g. graph opened before catalog).
+  // Synchronize model-aware port metadata once catalog arrives or refreshes.
   useEffect(() => {
     if (!catalog) return;
-    const store = graphStore.getState();
-    for (const node of store.nodes) {
-      if (Object.keys(node.data.ports || {}).length === 0 && node.data.nodeType !== "deferred") {
-        const ports = portsResolver(node.data.nodeType, node.data.params.model_type ? String(node.data.params.model_type) : undefined);
-        if (Object.keys(ports).length) store.updateNodePorts(node.id, ports);
-      }
-    }
+    graphStore.getState().syncNodePorts(portsResolver);
   }, [catalog, portsResolver]);
 
   const pendingGraph = useWorkflowUiStore((s) => s.pendingGraph);
@@ -638,7 +637,13 @@ function WorkflowWorkspace() {
               Import report: {importReport.node_count ?? nodes.length} node(s), {importReport.edge_count ?? edges.length} edge(s)
               {importReport.partial ? " (partial)" : ""}
               {importReport.migrated ? " (migrated legacy)" : ""}
+              {importReport.lossless_preserved ? " · lossless preserved" : ""}
             </strong>
+            {importReport.mapped_nodes?.length ? (
+              <div className="muted">
+                Mapped {importReport.mapped_nodes.length} ComfyUI node(s) to Studio IR
+              </div>
+            ) : null}
             {importReport.unsupported_nodes?.length ? (
               <ul>
                 {importReport.unsupported_nodes.map((u, i) => (
@@ -657,6 +662,34 @@ function WorkflowWorkspace() {
                 ))}
               </ul>
             ) : null}
+          </div>
+        ) : null}
+
+        {unsupportedNodes.length > 0 ? (
+          <div className="wf-report-box" data-testid="workflow-unsupported-panel">
+            <strong>
+              Preserved unsupported ComfyUI nodes: {unsupportedNodes.length}
+              {unsupportedEdges.length > 0 ? ` (${unsupportedEdges.length} preserved link(s))` : ""}
+            </strong>
+            <ul>
+              {unsupportedNodes.map((u) => (
+                <li key={u.id} data-testid="workflow-unsupported-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <span>
+                    <strong>{u.class_type}</strong>
+                    {u.title && u.title !== u.class_type ? ` (${u.title})` : ""}: {u.reason || "preserved for lossless export"}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-sm"
+                    title="Remove preserved unsupported node"
+                    data-remove-unsupported={u.id}
+                    onClick={() => graphStore.getState().removeUnsupportedNode(u.id)}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
 

@@ -2,7 +2,7 @@ import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
 import type { Edge, NodeChange, EdgeChange } from "@xyflow/react";
 import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
-import type { GraphIR } from "../../api/graphs";
+import type { GraphIR, GraphIRPort } from "../../api/graphs";
 import { irToReactFlow, reactFlowToIr, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
 
 export interface GraphEditorShape {
@@ -30,7 +30,9 @@ export interface GraphEditorShape {
   addNodes: (nodes: StudioFlowNode[], edges?: Edge[]) => void;
   removeSelectedNodes: (ids: string[]) => void;
   updateNodeParams: (nodeId: string, params: Record<string, unknown>) => void;
-  updateNodePorts: (nodeId: string, ports: GraphEditorShape["nodes"][number]["data"]["ports"]) => void;
+  updateNodePorts: (nodeId: string, ports: GraphEditorShape["nodes"][number]["data"]["ports"]) => string[];
+  syncNodePorts: (portsResolver: PortsResolver) => void;
+  removeUnsupportedNode: (unsupportedId: string) => void;
   setSelectedNode: (nodeId: string | null) => void;
   setCurrentSlug: (slug: string | null, name?: string) => void;
   setCurrentName: (name: string) => void;
@@ -136,9 +138,81 @@ export function createGraphStore() {
     },
 
     updateNodePorts: (nodeId, ports) => {
-      set((s) => ({
-        nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ports } } : n)),
-      }));
+      const removedPorts: string[] = [];
+      set((s) => {
+        const nextNodes = s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, ports } } : n));
+        if (!Object.keys(ports || {}).length) {
+          return { nodes: nextNodes };
+        }
+        const nextEdges = s.edges.filter((e) => {
+          if (e.target === nodeId && e.targetHandle && !(e.targetHandle in ports)) {
+            removedPorts.push(e.targetHandle);
+            return false;
+          }
+          if (e.source === nodeId && e.sourceHandle && !(e.sourceHandle in ports)) {
+            removedPorts.push(e.sourceHandle);
+            return false;
+          }
+          return true;
+        });
+        if (nextEdges.length !== s.edges.length) {
+          return { nodes: nextNodes, edges: nextEdges, dirty: true };
+        }
+        return { nodes: nextNodes };
+      });
+      return Array.from(new Set(removedPorts));
+    },
+
+    syncNodePorts: (portsResolver) => {
+      set((s) => {
+        if (!s.nodes.length) return s;
+        let nodesChanged = false;
+        const updatedPortsByNode = new Map<string, Record<string, GraphIRPort>>();
+        const nextNodes = s.nodes.map((n) => {
+          if (n.data.nodeType === "deferred") return n;
+          const mt = n.data.params?.model_type ? String(n.data.params.model_type) : undefined;
+          const resolved = portsResolver(n.data.nodeType, mt);
+          if (!Object.keys(resolved).length) return n;
+          updatedPortsByNode.set(n.id, resolved);
+          if (JSON.stringify(n.data.ports || {}) === JSON.stringify(resolved)) return n;
+          nodesChanged = true;
+          return { ...n, data: { ...n.data, ports: resolved } };
+        });
+        if (!nodesChanged) return s;
+        const nextEdges = s.edges.filter((e) => {
+          if (e.targetHandle) {
+            const tPorts = updatedPortsByNode.get(e.target);
+            if (tPorts && !(e.targetHandle in tPorts)) return false;
+          }
+          if (e.sourceHandle) {
+            const sPorts = updatedPortsByNode.get(e.source);
+            if (sPorts && !(e.sourceHandle in sPorts)) return false;
+          }
+          return true;
+        });
+        return nextEdges.length !== s.edges.length ? { nodes: nextNodes, edges: nextEdges } : { nodes: nextNodes };
+      });
+    },
+
+    removeUnsupportedNode: (unsupportedId) => {
+      set((s) => {
+        const current = s.baseGraph.unsupported;
+        if (!current?.nodes?.length) return s;
+        const nextNodes = current.nodes.filter((n) => n.id !== unsupportedId);
+        if (nextNodes.length === current.nodes.length) return s;
+        const nextEdges = (current.edges || []).filter(
+          (e) => e.source?.node !== unsupportedId && e.target?.node !== unsupportedId,
+        );
+        const nextUnsupported =
+          nextNodes.length || nextEdges.length ? { nodes: nextNodes, edges: nextEdges } : undefined;
+        const nextBase: GraphIR = { ...s.baseGraph };
+        if (nextUnsupported) {
+          nextBase.unsupported = nextUnsupported;
+        } else {
+          delete nextBase.unsupported;
+        }
+        return { baseGraph: nextBase, dirty: true };
+      });
     },
 
     setSelectedNode: (nodeId) => set({ selectedNodeId: nodeId }),

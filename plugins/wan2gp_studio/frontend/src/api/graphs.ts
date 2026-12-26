@@ -17,6 +17,35 @@ export interface GraphIREdge {
   target: { node: string; port: string };
 }
 
+export interface GraphUnsupportedNode {
+  id: string;
+  source_id?: string;
+  class_type: string;
+  title?: string;
+  position?: { x: number; y: number };
+  enabled?: boolean;
+  reason?: string;
+  format?: string;
+  inputs?: unknown[];
+  outputs?: unknown[];
+  widgets_values?: unknown[];
+  raw_inputs?: Record<string, unknown>;
+  properties?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface GraphUnsupportedEdge {
+  id: string;
+  source: { node: string; raw_node?: string; port: string; slot?: number };
+  target: { node: string; raw_node?: string; port: string; slot?: number };
+  type?: string;
+}
+
+export interface GraphUnsupportedPayload {
+  nodes: GraphUnsupportedNode[];
+  edges: GraphUnsupportedEdge[];
+}
+
 export interface GraphIR {
   schema: string;
   version: number;
@@ -26,6 +55,8 @@ export interface GraphIR {
   edges: GraphIREdge[];
   groups?: unknown[];
   graph_settings?: Record<string, unknown>;
+  ui?: Record<string, unknown>;
+  unsupported?: GraphUnsupportedPayload;
   [key: string]: unknown;
 }
 
@@ -58,6 +89,7 @@ export interface CatalogModelEntry {
   capabilities?: Record<string, unknown>;
   native_settings?: NativeSettingDescriptor[];
   resolution_choices?: ChoiceItem[];
+  ports_by_node?: Record<string, Record<string, GraphIRPort>>;
 }
 
 export interface GraphBlockEntry {
@@ -95,7 +127,11 @@ export interface GraphImportReport {
   format?: string;
   migrated?: boolean;
   partial?: boolean;
-  unsupported_nodes?: Array<{ id?: string; type?: string; class_type?: string; reason?: string }>;
+  lossless_preserved?: boolean;
+  preserved_unsupported_count?: number;
+  preserved_edge_count?: number;
+  mapped_nodes?: Array<{ source_id: string; from: string; to: string; node_id: string }>;
+  unsupported_nodes?: Array<{ id?: string; source_id?: string; type?: string; class_type?: string; reason?: string; preserved?: boolean }>;
   warnings?: string[];
   validation_errors?: string[];
   node_count?: number;
@@ -143,12 +179,26 @@ export interface GraphRunSnapshot {
   updated_at?: number;
 }
 
+export interface GraphNodePortsResponse {
+  node_type: string;
+  model_type: string;
+  available: boolean;
+  reason?: string;
+  ports: Record<string, GraphIRPort>;
+}
+
 export function getGraphStatus(): Promise<{ state: string; engine: string; version: number }> {
   return apiFetch("graph/status", { timeoutMs: 10000 });
 }
 
 export function getGraphCatalog(): Promise<GraphCatalogResponse> {
   return apiFetch("graph/catalog", { timeoutMs: 30000 });
+}
+
+export function getNodePorts(nodeType: string, modelType?: string): Promise<GraphNodePortsResponse> {
+  const params = new URLSearchParams({ node_type: nodeType });
+  if (modelType && modelType.trim()) params.set("model_type", modelType.trim());
+  return apiFetch(`graph/ports?${params.toString()}`, { timeoutMs: 15000 });
 }
 
 export function listGraphWorkflows(): Promise<GraphWorkflowSummary[]> {

@@ -1562,26 +1562,107 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             on_output_file=lambda path: _index_graph_output(path),
         )
 
+        def _merge_model_meta(model_def: dict[str, Any] | None, meta: dict[str, Any] | None) -> dict[str, Any] | None:
+            if not isinstance(model_def, dict):
+                return None
+            merged = dict(model_def)
+            if isinstance(meta, dict) and isinstance(meta.get("media_inputs"), dict):
+                existing_meta = dict(merged.get("metadata")) if isinstance(merged.get("metadata"), dict) else {}
+                existing_mi = dict(existing_meta.get("media_inputs")) if isinstance(existing_meta.get("media_inputs"), dict) else {}
+                for kind, values in meta["media_inputs"].items():
+                    if isinstance(values, dict):
+                        cur = dict(existing_mi.get(kind)) if isinstance(existing_mi.get(kind), dict) else {}
+                        for key, value in values.items():
+                            cur.setdefault(key, value)
+                        existing_mi[kind] = cur
+                existing_meta["media_inputs"] = existing_mi
+                merged["metadata"] = existing_meta
+            return merged
+
         def _graph_model_defs() -> dict[str, dict[str, Any]] | None:
             try:
                 session = self._get_session()
             except Exception:
                 return None
-            try:
-                defs = session.list_model_defs(limit=500)
-                out = {}
-                for item in defs if isinstance(defs, list) else []:
-                    if isinstance(item, dict) and item.get("model_type"):
-                        out[str(item["model_type"])] = item
-                return out or None
-            except Exception:
-                return None
+            out: dict[str, dict[str, Any]] = {}
+            list_defs = getattr(session, "list_model_defs", None)
+            if callable(list_defs):
+                try:
+                    defs = list_defs(limit=500)
+                    for item in defs if isinstance(defs, list) else []:
+                        if isinstance(item, dict) and item.get("model_type"):
+                            out[str(item["model_type"])] = item
+                except Exception:
+                    pass
+            if not out:
+                list_meta = getattr(session, "list_model_metadata", None)
+                get_def = getattr(session, "get_model_def", None)
+                if callable(list_meta):
+                    try:
+                        metas = list_meta(limit=500)
+                    except Exception:
+                        metas = []
+                    for meta in metas if isinstance(metas, list) else []:
+                        if not isinstance(meta, dict) or not meta.get("model_type"):
+                            continue
+                        mt = str(meta["model_type"])
+                        md = None
+                        if callable(get_def):
+                            try:
+                                md = get_def(mt)
+                            except Exception:
+                                md = None
+                        if not isinstance(md, dict):
+                            md = {"model_type": mt}
+                        else:
+                            md = dict(md)
+                            md.setdefault("model_type", mt)
+                        merged = _merge_model_meta(md, meta)
+                        if merged is not None:
+                            out[mt] = merged
+            return out or None
+
+        self.get_graph_model_defs = _graph_model_defs
+
+        def _model_ports_by_node_type(
+            mt: str,
+            model_def: dict[str, Any] | None,
+            main_output: Any,
+        ) -> dict[str, dict[str, Any]]:
+            if isinstance(main_output, str):
+                outputs = [main_output.strip().lower()] if main_output.strip() else []
+            elif isinstance(main_output, (list, tuple, set)):
+                outputs = [str(v).strip().lower() for v in main_output if str(v or "").strip()]
+            else:
+                outputs = []
+            if not outputs and isinstance(model_def, dict):
+                if model_def.get("audio_only"):
+                    outputs = ["audio"]
+                elif model_def.get("image_outputs"):
+                    outputs = ["image"]
+                elif model_def.get("v2i_switch_supported") or model_def.get("inpaint_support"):
+                    outputs = ["image", "video"]
+            node_types: list[str] = []
+            if "image" in outputs:
+                node_types.extend(["generate_image", "edit_image", "inpaint_image"])
+            if "video" in outputs:
+                node_types.extend(["generate_video", "edit_video", "inpaint_video"])
+            if "audio" in outputs:
+                node_types.append("generate_audio")
+            if not node_types:
+                node_types = sorted(GENERATION_NODE_TYPES)
+            defs_map = {mt: model_def} if isinstance(model_def, dict) else None
+            return {
+                ntype: node_ports({"type": ntype, "params": {"model_type": mt}}, defs_map)
+                for ntype in node_types
+            }
 
         def _graph_models_for_catalog() -> list[dict[str, Any]]:
             try:
                 session = self._get_session()
             except Exception:
                 return []
+            all_defs = _graph_model_defs() or {}
             out: list[dict[str, Any]] = []
             try:
                 metas = session.list_model_metadata(include_availability=True, limit=200)
@@ -1593,12 +1674,16 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 mt = str(meta.get("model_type") or "")
                 if not mt:
                     continue
-                native = []
-                try:
-                    md = session.get_model_def(mt)
-                    native = build_native_settings(md) if isinstance(md, dict) else []
-                except Exception:
-                    native = []
+                md = all_defs.get(mt)
+                if md is None:
+                    try:
+                        raw_md = session.get_model_def(mt)
+                        md = _merge_model_meta(raw_md, meta) if isinstance(raw_md, dict) else None
+                    except Exception:
+                        md = None
+                else:
+                    md = _merge_model_meta(md, meta)
+                native = build_native_settings(md) if isinstance(md, dict) else []
                 res_choices: list[dict[str, Any]] = []
                 try:
                     defaults = session.get_default_settings(mt) if hasattr(session, "get_default_settings") else {}
@@ -1622,8 +1707,15 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                     "capabilities": meta.get("capabilities"),
                     "native_settings": native,
                     "resolution_choices": res_choices,
+                    "ports_by_node": _model_ports_by_node_type(mt, md, meta.get("main_output")),
                 })
             return out
+
+        @app.get("/api/graph/comfy-mappings")
+        def graph_comfy_mappings():
+            from .comfy import DEFAULT_COMFY_REGISTRY
+            classes = DEFAULT_COMFY_REGISTRY.list_supported_classes()
+            return {"count": len(classes), "classes": classes}
 
         @app.get("/api/graph/status")
         def graph_status():
@@ -1634,6 +1726,30 @@ class WanGPStudioPlugin(WAN2GPPlugin):
                 "version": 1,
                 "node_types_v1": sorted(V1_NODE_TYPES),
                 "node_types_deferred": sorted(DEFERRED_NODE_TYPES),
+            }
+
+        @app.get("/api/graph/ports")
+        def graph_node_ports(node_type: str, model_type: str | None = None):
+            from .graph.ir import ALL_KNOWN_NODE_TYPES, _canonical_type
+            canonical = _canonical_type(node_type)
+            if canonical not in ALL_KNOWN_NODE_TYPES:
+                raise HTTPException(status_code=400, detail=f"Unknown node type '{node_type}'.")
+            mt = str(model_type or "").strip()
+            if canonical in DEFERRED_NODE_TYPES:
+                return {
+                    "node_type": canonical,
+                    "model_type": mt,
+                    "available": False,
+                    "reason": DEFERRED_NODE_REASONS.get(canonical, "Deferred to a later release."),
+                    "ports": {},
+                }
+            defs = _graph_model_defs()
+            ports = node_ports({"type": canonical, "params": {"model_type": mt} if mt else {}}, defs)
+            return {
+                "node_type": canonical,
+                "model_type": mt,
+                "available": True,
+                "ports": ports,
             }
 
         @app.get("/api/graph/catalog")
@@ -1732,7 +1848,7 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             if record is None:
                 raise HTTPException(status_code=404, detail=f"Graph '{slug}' not found.")
             fmt = (format or "studio").strip().lower()
-            data = record["graph"] if fmt == "studio" else export_comfyui_ui(record["graph"]) if fmt == "comfyui" else None
+            data = record["graph"] if fmt == "studio" else export_comfyui_ui(record["graph"], _graph_model_defs()) if fmt == "comfyui" else None
             if data is None:
                 raise HTTPException(status_code=400, detail="format must be 'studio' or 'comfyui'.")
             return Response(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { GraphIR, GraphIRPort } from "../../api/graphs";
-import { irToReactFlow, reactFlowToIr, type PortsResolver } from "./reactFlowAdapter";
+import type { GraphCatalogResponse, GraphIR, GraphIRPort } from "../../api/graphs";
+import { createCatalogPortsResolver, irToReactFlow, reactFlowToIr, type PortsResolver } from "./reactFlowAdapter";
 import { isValidConnection } from "./validation";
 import { createGraphStore } from "./graphStore";
 
@@ -102,5 +102,141 @@ describe("isValidConnection", () => {
     // Text output to image_start rejected by port type.
     const txtNode = { id: "T", data: { ports: { text: { direction: "out" as const, type: "text" } } } };
     expect(isValidConnection({ source: "T", target: "A", sourceHandle: "text", targetHandle: "in" }, [...threeNodes, txtNode], [])).toBe(false);
+  });
+});
+
+describe("model-aware portsResolver and graphStore port sync", () => {
+  const mockCatalog: GraphCatalogResponse = {
+    schema: "wan2gp-studio-graph",
+    version: 1,
+    node_types: [
+      { type: "input_image", title: "Image Input", category: "input", available: true, ports: { image: { direction: "out", type: "image" } } },
+      {
+        type: "generate_image",
+        title: "Generate Image",
+        category: "generation",
+        available: true,
+        ports: {
+          prompt: { direction: "in", type: "prompt", optional: true },
+          image_start: { direction: "in", type: "image", optional: true },
+          image_end: { direction: "in", type: "image", optional: true },
+          image_refs: { direction: "in", type: "image", optional: true, variadic: true },
+          output: { direction: "out", type: "image" },
+        },
+      },
+    ],
+    models: [
+      {
+        model_type: "i2v_se",
+        name: "SE Model",
+        main_output: ["image"],
+        ports_by_node: {
+          generate_image: {
+            prompt: { direction: "in", type: "prompt", optional: true },
+            image_start: { direction: "in", type: "image", optional: true },
+            image_end: { direction: "in", type: "image", optional: true },
+            output: { direction: "out", type: "image" },
+          },
+        },
+      },
+      {
+        model_type: "kontext_refs",
+        name: "Kontext Refs",
+        main_output: ["image"],
+        ports_by_node: {
+          generate_image: {
+            prompt: { direction: "in", type: "prompt", optional: true },
+            image_refs: { direction: "in", type: "image", optional: true, variadic: true },
+            output: { direction: "out", type: "image" },
+          },
+        },
+      },
+    ],
+    blocks: [],
+  };
+
+  it("resolves model-specific ports by modelType and falls back to node_types when unknown", () => {
+    const resolver = createCatalogPortsResolver(mockCatalog);
+    expect(Object.keys(resolver("generate_image", "i2v_se")).sort()).toEqual(["image_end", "image_start", "output", "prompt"]);
+    expect(Object.keys(resolver("generate_image", "kontext_refs")).sort()).toEqual(["image_refs", "output", "prompt"]);
+    expect(Object.keys(resolver("generate_image", "unknown_model")).sort()).toEqual(["image_end", "image_refs", "image_start", "output", "prompt"]);
+  });
+
+  it("prunes edges attached to removed ports when switching models and marks dirty", () => {
+    const resolver = createCatalogPortsResolver(mockCatalog);
+    const store = createGraphStore();
+    const graph: GraphIR = {
+      schema: "wan2gp-studio-graph",
+      version: 1,
+      name: "Switch test",
+      nodes: [
+        { id: "img1", type: "input_image", title: "Image", enabled: true, position: { x: 0, y: 0 }, params: { path: "/a.png" } },
+        { id: "gen1", type: "generate_image", title: "Gen", enabled: true, position: { x: 200, y: 0 }, params: { model_type: "i2v_se" } },
+      ],
+      edges: [{ id: "e1", source: { node: "img1", port: "image" }, target: { node: "gen1", port: "image_start" } }],
+    };
+    store.getState().setGraph(graph, resolver);
+    expect(store.getState().edges).toHaveLength(1);
+
+    const removed = store.getState().updateNodePorts("gen1", resolver("generate_image", "kontext_refs"));
+    expect(removed).toEqual(["image_start"]);
+    expect(store.getState().edges).toHaveLength(0);
+    expect(store.getState().dirty).toBe(true);
+    expect(Object.keys(store.getState().nodes[1].data.ports)).toContain("image_refs");
+    expect(Object.keys(store.getState().nodes[1].data.ports)).not.toContain("image_start");
+  });
+
+  it("syncNodePorts upgrades nodes passively without flipping dirty or mutating untouched nodes", () => {
+    const resolver = createCatalogPortsResolver(mockCatalog);
+    const store = createGraphStore();
+    const graph: GraphIR = {
+      schema: "wan2gp-studio-graph",
+      version: 1,
+      name: "Passive sync",
+      nodes: [
+        { id: "img1", type: "input_image", title: "Image", enabled: true, position: { x: 0, y: 0 }, params: {} },
+        { id: "gen1", type: "generate_image", title: "Gen", enabled: true, position: { x: 200, y: 0 }, params: { model_type: "kontext_refs" } },
+      ],
+      edges: [{ id: "e1", source: { node: "img1", port: "image" }, target: { node: "gen1", port: "image_refs" } }],
+    };
+    // Load graph before catalog was available (generic ports on gen1 including image_start).
+    store.getState().setGraph(graph, () => ({}));
+    store.getState().syncNodePorts(resolver);
+    expect(store.getState().dirty).toBe(false);
+    expect(Object.keys(store.getState().nodes[1].data.ports)).toEqual(["prompt", "image_refs", "output"]);
+    expect(store.getState().edges).toHaveLength(1);
+  });
+
+  it("preserves unsupported ComfyUI nodes/edges through toIr() and allows explicit removal", () => {
+    const resolver = createCatalogPortsResolver(mockCatalog);
+    const store = createGraphStore();
+    const graph: GraphIR = {
+      schema: "wan2gp-studio-graph",
+      version: 1,
+      name: "Lossless unsupported",
+      nodes: [
+        { id: "c1", type: "text", title: "Prompt", enabled: true, position: { x: 0, y: 0 }, params: { text: "hi" } },
+      ],
+      edges: [],
+      unsupported: {
+        nodes: [
+          { id: "c5", class_type: "FaceDetailer", title: "FaceDetailer", reason: "unsupported" },
+          { id: "c6", class_type: "ControlNetApplyAdvanced", title: "ControlNetApplyAdvanced", reason: "unsupported" },
+        ],
+        edges: [
+          { id: "ul5", source: { node: "c1", port: "text" }, target: { node: "c5", port: "image" }, type: "*" },
+          { id: "ul6", source: { node: "c5", port: "image" }, target: { node: "c6", port: "positive" }, type: "*" },
+        ],
+      },
+    };
+    store.getState().setGraph(graph, resolver);
+    expect(store.getState().toIr().unsupported?.nodes).toHaveLength(2);
+    expect(store.getState().toIr().unsupported?.edges).toHaveLength(2);
+
+    store.getState().removeUnsupportedNode("c5");
+    const after = store.getState().toIr();
+    expect(store.getState().dirty).toBe(true);
+    expect(after.unsupported?.nodes.map((n) => n.id)).toEqual(["c6"]);
+    expect(after.unsupported?.edges).toEqual([]);
   });
 });
