@@ -60,35 +60,38 @@ export function MediaSlotsCard({ detail, settings, onChange, onToast, onOpenPose
   const uploadIntoSlot = async (slot: MediaSlotSpec, files: FileList | null) => {
     if (!files || files.length === 0) return;
     const fileList = Array.from(files).slice(0, slot.multiple ? 32 : 1);
-    for (const file of fileList) {
-      const check = validateMediaFile(file, slot.kind);
-      if (!check.ok) {
-        onToast(check.error || "Invalid file", true);
-        continue;
-      }
-      const previousController = controllersRef.current.get(slot.key);
-      previousController?.abort();
-      const controller = new AbortController();
-      controllersRef.current.set(slot.key, controller);
-      setKeyBusy(slot.key, true);
-      try {
-        const { item } = await uploadMediaFile(file, undefined, controller.signal);
-        const path = String(item.path || "");
-        if (!path) throw new Error("Upload response did not include a path");
-        setMetaByPath((prev) => ({
-          ...prev,
-          [path]: { id: item.id ? String(item.id) : undefined, name: String(item.name || file.name) },
-        }));
-        onChange(addSlotPaths(settingsRef.current, slot.key, [path]));
-        onToast(`${file.name} attached to ${slot.label}`);
-      } catch (error) {
-        if ((error as Error)?.name === "AbortError") onToast(`Upload cancelled for ${file.name}`);
-        else onToast(error instanceof Error ? error.message : String(error), true);
-      } finally {
-        if (controllersRef.current.get(slot.key) === controller) {
-          controllersRef.current.delete(slot.key);
-          setKeyBusy(slot.key, false);
+    // One controller per batch: busy stays true for the whole multi-upload and stops with the batch.
+    controllersRef.current.get(slot.key)?.abort();
+    const batchController = new AbortController();
+    controllersRef.current.set(slot.key, batchController);
+    setKeyBusy(slot.key, true);
+    try {
+      for (const file of fileList) {
+        const check = validateMediaFile(file, slot.kind);
+        if (!check.ok) {
+          onToast(check.error || "Invalid file", true);
+          continue;
         }
+        try {
+          const { item } = await uploadMediaFile(file, undefined, batchController.signal);
+          const path = String(item.path || "");
+          if (!path) throw new Error("Upload response did not include a path");
+          setMetaByPath((prev) => ({
+            ...prev,
+            [path]: { id: item.id ? String(item.id) : undefined, name: String(item.name || file.name) },
+          }));
+          onChange(addSlotPaths(settingsRef.current, slot.key, [path]));
+          onToast(`${file.name} attached to ${slot.label}`);
+        } catch (error) {
+          if ((error as Error)?.name === "AbortError") onToast(`Upload cancelled for ${file.name}`);
+          else onToast(error instanceof Error ? error.message : String(error), true);
+          if ((error as Error)?.name === "AbortError") break;
+        }
+      }
+    } finally {
+      if (controllersRef.current.get(slot.key) === batchController) {
+        controllersRef.current.delete(slot.key);
+        setKeyBusy(slot.key, false);
       }
     }
   };

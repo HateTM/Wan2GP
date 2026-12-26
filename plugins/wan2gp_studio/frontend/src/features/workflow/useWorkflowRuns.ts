@@ -13,6 +13,7 @@ import {
 } from "../../api/graphs";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
+import { reactFlowToIr } from "./reactFlowAdapter";
 import { isRunTerminal } from "./useRunStream";
 import { cacheCheckKey, cachedNodeIds } from "./workflowCache";
 
@@ -67,10 +68,21 @@ export function useWorkflowRuns({ onValidated }: { onValidated: (result: GraphVa
   const runActive = Boolean(activeRunId) && !isRunTerminal(runStatus);
   const retryable = Boolean(activeRunId) && (runStatus === "failed" || runStatus === "cancelled");
 
-  const checkKey = useDebouncedValue(useMemo(() => cacheCheckKey(nodes, edges), [nodes, edges]), 400);
+  // Snapshot both the cache key and the IR it describes at the same moment so a live graph
+  // edit during the debounce can never cache a fresh graph's answer under a stale key.
+  const checkTarget = useDebouncedValue(
+    useMemo(() => {
+      const s = graphStore.getState();
+      return {
+        key: cacheCheckKey(nodes, edges),
+        ir: reactFlowToIr(nodes, edges, { ...s.baseGraph, name: s.currentName }),
+      };
+    }, [nodes, edges]),
+    400,
+  );
   const cacheQuery = useQuery<GraphCacheCheckResponse>({
-    queryKey: [...CACHE_CHECK_KEY, checkKey],
-    queryFn: () => checkGraphCache(graphStore.getState().toIr()),
+    queryKey: [...CACHE_CHECK_KEY, checkTarget.key],
+    queryFn: () => checkGraphCache(checkTarget.ir),
     enabled: reuseCached,
     staleTime: 15_000,
     retry: false, // informational: a failed check just leaves the badges off

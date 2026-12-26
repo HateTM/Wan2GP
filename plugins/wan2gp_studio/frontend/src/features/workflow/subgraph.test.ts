@@ -98,6 +98,37 @@ describe("subgraph macro helpers (WF-004)", () => {
     expect(pairs).toEqual(["gen.output->gen2.image_start", "img.image->gen.image_start"]);
   });
 
+  it("rewires macro sourceHandle to the inner port when macro port name differs", () => {
+    const innerGraph: GraphIR = {
+      schema: "wan2gp-studio-graph",
+      version: 1,
+      name: "renamed-out",
+      nodes: [
+        { id: "a", type: "generate_image", title: "A", enabled: true, position: { x: 80, y: 80 }, params: { model_type: "m" } },
+      ],
+      edges: [],
+    };
+    const iface = {
+      inputs: [],
+      outputs: [{ name: "image_2", type: "image", source: { node: "a", port: "output" } }],
+    };
+    const macro: StudioFlowNode = {
+      id: "m1", type: "studioNode", position: { x: 100, y: 100 },
+      data: {
+        label: "M", title: "M", nodeType: "subgraph", enabled: true,
+        params: { subgraph: { graph: innerGraph, interface: iface } },
+        ports: macroPortsFromInterface(iface),
+      },
+    };
+    const consumer = makeNode("c", "generate_image", 400, 100, { model_type: "m" });
+    const outer = [edge("out1", "m1", "image_2", "c", "image_start")];
+    const exploded = explodeFlowMacro([macro, consumer], outer, "m1", resolver)!;
+    const bridged = exploded.edges.find((e) => e.target === "c")!;
+    expect(bridged).toBeDefined();
+    expect(bridged.sourceHandle).toBe("output");
+    expect(bridged.targetHandle).toBe("image_start");
+  });
+
   it("explodes fan-out macro input into multiple inner target edges", () => {
     const innerGraph: GraphIR = {
       schema: "wan2gp-studio-graph",

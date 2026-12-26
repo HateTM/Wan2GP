@@ -14,7 +14,7 @@ export type ExpectedMediaKind = MediaKind | "any";
 // a file the server cannot store must be refused here, before it is uploaded.
 export const EXTENSIONS: Record<MediaKind, string[]> = {
   image: [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff"],
-  video: [".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v", ".gif"],
+  video: [".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"],
   audio: [".wav", ".mp3", ".flac", ".ogg", ".m4a", ".aac", ".opus"],
 };
 
@@ -27,7 +27,7 @@ export const KIND_LABEL: Record<ExpectedMediaKind, string> = {
 
 export const KIND_ACCEPT: Record<ExpectedMediaKind, string> = {
   image: "image/*,.gif",
-  video: "video/*,.gif",
+  video: "video/*",
   audio: "audio/*",
   any: "image/*,video/*,audio/*,.gif,.mp3,.wav,.mp4,.png,.jpg,.jpeg,.webp",
 };
@@ -38,12 +38,12 @@ export function extensionOf(name: unknown): string {
   return dot < 0 ? "" : text.slice(dot);
 }
 
-// MIME first (browsers fill it for picked files), extension as the fallback:
-// .gif is legitimately either kind; without MIME the image list is checked first,
-// so a bare ".gif" resolves to an image.
+// .gif always resolves to image to match media_index/probe.py (extension-only classification);
+// otherwise MIME first (browsers fill it for picked files), extension as the fallback.
 export function kindOfMedia(file: { name?: string; path?: string; type?: string } | null | undefined): MediaKind | "" {
   const type = String(file?.type || "").toLowerCase();
   const extension = extensionOf(file?.name || file?.path);
+  if (extension === ".gif") return "image";
   for (const kind of ["image", "video", "audio"] as const) {
     if (type.startsWith(`${kind}/`)) return kind;
   }

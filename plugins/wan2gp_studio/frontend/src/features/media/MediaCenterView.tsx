@@ -43,7 +43,7 @@ export function MediaCenterView() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  // Reset cache on filter changes.
+  // Reset cache on filter changes (scroll position and selection belong to a filter view).
   useEffect(() => {
     epochRef.current += 1;
     cacheRef.current.clear();
@@ -52,7 +52,16 @@ export function MediaCenterView() {
     setSelected(new Set());
     setScrollTop(0);
     scrollRef.current?.scrollTo({ top: 0 });
-  }, [kind, sort, q, refreshNonce]);
+  }, [kind, sort, q]);
+
+  // Soft refresh on background media invalidations: drop cached pages so the visible window
+  // reloads (refreshNonce is in the page-fetch effect below), without touching scroll/selection.
+  useEffect(() => {
+    epochRef.current += 1;
+    cacheRef.current.clear();
+    inFlightRef.current.clear();
+    setVersion((v) => v + 1);
+  }, [refreshNonce]);
 
   // Resize observer keeps columns in {2,4,5} so PAGE=200 is row-aligned.
   useEffect(() => {
@@ -112,8 +121,8 @@ export function MediaCenterView() {
   useEffect(() => {
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
       if (event.type !== "updated") return;
-      const firstKey = event.query.queryKey[0];
-      if (firstKey === "media" && event.query.state.isInvalidated) {
+      const key = event.query.queryKey;
+      if (key[0] === "media" && key[1] === "preview" && event.query.state.isInvalidated) {
         setRefreshNonce((n) => n + 1);
       }
     });

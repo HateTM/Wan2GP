@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getHealth, getTelemetry } from "../api/system";
 import { GenerateView } from "../features/generate/GenerateView";
@@ -89,6 +89,7 @@ function GpuChip({ onClick }: { onClick: () => void }) {
 export function App() {
   const [current] = useHashRoute();
   const [sysPopoverOpen, setSysPopoverOpen] = useState(false);
+  const gpuChipTriggerRef = useRef<HTMLSpanElement>(null);
 
   return (
     <div className="app-root">
@@ -123,11 +124,13 @@ export function App() {
         <div className="context-actions">
           <ActiveJobsChip />
           <RuntimePill />
-          <GpuChip onClick={() => setSysPopoverOpen((v) => !v)} />
+          <span ref={gpuChipTriggerRef} style={{ display: "inline-flex" }}>
+            <GpuChip onClick={() => setSysPopoverOpen((v) => !v)} />
+          </span>
         </div>
       </div>
 
-      {sysPopoverOpen ? <SystemPopover onClose={() => setSysPopoverOpen(false)} /> : null}
+      {sysPopoverOpen ? <SystemPopover onClose={() => setSysPopoverOpen(false)} triggerRef={gpuChipTriggerRef} /> : null}
 
       <main className="main-content" style={{ paddingBottom: 48 }}>
         <Suspense fallback={<section className="card"><p className="muted">Loading workspace…</p></section>}>

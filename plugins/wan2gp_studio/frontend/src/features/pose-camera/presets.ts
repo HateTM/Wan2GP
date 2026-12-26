@@ -23,14 +23,14 @@ export function clampFov(value: unknown): number {
 const vec = (v: Vec3): Vec3 => [Math.round(v[0] * 1000) / 1000, Math.round(v[1] * 1000) / 1000, Math.round(v[2] * 1000) / 1000];
 
 export const CAMERA_PRESETS: ReadonlyArray<{ id: string; label: string; state: CameraState }> = [
-  { id: "front", label: "Фронт", state: { position: [0, 1.05, 3.8], target: [0, 0.98, 0], fov: 40 } },
-  { id: "profileR", label: "Профиль R (справа)", state: { position: [3.8, 1.05, 0], target: [0, 0.98, 0], fov: 40 } },
-  { id: "profileL", label: "Профиль L (слева)", state: { position: [-3.8, 1.05, 0], target: [0, 0.98, 0], fov: 40 } },
-  { id: "threeQuarter", label: "Три четверти", state: { position: [2.5, 1.35, 2.8], target: [0, 0.98, 0], fov: 40 } },
-  { id: "top", label: "Сверху", state: { position: [0.01, 4.4, 1.4], target: [0, 0.85, 0], fov: 42 } },
-  { id: "bottom", label: "Снизу", state: { position: [0.01, 0.22, 3.4], target: [0, 1.05, 0], fov: 44 } },
-  { id: "closeUp", label: "Крупный план (голова и плечи)", state: { position: [0.28, 1.62, 1.25], target: [0, 1.56, 0], fov: 38 } },
-  { id: "fullBody", label: "Полный рост", state: { position: [0, 1.0, 4.3], target: [0, 0.92, 0], fov: 40 } },
+  { id: "front", label: "Front", state: { position: [0, 1.05, 3.8], target: [0, 0.98, 0], fov: 40 } },
+  { id: "profileR", label: "Profile R (right)", state: { position: [3.8, 1.05, 0], target: [0, 0.98, 0], fov: 40 } },
+  { id: "profileL", label: "Profile L (left)", state: { position: [-3.8, 1.05, 0], target: [0, 0.98, 0], fov: 40 } },
+  { id: "threeQuarter", label: "Three-quarter", state: { position: [2.5, 1.35, 2.8], target: [0, 0.98, 0], fov: 40 } },
+  { id: "top", label: "Top", state: { position: [0.01, 4.4, 1.4], target: [0, 0.85, 0], fov: 42 } },
+  { id: "bottom", label: "Bottom", state: { position: [0.01, 0.22, 3.4], target: [0, 1.05, 0], fov: 44 } },
+  { id: "closeUp", label: "Close-up (head and shoulders)", state: { position: [0.28, 1.62, 1.25], target: [0, 1.56, 0], fov: 38 } },
+  { id: "fullBody", label: "Full body", state: { position: [0, 1.0, 4.3], target: [0, 0.92, 0], fov: 40 } },
 ];
 
 export function cameraPresetState(id: string): CameraState | null {

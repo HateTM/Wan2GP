@@ -102,12 +102,21 @@ export function createGraphStore() {
 
     applyNodesChanges: (changes) => {
       if (!changes.length) return;
-      set((s) => ({ nodes: applyNodeChanges(changes, s.nodes), dirty: true }));
+      // Selection and dimension-only measurements do not change the graph document.
+      const marksDirty = changes.some((c) => c.type !== "select" && c.type !== "dimensions");
+      set((s) => {
+        const nextNodes = applyNodeChanges(changes, s.nodes);
+        return marksDirty ? { nodes: nextNodes, dirty: true } : { nodes: nextNodes };
+      });
     },
 
     applyEdgesChanges: (changes) => {
       if (!changes.length) return;
-      set((s) => ({ edges: applyEdgeChanges(changes, s.edges), dirty: true }));
+      const marksDirty = changes.some((c) => c.type !== "select");
+      set((s) => {
+        const nextEdges = applyEdgeChanges(changes, s.edges);
+        return marksDirty ? { edges: nextEdges, dirty: true } : { edges: nextEdges };
+      });
     },
 
     addEdge: (edge) => {

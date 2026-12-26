@@ -130,10 +130,10 @@ export interface PosePreset {
 }
 
 export const POSE_PRESETS: readonly PosePreset[] = [
-  { id: "stand", label: "Стойка (нейтральная)", joints: {}, cameraId: "front" },
+  { id: "stand", label: "Neutral stand", joints: {}, cameraId: "front" },
   {
     id: "tpose",
-    label: "T-поза",
+    label: "T-pose",
     joints: {
       shoulderL: { x: 0, y: 0, z: 86 },
       shoulderR: { x: 0, y: 0, z: -86 },
@@ -142,7 +142,7 @@ export const POSE_PRESETS: readonly PosePreset[] = [
   },
   {
     id: "sitting",
-    label: "Сидя",
+    label: "Sitting",
     joints: {
       hipL: { x: -85, y: 0, z: 0 },
       hipR: { x: -85, y: 0, z: 0 },
@@ -158,7 +158,7 @@ export const POSE_PRESETS: readonly PosePreset[] = [
   },
   {
     id: "stride",
-    label: "Шаг",
+    label: "Stride",
     joints: {
       hipL: { x: -32, y: 0, z: 4 },
       hipR: { x: 26, y: 0, z: -4 },
@@ -174,7 +174,7 @@ export const POSE_PRESETS: readonly PosePreset[] = [
   },
   {
     id: "raised-arm",
-    label: "Поднятая рука",
+    label: "Raised arm",
     joints: {
       shoulderL: { x: 0, y: 0, z: 150 },
       elbowL: { x: -30, y: 0, z: 0 },

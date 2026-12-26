@@ -103,6 +103,44 @@ describe("jobsManager subscriptions", () => {
     expect(state.toasts.some((toast) => toast.kind === "error" && toast.message.includes("CUDA out of memory"))).toBe(true);
   });
 
+  it("cleans up an active job when SSE gives up, fetches a final snapshot and allows resubscribing", async () => {
+    let fetchCalls = 0;
+    const ctx = setup(async (id) => {
+      fetchCalls += 1;
+      return { id, status: "completed", progress: 100, generated_files: ["/out.png"], errors: [], created_at: 1 };
+    });
+    cleanup = () => { ctx.manager.stopAll(); ctx.dispose(); };
+    ctx.manager.startTracked("jg", "model_g");
+    expect(ctx.manager.isSubscribed("jg")).toBe(true);
+    expect(ctx.store.getState().jobs.jg.message || "").not.toBe("Event stream disconnected");
+
+    ctx.calls[0].options.onGiveUp?.();
+    expect(ctx.manager.isSubscribed("jg")).toBe(false);
+    expect(ctx.manager.activeSubscriptionCount()).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetchCalls).toBe(1);
+    expect(ctx.store.getState().jobs.jg.status).toBe("completed");
+    expect(ctx.store.getState().toasts).toHaveLength(1);
+
+    // A fresh start() works again because the active record was removed.
+    ctx.manager.start("jg");
+    expect(ctx.manager.isSubscribed("jg")).toBe(true);
+    expect(ctx.calls.length).toBe(2);
+  });
+
+  it("gives up cleanly when the fallback snapshot fetch fails too", async () => {
+    const ctx = setup(async () => { throw new Error("offline"); });
+    cleanup = () => { ctx.manager.stopAll(); ctx.dispose(); };
+    ctx.manager.startTracked("jg2", "model_g");
+    ctx.calls[0].options.onMessage({ id: 1, data: { kind: "progress", data: { progress: 10, phase: "run", status: "running" } } });
+    ctx.calls[0].options.onGiveUp?.();
+    expect(ctx.manager.isSubscribed("jg2")).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ctx.store.getState().jobs.jg2.message).toBe("Event stream disconnected");
+    ctx.manager.start("jg2");
+    expect(ctx.manager.isSubscribed("jg2")).toBe(true);
+  });
+
   it("stop() closes once and ignores late frames; multiple jobs are isolated", () => {
     const ctx = setup();
     cleanup = () => { ctx.manager.stopAll(); ctx.dispose(); };

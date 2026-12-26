@@ -89,10 +89,12 @@ describe("connectSse", () => {
     expect(FakeEventSource.instances).toHaveLength(1);
   });
 
-  it("stops reconnecting after maxReconnectAttempts", () => {
+  it("stops reconnecting after maxReconnectAttempts and notifies onGiveUp once", () => {
+    const onGiveUp = vi.fn();
+    const onEnd = vi.fn();
     connectSseWithFactory(
       "jobs/j2/events",
-      { onMessage: () => undefined, reconnectMs: 100, maxReconnectAttempts: 3 },
+      { onMessage: () => undefined, reconnectMs: 100, maxReconnectAttempts: 3, onGiveUp, onEnd },
       (url) => new FakeEventSource(url),
     );
     // Initial + up to 3 reconnect attempts that all immediately fail with no message in between
@@ -101,8 +103,10 @@ describe("connectSse", () => {
       latest.onerror?.(new Event("error"));
       vi.advanceTimersByTime(60000);
     }
-    // 1 initial open + 3 reconnect opens
+    // 1 initial open + 3 reconnect opens; give-up is reported once, without pretending it was a clean end.
     expect(FakeEventSource.instances.length).toBe(4);
+    expect(onGiveUp).toHaveBeenCalledTimes(1);
+    expect(onEnd).not.toHaveBeenCalled();
   });
 });
 

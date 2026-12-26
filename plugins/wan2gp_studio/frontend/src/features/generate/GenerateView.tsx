@@ -154,12 +154,7 @@ export function GenerateView() {
 
   const handleSelectModel = (modelType: string) => {
     if (modelType === selectedModel) return;
-    try {
-      localStorage.setItem(MODEL_STORAGE_KEY, modelType);
-    } catch {
-      // Ignore storage quota / privacy errors; model switch still works.
-    }
-    setSelectedModel(modelType);
+    setSelectedModel(modelType); // generateUiStore.setSelectedModel persists studio.generate.modelType
   };
 
   // Consume media sent from Media Center / Lightbox into attachment slots.

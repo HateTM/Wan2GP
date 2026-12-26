@@ -9,6 +9,8 @@ export interface SseOptions {
   onMessage: (event: SseMessage) => void;
   onEnd?: () => void;
   onError?: (err: Event) => void;
+  /** Called once when maxReconnectAttempts is exhausted and the stream gives up permanently. */
+  onGiveUp?: () => void;
   initialCursor?: number;
   reconnectMs?: number;
   maxReconnectAttempts?: number;
@@ -53,6 +55,7 @@ export function connectSseWithFactory(
     if (closed || timer !== null) return;
     if (attempts >= maxAttempts) {
       closed = true;
+      opts.onGiveUp?.();
       return;
     }
     attempts += 1;

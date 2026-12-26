@@ -364,24 +364,14 @@ export function ParameterForm({
           (param) => parameterStatus(settings, defaults, param, statusOpts) === "modified",
         );
         return (
-          <details className="pf-group" key={group.id} open data-group={group.id}>
-            <summary className="pf-group-summary">
-              <span className="pf-group-title">{group.label}</span>
-              <span className="pf-group-hint">{group.hint}</span>
-              {groupModified ? <span className="pf-badge pf-badge-modified">Modified</span> : null}
-              <button
-                type="button"
-                className="pf-reset-group"
-                data-action="reset-group"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onResetGroup(group.id);
-                }}
-              >
-                Reset group
-              </button>
-            </summary>
+          <ParameterGroupSection
+            key={group.id}
+            groupId={group.id}
+            label={group.label}
+            hint={group.hint}
+            modified={groupModified}
+            onReset={() => onResetGroup(group.id)}
+          >
             <div className="pf-grid">
               {group.params.map((descriptor) => {
                 const value = getParameterValue(settings, defaults, descriptor);
@@ -399,9 +389,50 @@ export function ParameterForm({
                 );
               })}
             </div>
-          </details>
+          </ParameterGroupSection>
         );
       })}
     </div>
+  );
+}
+
+/** Controlled details element: starts open, but user collapses survive parent re-renders. */
+function ParameterGroupSection({
+  groupId,
+  label,
+  hint,
+  modified,
+  onReset,
+  children,
+}: {
+  groupId: string;
+  label: string;
+  hint?: string;
+  modified: boolean;
+  onReset: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+  return (
+    <details className="pf-group" open={open} data-group={groupId} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="pf-group-summary">
+        <span className="pf-group-title">{label}</span>
+        <span className="pf-group-hint">{hint}</span>
+        {modified ? <span className="pf-badge pf-badge-modified">Modified</span> : null}
+        <button
+          type="button"
+          className="pf-reset-group"
+          data-action="reset-group"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onReset();
+          }}
+        >
+          Reset group
+        </button>
+      </summary>
+      {children}
+    </details>
   );
 }

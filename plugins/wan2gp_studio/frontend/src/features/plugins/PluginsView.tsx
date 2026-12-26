@@ -116,16 +116,16 @@ export function PluginsView() {
             data-testid="plugins-refresh"
             onClick={() => void handleRefresh()}
           >
-            Проверить обновления
+            Check for updates
           </button>
         </div>
 
         <div style={{ marginTop: 12 }} data-testid="plugin-scan-status" data-scanning={String(scanning)}>
           {scanning && !gaveUp ? (
-            <span className="vw-badge vw-badge-warn">Сканирование идёт в фоне…</span>
+            <span className="vw-badge vw-badge-warn">Remote scan in progress…</span>
           ) : gaveUp ? (
             <span className="vw-badge vw-badge-warn" data-testid="plugin-scan-timeout">
-              Результат появится позже — обновите вручную
+              Results will arrive later — refresh manually
             </span>
           ) : (
             <span className="muted" style={{ fontSize: 12 }}>Last remote check: {lastFinished}</span>

@@ -210,7 +210,7 @@ def test_queue_and_media_center_stage4_e2e(qm_server_url, qm_browser, tmp_path):
         page.get_by_test_id("mc-refresh").click()
         expect(page.locator('.mc-card', has_text="upload_stage4").first).to_be_visible(timeout=10000)
 
-        # 3. Lightbox opens with large image, SendTo creates handoff link, "В Generate" inserts path.
+        # 3. Lightbox opens with large image, SendTo creates handoff link, "Send to Generate" inserts path.
         page.locator(".mc-card", has_text="upload_stage4").first.click()
         lightbox = page.get_by_test_id("media-lightbox")
         expect(lightbox).to_be_visible(timeout=10000)

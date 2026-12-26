@@ -238,12 +238,12 @@ export function PoseCameraModal({
                 />
               </Canvas>
             </Suspense>
-            <div className="pose-viewport-hint muted">ЛКМ — поворот камеры · колесо — зум · ПКМ — панорама</div>
+            <div className="pose-viewport-hint muted">LMB — orbit camera · wheel — zoom · RMB — pan</div>
           </div>
 
           <aside className="pose-controls">
             <section className="pose-section">
-              <h4>Тип карты</h4>
+              <h4>Map type</h4>
               <div className="pose-kind-grid" role="group" aria-label="Map kind">
                 {(Object.keys(MAP_KIND_LABELS) as MapKind[]).map((kind) => (
                   <button
@@ -265,7 +265,7 @@ export function PoseCameraModal({
             </section>
 
             <section className="pose-section">
-              <h4>Применить как</h4>
+              <h4>Apply as</h4>
               {targets.length ? (
                 <>
                   <select
@@ -285,14 +285,14 @@ export function PoseCameraModal({
                   ) : null}
                 </>
               ) : (
-                <p className="error-text" data-testid="pose-no-targets">Эта модель не объявляет входов изображения, куда можно подать карту позы.</p>
+                <p className="error-text" data-testid="pose-no-targets">This model declares no image input that can take a pose map.</p>
               )}
             </section>
 
             <section className="pose-section">
               <div className="pose-row-between">
-                <h4>Пресеты позы</h4>
-                <button type="button" className="btn btn-xs btn-quiet" onClick={() => setJoints(normalizeJoints(DEFAULT_JOINTS))} data-testid="pose-reset-all">Сбросить позу</button>
+                <h4>Pose presets</h4>
+                <button type="button" className="btn btn-xs btn-quiet" onClick={() => setJoints(normalizeJoints(DEFAULT_JOINTS))} data-testid="pose-reset-all">Reset pose</button>
               </div>
               <div className="pose-preset-grid">
                 {POSE_PRESETS.map((preset) => (
@@ -316,7 +316,7 @@ export function PoseCameraModal({
             </section>
 
             <section className="pose-section">
-              <h4>Камера</h4>
+              <h4>Camera</h4>
               <div className="pose-preset-grid">
                 {CAMERA_PRESETS.map((preset) => (
                   <button
@@ -357,20 +357,20 @@ export function PoseCameraModal({
                     setCameraState(fitCameraToRig(joints, aspect, effectiveCameraSnapshot()));
                   }}
                 >
-                  Вписать манекен в кадр
+                  Fit mannequin in frame
                 </button>
               </div>
             </section>
 
             <section className="pose-section">
               <div className="pose-row-between">
-                <h4>Сустав</h4>
+                <h4>Joint</h4>
                 <button
                   type="button"
                   className="btn btn-xs btn-quiet"
                   onClick={() => setJoints((prev) => ({ ...prev, [selectedDef.key]: clampJointRotation(selectedDef.key, { x: 0, y: 0, z: 0 }) }))}
                 >
-                  Обнулить
+                  Reset
                 </button>
               </div>
               <select
@@ -412,7 +412,7 @@ export function PoseCameraModal({
             {busy ? `Rendering / uploading${progress !== null ? ` · ${progress}%` : "…"}` : `Palette: ${POSE_PALETTE_BY_KIND[mapKind]}`}
           </span>
           <div className="pose-footer-buttons">
-            <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy} data-testid="pose-cancel">Отмена</button>
+            <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy} data-testid="pose-cancel">Cancel</button>
             <button
               type="button"
               className="btn btn-primary"
@@ -420,7 +420,7 @@ export function PoseCameraModal({
               onClick={() => { void handleApply(); }}
               data-testid="pose-apply"
             >
-              {busy ? "Применение…" : "Применить"}
+              {busy ? "Applying…" : "Apply"}
             </button>
           </div>
         </footer>
@@ -432,13 +432,13 @@ export function PoseCameraModal({
 function kindConventionText(kind: MapKind): string {
   switch (kind) {
     case "pose":
-      return "Цветной скелет на чёрном фоне, палитра OpenPose COCO (palette: openpose-coco).";
+      return "Colored skeleton on a black background, OpenPose COCO palette (palette: openpose-coco).";
     case "depth":
-      return "Карта глубины: белое = ближе к камере, чёрное = дальше (фон чёрный).";
+      return "Depth map: white = closer to the camera, black = farther (black background).";
     case "silhouette":
-      return "Бинарный белый силуэт манекена на чёрном фоне без внутренних деталей.";
+      return "Binary white mannequin silhouette on a black background with no internal detail.";
     default:
-      return "Цветной манекен в студийном свете (shaded preview) — удобно как стартовый кадр image_start.";
+      return "Shaded mannequin in studio light (shaded preview) — useful as a starting frame for image_start.";
   }
 }
 

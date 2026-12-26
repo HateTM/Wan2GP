@@ -346,6 +346,22 @@ def test_workflow_editor_stage5b_end_to_end(graph_server_url, graph_browser):
             ],
             "links": [],
         }
+        # Dirty canvas guard: dismissing the confirm keeps the current graph; accepting discards it.
+        expect(page.locator(".react-flow__node").first).to_be_visible()
+        before_guard_count = page.locator(".react-flow__node").count()
+        dialogs = []
+
+        def _dismiss_guard(dialog):
+            dialogs.append(dialog.message)
+            dialog.dismiss()
+
+        page.on("dialog", _dismiss_guard)
+        page.get_by_role("button", name="New", exact=True).click()
+        expect(page.locator(".react-flow__node")).to_have_count(before_guard_count)
+        assert dialogs and "unsaved changes" in dialogs[-1]
+        page.remove_listener("dialog", _dismiss_guard)
+
+        page.on("dialog", lambda dialog: dialog.accept())
         page.get_by_test_id("workflow-import-input").set_input_files({
             "name": "mixed-comfy.json",
             "mimeType": "application/json",

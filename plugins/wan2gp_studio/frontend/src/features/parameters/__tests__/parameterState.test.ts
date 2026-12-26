@@ -155,6 +155,16 @@ describe("presets and job payload", () => {
     expect(settings.unknown_keep).toBe(true);
   });
 
+  it("applyPresetSettings keeps user edits when the preset equals defaults (empty diff)", () => {
+    const { defaults, schema } = makeFixture();
+    const before = { ...defaults, guidance_scale: 11, prompt: "user prompt" };
+    const preset = { guidance_scale: defaults.guidance_scale, prompt: defaults.prompt };
+    const { settings, changedKeys } = applyPresetSettings(before, preset, defaults, schema);
+    expect(changedKeys).toEqual([]);
+    expect(settings.guidance_scale).toBe(11);
+    expect(settings.prompt).toBe("user prompt");
+  });
+
   it("prepareJobSettings sets model_type, cleans empty image_refs and keeps studio_pose_camera", () => {
     const original = {
       guidance_scale: 6,

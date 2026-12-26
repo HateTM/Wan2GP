@@ -55,6 +55,10 @@ export function uploadMediaFile(
   if (file.size > MAX_UPLOAD_BYTES) {
     return Promise.reject(new Error(`File is larger than 512 MiB (${file.size} bytes)`));
   }
+  if (signal?.aborted) {
+    // Pre-aborted signal: xhr.abort() before send() fires no abort event per spec.
+    return Promise.reject(new DOMException("Upload aborted", "AbortError"));
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const base = document
@@ -77,10 +81,6 @@ export function uploadMediaFile(
     xhr.onerror = () => reject(new Error("Upload failed (network error)"));
     xhr.onabort = () => reject(new DOMException("Upload aborted", "AbortError"));
     if (signal) {
-      if (signal.aborted) {
-        xhr.abort();
-        return;
-      }
       signal.addEventListener("abort", () => xhr.abort(), { once: true });
     }
     const form = new FormData();

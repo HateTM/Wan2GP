@@ -208,7 +208,7 @@ export function QueueView() {
                 </button>
                 {task.has_graph ? (
                   <button type="button" className="btn btn-xs btn-quiet" onClick={() => { void handleShowGraph(task); }} data-action="task-show-graph">
-                    Показать граф в Workflow
+                    Show graph in Workflow
                   </button>
                 ) : null}
               </div>

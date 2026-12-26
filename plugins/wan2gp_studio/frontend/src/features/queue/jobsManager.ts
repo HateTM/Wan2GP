@@ -295,6 +295,24 @@ export function createJobSubscriptionManager(deps: SubscriptionDeps) {
           patchJob(jobId, { message: "Reconnecting to job events…" });
         }
       },
+      onGiveUp: () => {
+        if (active.get(jobId) !== track) return;
+        cleanup(jobId, true);
+        // Reconnect attempts exhausted: drop from active (so start() can resubscribe)
+        // and try one direct snapshot fetch so the card does not hang forever.
+        if (!track.settled && !flag.done) {
+          deps.fetchJob(jobId)
+            .then((snapshot) => {
+              const updated = applySnapshot(snapshot);
+              if (TERMINAL_STATUSES.has(updated.status)) notifyTerminal(updated, flag);
+              else patchJob(jobId, { message: "Event stream disconnected" });
+            })
+            .catch(() => {
+              flag.done = true;
+              patchJob(jobId, { message: "Event stream disconnected" });
+            });
+        }
+      },
     });
   };
 

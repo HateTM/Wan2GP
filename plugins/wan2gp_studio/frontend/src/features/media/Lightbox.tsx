@@ -138,10 +138,10 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
                   </select>
                 ) : null}
                 <button type="button" className="btn btn-primary btn-sm" disabled={!item?.path} onClick={sendToGenerate} data-testid="lightbox-to-generate">
-                  В Generate
+                  Send to Generate
                 </button>
                 <button type="button" className="btn btn-quiet btn-sm" disabled={!item?.path} onClick={sendToWorkflow} data-testid="lightbox-to-workflow">
-                  В Workflow
+                  Send to Workflow
                 </button>
               </div>
             </section>

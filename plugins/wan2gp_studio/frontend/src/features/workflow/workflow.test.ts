@@ -61,6 +61,28 @@ describe("React Flow IR adapter", () => {
     expect(back.graph_settings).toEqual({ unload_models: true });
   });
 
+  it("marks dirty only for structural node/edge changes, not selection or dimensions", () => {
+    const store = createGraphStore();
+    store.getState().setGraph(sampleGraph, portsResolver);
+    expect(store.getState().dirty).toBe(false);
+
+    store.getState().applyNodesChanges([
+      { type: "select", id: "p1", selected: true },
+      { type: "dimensions", id: "g1", dimensions: { width: 238, height: 140 } },
+    ]);
+    expect(store.getState().dirty).toBe(false);
+
+    store.getState().applyEdgesChanges([{ type: "select", id: "e1", selected: true }]);
+    expect(store.getState().dirty).toBe(false);
+
+    store.getState().applyNodesChanges([{ type: "position", id: "p1", position: { x: 120, y: 210 } }]);
+    expect(store.getState().dirty).toBe(true);
+
+    store.getState().setDirty(false);
+    store.getState().applyEdgesChanges([{ type: "remove", id: "e1" }]);
+    expect(store.getState().dirty).toBe(true);
+  });
+
   it("keeps untouched node object references when updating one node status", () => {
     const store = createGraphStore();
     store.getState().setGraph(sampleGraph, portsResolver);

@@ -220,7 +220,8 @@ export function applyPresetSettings(
     const descriptor = schema.byKey[key];
     return !valuesEqual(preset[key], defaults?.[key], descriptor?.step);
   });
-  const keysToApply = diffKeys.length ? diffKeys : Object.keys(preset);
+  // Only overrides relative to defaults are applied; a preset equal to defaults keeps user edits.
+  const keysToApply = diffKeys;
   const next: Record<string, unknown> = { ...currentSettings };
   for (const key of keysToApply) {
     if (NON_PARAMETER_KEYS[key] && key !== "custom_settings") continue;

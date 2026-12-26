@@ -22,7 +22,7 @@ describe("mediaRoles size and MIME/extension rules", () => {
     expect(validateMediaFile(exact, "image").ok).toBe(true);
   });
 
-  it("classifies .gif via MIME first and treats bare .gif as an image", () => {
+  it("classifies .gif as image like the server, even with a video MIME type", () => {
     const imageGif = { name: "anim.gif", type: "image/gif", size: 1024 };
     expect(kindOfMedia(imageGif)).toBe("image");
     expect(validateMediaFile(imageGif, "image").ok).toBe(true);
@@ -37,9 +37,9 @@ describe("mediaRoles size and MIME/extension rules", () => {
     expect(kindOfMedia(octetGif)).toBe("image");
 
     const videoGif = { name: "clip.gif", type: "video/gif", size: 50 };
-    expect(kindOfMedia(videoGif)).toBe("video");
-    expect(validateMediaFile(videoGif, "video").ok).toBe(true);
-    expect(validateMediaFile(videoGif, "image").ok).toBe(false);
+    expect(kindOfMedia(videoGif)).toBe("image");
+    expect(validateMediaFile(videoGif, "image").ok).toBe(true);
+    expect(validateMediaFile(videoGif, "video").ok).toBe(false);
   });
 
   it("uses MIME before extension and extension fallback for empty MIME", () => {

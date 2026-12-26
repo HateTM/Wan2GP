@@ -36,6 +36,7 @@ export class UploadQueue {
   private activeIds = new Set<string>();
   private listeners = new Set<() => void>();
   private dirtyBatch = false;
+  private disposed = false;
   private options: UploadQueueOptions;
   readonly concurrency: number;
 
@@ -68,6 +69,7 @@ export class UploadQueue {
   }
 
   enqueue(files: FileList | File[]): UploadItem[] {
+    if (this.disposed) return [];
     const list = Array.from(files);
     const added: UploadItem[] = [];
     for (const file of list) {
@@ -105,6 +107,7 @@ export class UploadQueue {
   }
 
   retry(id: string): void {
+    if (this.disposed) return;
     const item = this.items.find((i) => i.id === id);
     if (!item || (item.status !== "error" && item.status !== "cancelled")) return;
     const check = validateMediaFile(item.file, this.options.expectedKind ?? "any");
@@ -127,13 +130,20 @@ export class UploadQueue {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const controller of this.controllers.values()) controller.abort();
     this.controllers.clear();
+    this.items = this.items.map((item) =>
+      item.status === "pending" ? { ...item, status: "cancelled" as const } : item,
+    );
+    this.emit();
     this.listeners.clear();
   }
 
   private pump(): void {
-    while (this.activeIds.size < this.concurrency) {
+    if (this.disposed) return;
+    while (!this.disposed && this.activeIds.size < this.concurrency) {
       const next = this.items.find((item) => item.status === "pending");
       if (!next) break;
       const id = next.id;
@@ -168,6 +178,7 @@ export class UploadQueue {
         .finally(() => {
           this.activeIds.delete(id);
           this.controllers.delete(id);
+          if (this.disposed) return;
           this.checkDrain();
           this.pump();
         });

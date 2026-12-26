@@ -102,6 +102,38 @@ describe("UploadQueue", () => {
     expect(queue.getSnapshot().find((i) => i.id === cancelledItem!.id)?.status).toBe("done");
   });
 
+  it("dispose() aborts active uploads, cancels pending ones and never pumps again", async () => {
+    let calls = 0;
+    let aborted = 0;
+    const gate = deferred<{ item: Record<string, unknown> }>();
+    const queue = new UploadQueue({
+      concurrency: 1,
+      executor: (_file, _onProgress, signal) => {
+        calls += 1;
+        signal.addEventListener("abort", () => {
+          aborted += 1;
+          gate.reject(new DOMException("aborted", "AbortError"));
+        }, { once: true });
+        return gate.promise;
+      },
+    });
+
+    const added = queue.enqueue([makeFile("a.png"), makeFile("b.png"), makeFile("c.png")]);
+    expect(calls).toBe(1);
+    queue.dispose();
+    expect(aborted).toBe(1);
+    const snapshot = queue.getSnapshot();
+    expect(snapshot.find((i) => i.id === added[1].id)?.status).toBe("cancelled");
+    expect(snapshot.find((i) => i.id === added[2].id)?.status).toBe("cancelled");
+
+    await new Promise((r) => setTimeout(r, 10));
+    expect(calls).toBe(1); // pump() from the settled promise must not start queued files
+    expect(queue.enqueue([makeFile("d.png")])).toEqual([]);
+    queue.retry(added[1].id);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(calls).toBe(1);
+  });
+
   it("rejects files larger than 536870912 bytes before any network call", () => {
     let calls = 0;
     const queue = new UploadQueue({

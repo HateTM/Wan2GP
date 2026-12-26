@@ -135,6 +135,10 @@ function WorkflowWorkspace() {
 
   useEffect(() => {
     if (!pendingGraph) return;
+    if (graphStore.getState().dirty && !window.confirm("The current workflow has unsaved changes. Discard them?")) {
+      clearPendingLoad();
+      return;
+    }
     const graph = pendingGraph as unknown as GraphIR;
     graphStore.getState().setGraph(graph, portsResolver, null);
     clearPendingLoad();
@@ -261,9 +265,15 @@ function WorkflowWorkspace() {
     }
   };
 
+  const confirmDiscardChanges = useCallback(() => {
+    if (!graphStore.getState().dirty) return true;
+    return window.confirm("The current workflow has unsaved changes. Discard them?");
+  }, []);
+
   const handleOpenWorkflow = async (slug: string) => {
     try {
       const saved = await loadGraphWorkflow(slug);
+      if (!confirmDiscardChanges()) return;
       graphStore.getState().setGraph(saved.graph, portsResolver, saved.slug);
       setValidation(null);
       setImportReport(null);
@@ -276,7 +286,11 @@ function WorkflowWorkspace() {
   const handleDeleteWorkflow = async (slug: string) => {
     try {
       await deleteGraphWorkflow(slug);
-      if (graphStore.getState().currentSlug === slug) graphStore.getState().setCurrentSlug(null);
+      if (graphStore.getState().currentSlug === slug) {
+        // The graph stays on the canvas as an unsaved copy; keep dirty so Export/Save stay honest.
+        graphStore.getState().setCurrentSlug(null);
+        graphStore.getState().setDirty(true);
+      }
       await queryClient.invalidateQueries({ queryKey: ["graph", "workflows"] });
     } catch (err) {
       jobsStore.getState().pushToast("error", `Delete failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -284,6 +298,7 @@ function WorkflowWorkspace() {
   };
 
   const handleLoadTemplate = (template: GraphTemplateEntry) => {
+    if (!confirmDiscardChanges()) return;
     setTemplatesOpen(false);
     graphStore.getState().setGraph(template.graph, portsResolver, null);
     setValidation(null);
@@ -296,6 +311,7 @@ function WorkflowWorkspace() {
       const text = await file.text();
       const payload = JSON.parse(text) as unknown;
       const result = await importGraph(payload, file.name.replace(/\.json$/i, ""));
+      if (!confirmDiscardChanges()) return;
       graphStore.getState().setGraph(result.graph, portsResolver, null);
       setImportReport(result.report || { node_count: result.graph.nodes.length });
       setValidation(null);
@@ -430,6 +446,7 @@ function WorkflowWorkspace() {
           onSave={() => void handleSave()}
           onSaveAsCopy={() => void handleSaveAsCopy()}
           onNew={() => {
+            if (!confirmDiscardChanges()) return;
             graphStore.getState().setGraph(EMPTY_GRAPH, portsResolver, null);
             setValidation(null);
             setImportReport(null);

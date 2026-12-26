@@ -33,16 +33,24 @@ export function useRunStream(runId: string | null): void {
     let closedByUs = false;
     let closeStream: (() => void) | null = null;
     let finalFetched = false;
+    let finalRetries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const syncFinal = () => {
       if (disposed || finalFetched) return;
       finalFetched = true;
       void getGraphRun(runId)
         .then((snapshot) => {
+          finalRetries = 0;
           if (!disposed) applyRunSnapshot(snapshot);
         })
         .catch(() => {
           finalFetched = false;
+          // Retry a transient fetch failure with backoff (up to 3 attempts) while mounted.
+          if (!disposed && finalRetries < 3) {
+            finalRetries += 1;
+            retryTimer = setTimeout(syncFinal, 1000 * Math.pow(2, finalRetries - 1));
+          }
         });
     };
 
@@ -98,12 +106,16 @@ export function useRunStream(runId: string | null): void {
       onEnd: () => {
         if (!disposed) syncFinal();
       },
+      onGiveUp: () => {
+        if (!disposed) syncFinal();
+      },
       });
     }
 
     return () => {
       disposed = true;
       closedByUs = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
       closeStream?.();
     };
   }, [runId]);

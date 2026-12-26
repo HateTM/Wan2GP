@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Sparkline, useLiveTelemetry, useTelemetryHistory } from "./telemetryLive";
 
-export function SystemPopover({ onClose }: { onClose: () => void }) {
+export function SystemPopover({ onClose, triggerRef }: {
+  onClose: () => void;
+  /** The trigger element (GPU chip): clicks on it are handled by its own toggle, not outside-close. */
+  triggerRef?: { current: HTMLElement | null };
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const query = useLiveTelemetry();
   const history = useTelemetryHistory();
@@ -13,7 +17,9 @@ export function SystemPopover({ onClose }: { onClose: () => void }) {
       if (e.key === "Escape") onClose();
     };
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      const target = e.target as Node;
+      if (triggerRef?.current?.contains(target)) return;
+      if (ref.current && !ref.current.contains(target)) onClose();
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onDown);
@@ -21,7 +27,7 @@ export function SystemPopover({ onClose }: { onClose: () => void }) {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onDown);
     };
-  }, [onClose]);
+  }, [onClose, triggerRef]);
 
   return (
     <div className="vw-popover" ref={ref} role="dialog" aria-label="System telemetry" data-testid="system-popover">

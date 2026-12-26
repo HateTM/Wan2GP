@@ -303,7 +303,7 @@ export function explodeFlowMacro(
       if (!entry) continue;
       const newSource = idMap.get(entry.source.node);
       if (newSource) {
-        pushEdge({ ...e, source: newSource, target: e.target, targetHandle: e.targetHandle });
+        pushEdge({ ...e, source: newSource, sourceHandle: entry.source.port, target: e.target, targetHandle: e.targetHandle });
       }
     } else {
       nextEdges.push(e);

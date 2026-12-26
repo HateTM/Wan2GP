@@ -177,7 +177,11 @@ export function PostprocessEditor({ node, catalog, nodes, edges, onUpdate }: Pos
 
       {pickerFor ? (
         <MediaPickerDialog
-          kind="audio"
+          kind={
+            pickerFor.media_type === "image" || pickerFor.media_type === "video" || pickerFor.media_type === "audio"
+              ? pickerFor.media_type
+              : "any"
+          }
           onSelect={(items: PickedMedia[]) => {
             const first = items[0];
             if (first) setParameter(pickerFor, first.path);
@@ -296,7 +300,7 @@ function ParameterControl({ node, parameter, value, suppliedByInput, onChange, o
   } else if (parameter.media_type) {
     body = (
       <div className="pf-number-row" style={{ gap: 6 }}>
-        <input type="text" id={id} className="pf-text" data-testid={testId} placeholder="Audio file" value={asText}
+        <input type="text" id={id} className="pf-text" data-testid={testId} placeholder={`${parameter.media_type || "media"} file`} value={asText}
           onChange={(event) => onChange(parameter, event.target.value)} />
         <button type="button" className="btn btn-quiet btn-sm" onClick={onPick}>Choose…</button>
       </div>
