@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Thumbnail } from "./Thumbnail";
 import { listMedia } from "../../api/media";
@@ -13,10 +13,10 @@ import {
 import { useMediaUiStore } from "./mediaUiStore";
 import { UploadCenter } from "./UploadCenter";
 import { jobsStore } from "../queue/jobsManager";
+import { formatApiError, formatBytes, formatCount, kindLabel } from "../../utils/format";
 import "./media.css";
 
 const ROW_HEIGHT = 236;
-const MAX_SELECTION = 1000;
 
 export function MediaCenterView() {
   const queryClient = useQueryClient();
@@ -30,7 +30,6 @@ export function MediaCenterView() {
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(700);
   const [columns, setColumns] = useState(5);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const cacheRef = useRef<PageWindowCache<MediaCard>>(new PageWindowCache<MediaCard>(PAGE, MAX_WINDOW_PAGES));
   const inFlightRef = useRef<Set<number>>(new Set());
@@ -43,19 +42,18 @@ export function MediaCenterView() {
     return () => window.clearTimeout(timer);
   }, [searchInput]);
 
-  // Reset cache on filter changes (scroll position and selection belong to a filter view).
+  // Reset cache on filter changes (scroll position belongs to a filter view).
   useEffect(() => {
     epochRef.current += 1;
     cacheRef.current.clear();
     inFlightRef.current.clear();
     setTotal(null);
-    setSelected(new Set());
     setScrollTop(0);
     scrollRef.current?.scrollTo({ top: 0 });
   }, [kind, sort, q]);
 
   // Soft refresh on background media invalidations: drop cached pages so the visible window
-  // reloads (refreshNonce is in the page-fetch effect below), without touching scroll/selection.
+  // reloads (refreshNonce is in the page-fetch effect below), without touching scroll.
   useEffect(() => {
     epochRef.current += 1;
     cacheRef.current.clear();
@@ -109,7 +107,7 @@ export function MediaCenterView() {
         .catch((err) => {
           inFlightRef.current.delete(pageIndex);
           if (epochRef.current === epoch) {
-            jobsStore.getState().pushToast("error", `Media load failed: ${err instanceof Error ? err.message : String(err)}`);
+            jobsStore.getState().pushToast("error", formatApiError(err, "Could not load media."));
           }
         });
     }
@@ -128,21 +126,6 @@ export function MediaCenterView() {
     });
     return unsubscribe;
   }, [queryClient]);
-
-  const toggleSelect = useCallback((id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else {
-        if (next.size >= MAX_SELECTION) {
-          jobsStore.getState().pushToast("error", `Selection is capped at ${MAX_SELECTION} items`);
-          return prev;
-        }
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
 
   const openLightbox = useMediaUiStore((s) => s.openLightbox);
 
@@ -165,7 +148,11 @@ export function MediaCenterView() {
         <div>
           <h2>Media Center</h2>
           <p className="muted">
-            {total === null ? "Loading library…" : total > 0 ? `${total} matching files. Open a result to reuse it in Generate or Workflow.` : null}
+            {total === null
+              ? "Loading media…"
+              : total > 0
+                ? `${formatCount(total, "file")} in your library. Open one to reuse it in Generate or Workflow.`
+                : ""}
           </p>
         </div>
         <div className="mc-head-actions">
@@ -206,12 +193,6 @@ export function MediaCenterView() {
             data-testid="mc-search"
           />
         </div>
-        {selected.size > 0 && (
-          <div className="mc-selection-info">
-              <span data-testid="mc-selected-count">Selected {selected.size} / {MAX_SELECTION}</span>
-              <button type="button" className="btn btn-xs btn-quiet" onClick={() => setSelected(new Set())}>Clear selection</button>
-          </div>
-        )}
       </div>
 
       <div className="mc-scroll card" ref={scrollRef} onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)} data-testid="mc-scroll">
@@ -237,24 +218,20 @@ export function MediaCenterView() {
                 </div>
               );
             }
-            const isSelected = selected.has(item.id);
             return (
               <div key={item.id} className="mc-cell" style={style}>
                 <div
-                  className={`mc-card${isSelected ? " selected" : ""}`}
+                  className="mc-card"
                   data-testid="mc-card"
                   data-media-id={item.id}
                 >
-                  <label className="mc-check">
-                    <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(item.id)} aria-label={`Select ${item.name}`} />
-                  </label>
                   <button type="button" className="mc-open" aria-label={`Open ${item.name}`} onClick={() => openLightbox(item.id)} />
                   <div className="mc-thumb">
                     <Thumbnail id={item.id} />
-                    <span className="mc-kind-tag">{item.kind}</span>
+                    <span className="mc-kind-tag">{kindLabel(item.kind)}</span>
                   </div>
                   <div className="mc-card-name" title={item.name}>{item.name}</div>
-                  <div className="mc-card-sub muted">{((item.size ?? 0) / 1024).toFixed(0)} KiB</div>
+                  <div className="mc-card-sub muted">{formatBytes(item.size ?? 0)}</div>
                 </div>
               </div>
             );

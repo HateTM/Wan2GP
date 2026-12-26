@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { formatCount } from "../../utils/format";
 
 export interface PromptCardProps {
   promptRef?: RefObject<HTMLTextAreaElement | null>;
@@ -102,7 +103,7 @@ export function PromptCard({
       <details className="negative-details" open={negativeOpen} onToggle={(event) => setNegativeOpen(event.currentTarget.open)}>
         <summary>
           <span>Negative prompt</span>
-          <small className="muted">{negativePrompt.trim() ? `${negativePrompt.length} chars` : "empty"}</small>
+          <small className="muted">{negativePrompt.trim() ? formatCount(negativePrompt.length, "character") : "empty"}</small>
         </summary>
         <textarea
           className="pf-textarea negative-textarea"

@@ -1,4 +1,5 @@
 import type { GraphImportReport, GraphIR, GraphValidationResult } from "../../api/graphs";
+import { formatCount } from "../../utils/format";
 import { basename } from "./workflowUtils";
 
 type UnsupportedNodeList = NonNullable<GraphIR["unsupported"]>["nodes"];
@@ -17,10 +18,10 @@ export function ValidationReportBox({
     <div className="wf-report-box" data-testid="workflow-validation-report" data-ok={String(validation.ok)}>
       <strong>
         {!validation.ok
-          ? `Validation failed (${validation.errors.length})`
-          : empty ? "Empty draft. Add a node or choose a template to run." : "Validation OK"}
+          ? `Validation failed (${formatCount(validation.errors.length, "issue")})`
+          : empty ? "Empty draft. Add a node or choose a template to run." : "Validation passed"}
       </strong>
-      {validation.warnings.length ? <div className="muted">Warnings: {validation.warnings.length}</div> : null}
+      {validation.warnings.length ? <div className="muted">{formatCount(validation.warnings.length, "warning")}</div> : null}
       {validation.errors.length ? (
         <ul>
           {validation.errors.map((message, i) => (
@@ -54,26 +55,26 @@ export function ImportReportBox({
   return (
     <div className="wf-report-box" data-testid="workflow-import-report">
       <strong>
-        Import report: {report.node_count ?? nodeCount} node(s), {report.edge_count ?? edgeCount} edge(s)
+        Imported {formatCount(report.node_count ?? nodeCount, "node")} and {formatCount(report.edge_count ?? edgeCount, "connection")}
         {report.partial ? " (partial)" : ""}
-        {report.migrated ? " (migrated legacy)" : ""}
-        {report.lossless_preserved ? " · lossless preserved" : ""}
+        {report.migrated ? " (converted from legacy)" : ""}
+        {report.lossless_preserved ? " · ComfyUI export stays lossless" : ""}
       </strong>
       {report.mapped_nodes?.length ? (
         <div className="muted">
-          Mapped {report.mapped_nodes.length} ComfyUI node(s) to Studio IR
+          Mapped {formatCount(report.mapped_nodes.length, "ComfyUI node")}
         </div>
       ) : null}
       {report.unsupported_nodes?.length ? (
         <ul>
           {report.unsupported_nodes.map((u, i) => (
             <li key={i} data-testid="import-unsupported-item">
-              {u.class_type || u.type || "unknown"}: {u.reason || "unsupported"}
+              {u.class_type || u.type || "unknown"}: {u.reason || "not supported"}
             </li>
           ))}
         </ul>
       ) : (
-        <div className="muted">No unsupported nodes skipped</div>
+        <div className="muted">No nodes were skipped.</div>
       )}
       {report.validation_errors?.length ? (
         <ul>
@@ -99,8 +100,8 @@ export function UnsupportedNodesPanel({
   return (
     <div className="wf-report-box" data-testid="workflow-unsupported-panel">
       <strong>
-        Preserved unsupported ComfyUI nodes: {nodes.length}
-        {edgeCount > 0 ? ` (${edgeCount} preserved link(s))` : ""}
+        Kept {formatCount(nodes.length, "unsupported ComfyUI node")}
+        {edgeCount > 0 ? ` and ${formatCount(edgeCount, "connection")}` : ""}
       </strong>
       <ul>
         {nodes.map((u) => (
@@ -111,12 +112,13 @@ export function UnsupportedNodesPanel({
           >
             <span>
               <strong>{u.class_type}</strong>
-              {u.title && u.title !== u.class_type ? ` (${u.title})` : ""}: {u.reason || "preserved for lossless export"}
+              {u.title && u.title !== u.class_type ? ` (${u.title})` : ""}: {u.reason || "kept so ComfyUI export stays lossless"}
             </span>
             <button
               type="button"
               className="btn btn-quiet btn-sm"
               title="Remove preserved unsupported node"
+              aria-label={`Remove ${u.class_type}`}
               data-remove-unsupported={u.id}
               onClick={() => onRemove(u.id)}
             >
@@ -146,6 +148,9 @@ export function RunStatusCard({
   runErrors: string[];
   runPartial: boolean;
 }) {
+  const statusText = runStatus
+    ? runStatus.charAt(0).toUpperCase() + runStatus.slice(1).replace(/_/g, " ")
+    : "Idle";
   return (
     <div
       className="card"
@@ -155,9 +160,9 @@ export function RunStatusCard({
       data-run-id={activeRunId || ""}
     >
       <div className="stat-row" style={{ justifyContent: "space-between" }}>
-        <strong>{runStatus || "Idle"}</strong>
-        {runPartial ? <span className="chip" data-testid="run-partial-badge">partial</span> : null}
-        {activeRunId ? <span className="muted" style={{ fontSize: 11 }}>{Math.round(runProgress)}%</span> : null}
+        <strong>{statusText}</strong>
+        {runPartial ? <span className="chip" data-testid="run-partial-badge">Partial output</span> : null}
+        {activeRunId ? <span className="muted" style={{ fontSize: 11.5 }}>{Math.round(runProgress)}%</span> : null}
       </div>
       {runMessage ? <p className="muted" style={{ margin: "4px 0", fontSize: 12 }}>{runMessage}</p> : null}
       {runOutputs.length ? (
@@ -167,10 +172,10 @@ export function RunStatusCard({
           ))}
         </div>
       ) : (
-        <div className="muted" style={{ fontSize: 11 }}>No output files yet</div>
+        <div className="muted" style={{ fontSize: 11.5 }}>No output files yet</div>
       )}
       {runErrors.length ? (
-        <ul className="error-text" style={{ marginTop: 6, fontSize: 11 }}>
+        <ul className="error-text" role="alert" style={{ marginTop: 6, fontSize: 11.5 }}>
           {runErrors.map((e, i) => <li key={i}>{e}</li>)}
         </ul>
       ) : null}

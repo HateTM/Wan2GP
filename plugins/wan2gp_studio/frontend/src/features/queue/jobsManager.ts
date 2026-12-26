@@ -39,19 +39,33 @@ export interface JobsStoreShape {
   toasts: AppToast[];
   pushToast: (kind: AppToast["kind"], message: string) => void;
   dismissToast: (id: string) => void;
+  pauseToast: (id: string) => void;
+  resumeToast: (id: string) => void;
   upsertJob: (job: TrackedJob) => void;
   removeJob: (id: string) => void;
 }
 
+interface ToastTimer {
+  handle: ReturnType<typeof setTimeout> | null;
+  remaining: number;
+  startedAt: number;
+}
+
 export function createJobsStore(toastTimeoutMs = 6500): { store: StoreApi<JobsStoreShape>; dispose: () => void } {
-  const timers = new Map<string, ReturnType<typeof setTimeout>>();
+  const timers = new Map<string, ToastTimer>();
   let toastSeq = 0;
   const clearToastTimer = (id: string) => {
-    const timer = timers.get(id);
-    if (timer !== undefined) {
-      clearTimeout(timer);
+    const entry = timers.get(id);
+    if (!entry) return;
+    if (entry.handle !== null) clearTimeout(entry.handle);
+    timers.delete(id);
+  };
+  const scheduleToast = (id: string, delay: number, onDone: () => void) => {
+    const handle = setTimeout(() => {
       timers.delete(id);
-    }
+      onDone();
+    }, delay);
+    timers.set(id, { handle, remaining: delay, startedAt: Date.now() });
   };
 
   const store = createStore<JobsStoreShape>((set, get) => ({
@@ -68,17 +82,26 @@ export function createJobsStore(toastTimeoutMs = 6500): { store: StoreApi<JobsSt
       toastSeq += 1;
       const id = `toast-${Date.now()}-${toastSeq}`;
       set((state) => ({ toasts: [...state.toasts.slice(-4), { id, kind, message, createdAt: Date.now() }] }));
-      if (toastTimeoutMs > 0) {
-        const timer = setTimeout(() => {
-          timers.delete(id);
-          get().dismissToast(id);
-        }, toastTimeoutMs);
-        timers.set(id, timer);
+      // Errors stay until dismissed so a failure is not missed.
+      if (toastTimeoutMs > 0 && kind !== "error") {
+        scheduleToast(id, toastTimeoutMs, () => get().dismissToast(id));
       }
     },
     dismissToast: (id) => {
       clearToastTimer(id);
       set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }));
+    },
+    pauseToast: (id) => {
+      const entry = timers.get(id);
+      if (!entry || entry.handle === null) return;
+      clearTimeout(entry.handle);
+      const elapsed = Date.now() - entry.startedAt;
+      timers.set(id, { handle: null, remaining: Math.max(0, entry.remaining - elapsed), startedAt: 0 });
+    },
+    resumeToast: (id) => {
+      const entry = timers.get(id);
+      if (!entry || entry.handle !== null) return;
+      scheduleToast(id, entry.remaining, () => get().dismissToast(id));
     },
     upsertJob: (job) => {
       set((state) => {

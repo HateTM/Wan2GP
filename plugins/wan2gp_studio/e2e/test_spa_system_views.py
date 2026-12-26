@@ -116,7 +116,7 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         expect(page.get_by_test_id("models-view")).to_be_visible(timeout=15000)
         expect(page.locator("[data-testid='models-list'] .vw-list-item")).to_have_count(2, timeout=15000)
         page.locator(f'[data-model-type="{MODEL_QWEN}"]').click()
-        expect(page.get_by_test_id("model-availability-badge")).to_contain_text("available")
+        expect(page.get_by_test_id("model-availability-badge")).to_contain_text("Files ready")
         expect(page.get_by_test_id("model-presets")).to_be_visible()
 
         page.get_by_test_id("model-use-workflow").click()

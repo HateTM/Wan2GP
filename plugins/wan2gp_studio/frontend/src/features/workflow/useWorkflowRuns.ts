@@ -13,6 +13,7 @@ import {
 } from "../../api/graphs";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
+import { formatApiError, formatCount } from "../../utils/format";
 import { reactFlowToIr } from "./reactFlowAdapter";
 import { isRunTerminal } from "./useRunStream";
 import { cacheCheckKey, cachedNodeIds } from "./workflowCache";
@@ -20,7 +21,7 @@ import { cacheCheckKey, cachedNodeIds } from "./workflowCache";
 const CACHE_CHECK_KEY = ["graph", "cache-check"] as const;
 
 function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return formatApiError(error, "The request failed.");
 }
 
 function nodeTitle(nodeId: string): string {
@@ -128,33 +129,33 @@ export function useWorkflowRuns({ onValidated }: { onValidated: (result: GraphVa
         const check = await validateGraph(ir);
         onValidated(check);
         if (!check.ok) {
-          toast("error", `Graph has ${check.errors.length} validation error(s)`);
+          toast("error", `Workflow validation found ${formatCount(check.errors.length, "issue")}`);
           return;
         }
       }
       const started = await startGraphRun(ir, [], { reuseCached, upTo: upTo ?? null });
       beginRun(started, upTo ? `Running up to ${nodeTitle(upTo)}…` : undefined);
-    }, upTo ? "Run up to node failed to start" : "Run failed to start");
+    }, upTo ? "Could not start the run up to this node" : "Could not start the workflow run");
 
   const cancel = () =>
     guarded(async () => {
       if (!activeRunId) return;
       await cancelGraphRun(activeRunId);
       toast("info", "Cancellation requested");
-    }, "Cancel failed");
+    }, "Could not cancel the run");
 
   const repeat = () =>
     guarded(async () => {
       if (!activeRunId) return;
       beginRun(await repeatGraphRun(activeRunId));
-    }, "Repeat failed to start");
+    }, "Could not run the workflow again");
 
   const retry = () =>
     guarded(async () => {
       if (!activeRunId) return;
       const started = await retryGraphRun(activeRunId, { graph: graphStore.getState().toIr(), reuseCached });
       beginRun(started, started.retry_from ? `Retrying from ${nodeTitle(started.retry_from)}…` : "Retrying…");
-    }, "Retry failed to start");
+    }, "Could not retry the workflow");
 
   return { busy, runActive, retryable, run, cancel, repeat, retry };
 }

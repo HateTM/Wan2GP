@@ -1,23 +1,32 @@
 import { useEffect, useState } from "react";
 
+export type RouteGroup = "create" | "library" | "manage" | "system";
+
 export interface RouteDef {
   key: string;
   hash: string;
   label: string;
-  group: string;
+  group: RouteGroup;
   stage: number; // stage in which the full view is delivered
 }
 
 export const ROUTES: RouteDef[] = [
-  { key: "dashboard", hash: "#/dashboard", label: "Dashboard", group: "Workspace", stage: 1 },
-  { key: "generate", hash: "#/generate", label: "Generate", group: "Workspace", stage: 2 },
-  { key: "workflow", hash: "#/workflow", label: "Workflow", group: "Workspace", stage: 5 },
-  { key: "gallery", hash: "#/gallery", label: "Media Center", group: "Library", stage: 4 },
-  { key: "queue", hash: "#/queue", label: "Queue", group: "Library", stage: 4 },
-  { key: "models", hash: "#/models", label: "Models", group: "Manage", stage: 6 },
-  { key: "resources", hash: "#/resources", label: "Resource Center", group: "System", stage: 6 },
-  { key: "plugins", hash: "#/plugins", label: "Plugins", group: "System", stage: 6 },
-  { key: "settings", hash: "#/settings", label: "Settings", group: "System", stage: 6 },
+  { key: "generate", hash: "#/generate", label: "Generate", group: "create", stage: 2 },
+  { key: "workflow", hash: "#/workflow", label: "Workflow", group: "create", stage: 5 },
+  { key: "gallery", hash: "#/gallery", label: "Media Center", group: "library", stage: 4 },
+  { key: "queue", hash: "#/queue", label: "Queue", group: "library", stage: 4 },
+  { key: "models", hash: "#/models", label: "Models", group: "manage", stage: 6 },
+  { key: "dashboard", hash: "#/dashboard", label: "Dashboard", group: "system", stage: 1 },
+  { key: "resources", hash: "#/resources", label: "Resource Center", group: "system", stage: 6 },
+  { key: "plugins", hash: "#/plugins", label: "Plugins", group: "system", stage: 6 },
+  { key: "settings", hash: "#/settings", label: "Settings", group: "system", stage: 6 },
+];
+
+export const ROUTE_GROUPS: Array<{ id: RouteGroup; label: string }> = [
+  { id: "create", label: "Create" },
+  { id: "library", label: "Library" },
+  { id: "manage", label: "Manage" },
+  { id: "system", label: "System" },
 ];
 
 export const DEFAULT_ROUTE = ROUTES[0];

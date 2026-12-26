@@ -10,7 +10,7 @@ for _p in (TESTS_DIR,):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url  # noqa: E402, F401 - pytest fixtures
+from test_spa_workflow import MODEL_QWEN, graph_browser, graph_server_url, open_workflow_more  # noqa: E402, F401 - pytest fixtures
 
 
 def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_url, graph_browser):  # noqa: F811 - pytest fixtures
@@ -34,12 +34,13 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(page.get_by_test_id("workflow-empty-state")).to_be_visible(timeout=15000)
         expect(page.locator(".react-flow__minimap")).to_have_count(0)
         expect(page.get_by_test_id("workflow-import-btn")).to_be_hidden()
-        page.get_by_text("File actions", exact=True).click()
+        page.get_by_test_id("workflow-more").locator("summary").click()
         expect(page.get_by_test_id("workflow-import-btn")).to_be_visible()
-        page.get_by_text("File actions", exact=True).click()
+        page.get_by_test_id("workflow-more").locator("summary").click()
         expect(page.locator(".react-flow__node")).to_have_count(0)
         run_button = page.get_by_test_id("workflow-run")
         expect(run_button).to_be_disabled()
+        open_workflow_more(page)
         expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
         expect(page.get_by_test_id("workflow-save")).to_be_enabled()
         page.get_by_test_id("workflow-validate").click()
@@ -125,6 +126,7 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(not_ready).to_have_attribute("title", "No installed audio generation model (ACE-Step)")
         page.locator('[data-template-id="t2i-text-config"].wf-template-btn').click()
         expect(page.locator('.react-flow__node[data-id="prompt1"] .wf-node')).to_be_visible()
+        open_workflow_more(page)
         expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
 
         assert page_errors == [], f"Page errors: {page_errors}"

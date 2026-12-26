@@ -7,7 +7,17 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: var(--text);
 }
+
+dialog.pose-modal-backdrop:not([open]) { display: none; }
+dialog.pose-modal-backdrop::backdrop { background: transparent; }
 
 .pose-modal {
   width: min(1180px, 100%);
@@ -59,7 +69,7 @@
   position: absolute;
   left: 10px;
   bottom: 8px;
-  font-size: 11px;
+  font-size: 11.5px;
   pointer-events: none;
   background: rgba(12, 16, 24, 0.62);
   padding: 3px 8px;
@@ -77,6 +87,35 @@
   max-height: calc(100vh - 190px);
 }
 
+.pose-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pose-tab {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: 600 12px var(--font-ui);
+  color: var(--muted, #8d96a8);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pose-tab:hover { color: var(--text, #e7ecf5); }
+.pose-tab.is-active { background: rgba(108, 156, 255, 0.2); color: #dce7ff; }
+
+.pose-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .pose-section {
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 8px;
@@ -86,7 +125,7 @@
 .pose-section h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.86; }
 .pose-kind-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .pose-preset-grid { display: flex; flex-wrap: wrap; gap: 5px; }
-.pose-note { font-size: 11px; line-height: 1.4; margin: 6px 0 0; }
+.pose-note { font-size: 11.5px; line-height: 1.4; margin: 6px 0 0; }
 .pose-control-explain { border-left: 2px solid rgba(255, 196, 86, 0.5); padding-left: 7px; }
 .pose-row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pose-row-between h4 { margin-bottom: 0; }
@@ -101,7 +140,7 @@
 
 .pose-slider-row label { min-width: 112px; font-variant-numeric: tabular-nums; }
 .pose-slider-row input[type="range"] { flex: 1; min-width: 0; }
-.pose-limit { font-size: 10px; white-space: nowrap; }
+.pose-limit { font-size: 11.5px; white-space: nowrap; }
 .pose-fit-row { margin-top: 8px; }
 
 .pose-modal-footer {

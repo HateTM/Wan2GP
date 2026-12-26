@@ -24,8 +24,8 @@
 .queue-open:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -3px; }
 .queue-task-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .queue-task-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
-.queue-task-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: inherit; opacity: 0.85; }
-.queue-task-error { margin: 0; font-size: 11px; }
+.queue-task-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; color: inherit; opacity: 0.85; }
+.queue-task-error { margin: 0; font-size: 11.5px; }
 .queue-task-actions { display: flex; flex-direction: column; align-items: stretch; gap: 5px; }
 
 @media (max-width: 900px) {

@@ -327,6 +327,7 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         # Form settings were not touched by the rejected JSON.
         expect(page.locator('[data-field="qwen21_kv_cache"] select')).to_have_value("INT8")
         page.get_by_test_id("reload-json").click()
+        page.get_by_role("dialog").get_by_role("button", name="Discard edits").click()
         expect(page.get_by_test_id("json-error")).not_to_be_visible()
 
         # Valid JSON carrying unknown keys + studio_pose_camera.
@@ -339,7 +340,7 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         page.get_by_test_id("apply-json").click()
         expect(page.locator('[data-unsupported="foreign_custom_key"]')).to_be_visible()
         expect(page.locator('[data-unsupported="foreign_custom_key"] .pf-badge')).to_have_text("Not supported")
-        expect(page.get_by_test_id("json-unknown-count")).to_contain_text("2 key(s) outside")
+        expect(page.get_by_test_id("json-unknown-count")).to_contain_text("2 keys outside")
 
         # Preset applies only changed keys and offers Undo.
         page.get_by_test_id("preset-select").select_option("preset:test_speed")
@@ -354,6 +355,9 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         page.get_by_test_id("model-search").fill("wan_fake")
         page.locator(f'[data-model="{MODEL_VIDEO}"]').click()
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_VIDEO, timeout=10000)
+        expand_groups = page.get_by_role("button", name="Expand groups")
+        if expand_groups.count():
+            expand_groups.click()
         expect(page.locator('[data-field="video_length"]')).to_be_visible()
         expect(page.locator('[data-field="force_fps"]')).to_be_visible()
         expect(page.locator('[data-unsupported="foreign_custom_key"]')).to_be_visible()
@@ -379,11 +383,11 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         assert current_json()["foreign_custom_key"] == "keep-me"
 
         before_reset = current_json()
-        page.get_by_test_id("run-menu-toggle").click()
-        page.get_by_role("button", name="Reset to defaults", exact=True).click()
+        reset_all = page.locator(".inspector-footer").get_by_role("button", name="Reset all to defaults", exact=True)
+        reset_all.click()
         page.get_by_role("button", name="Undo reset").click()
         assert current_json() == before_reset
-        page.get_by_role("button", name="Reset all to defaults").last.click()
+        reset_all.click()
         after_reset = current_json()
         assert after_reset["num_inference_steps"] == 8  # back to factory default
         assert after_reset["foreign_custom_key"] == "keep-me"
@@ -437,6 +441,7 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         expect(cancel_btn).to_be_visible(timeout=10000)
         page.wait_for_timeout(500)  # allow session_job admission on server
         cancel_btn.click()
+        page.get_by_role("dialog").get_by_role("button", name="Cancel job").click()
         expect(monitor.locator('[data-job-status="cancelled"]').first).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("active-jobs-count")).to_have_text("0")
 

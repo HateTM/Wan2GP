@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CatalogModelEntry, GraphCatalogResponse } from "../../api/graphs";
 import type { ExpectedMediaKind } from "../parameters/mediaRoles";
+import { formatApiError } from "../../utils/format";
 
 export function selectableModelsForNode(
   catalog: GraphCatalogResponse | undefined,
@@ -58,7 +59,7 @@ export function JsonParamsEditor({
           setDirty(true);
         }}
       />
-      {error ? <div className="error-text">{error}</div> : null}
+      {error ? <div className="error-text" role="alert">{error}</div> : null}
       <div className="btn-row" style={{ marginTop: 6 }}>
         <button
           type="button"
@@ -74,7 +75,7 @@ export function JsonParamsEditor({
               setDirty(false);
               onApply(parsed as Record<string, unknown>);
             } catch (err) {
-              setError(err instanceof Error ? err.message : String(err));
+              setError(formatApiError(err, "Params must be valid JSON."));
             }
           }}
         >
@@ -94,7 +95,7 @@ export function JsonParamsEditor({
           </button>
         ) : null}
       </div>
-      <span className="muted" style={{ fontSize: 10 }}>Node: {nodeId}</span>
+      <span className="muted" style={{ fontSize: 11.5 }}>Node: {nodeId}</span>
     </div>
   );
 }

@@ -1,7 +1,9 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerspectiveCamera } from "three";
 import type { ModelDetailResponse, PoseTarget } from "../../api/types";
+import { ModalDialog } from "../../components/ModalDialog";
+import { formatApiError } from "../../utils/format";
 import {
   DEFAULT_JOINTS,
   JOINT_DEF_BY_KEY,
@@ -103,6 +105,7 @@ export function PoseCameraModal({
   const [joints, setJoints] = useState<JointMap>(() => normalizeJoints(restored.joints));
   const [cameraState, setCameraState] = useState<CameraState>(() => restored.camera);
   const [selectedJoint, setSelectedJoint] = useState<string>("shoulderL");
+  const [controlTab, setControlTab] = useState<"pose" | "camera">("pose");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -123,15 +126,10 @@ export function PoseCameraModal({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
-    };
-    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
     };
-  }, [busy, onClose]);
+  }, []);
 
   const renderSize = useMemo(() => normalizeRenderSize(resolution), [resolution]);
   const selectedDef = JOINT_DEF_BY_KEY[selectedJoint] || JOINT_DEFS[0];
@@ -199,30 +197,52 @@ export function PoseCameraModal({
       onToast?.(`Pose & Camera map attached via ${selectedTarget.target_key}`);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(formatApiError(err, "Could not render the pose map."));
     } finally {
       setBusy(false);
       setProgress(null);
     }
   };
 
+  const handleCancel = () => {
+    if (!busy) onClose();
+  };
+
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: "pose" | "camera") => {
+    let next = current;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") next = current === "pose" ? "camera" : "pose";
+    else if (event.key === "Home") next = "pose";
+    else if (event.key === "End") next = "camera";
+    else return;
+    event.preventDefault();
+    setControlTab(next);
+    document.getElementById(`pose-tab-${next}`)?.focus();
+  };
+
   return (
-    <div className="pose-modal-backdrop" data-testid="pose-modal" role="dialog" aria-modal="true" aria-label="3D Pose and Camera">
+    <ModalDialog
+      className="pose-modal-backdrop"
+      ariaLabel="3D Pose and Camera"
+      testId="pose-modal"
+      onClose={handleCancel}
+      onCancel={handleCancel}
+      closeOnBackdrop={false}
+    >
       <div className="pose-modal card">
         <header className="pose-modal-head">
           <div>
             <h3>3D Pose &amp; Camera</h3>
-            <p className="muted pose-subtitle">{modelType} · WebGL mounts only while this window is open</p>
+            <p className="muted pose-subtitle">{modelType} · the 3D view runs only while this window is open</p>
           </div>
           <div className="pose-head-actions">
             <span className="chip chip-muted" data-testid="pose-export-size">{renderSize.width}×{renderSize.height}</span>
-            <button type="button" className="btn btn-xs btn-quiet" onClick={onClose} disabled={busy} aria-label="Close Pose & Camera" data-testid="pose-close">✕</button>
+            <button type="button" className="btn btn-xs btn-quiet" onClick={onClose} disabled={busy} aria-label="Close Pose & Camera" data-testid="pose-close" data-autofocus>✕</button>
           </div>
         </header>
 
         <div className="pose-modal-body">
           <div className="pose-viewport" data-testid="pose-viewport">
-            <Suspense fallback={<div className="pose-loading muted">Initializing WebGL…</div>}>
+            <Suspense fallback={<div className="pose-loading muted">Starting 3D view…</div>}>
               <Canvas
                 frameloop="demand"
                 camera={{ position: cameraState.position, fov: cameraState.fov, near: 0.05, far: 50 }}
@@ -238,34 +258,12 @@ export function PoseCameraModal({
                 />
               </Canvas>
             </Suspense>
-            <div className="pose-viewport-hint muted">LMB — orbit camera · wheel — zoom · RMB — pan</div>
+            <div className="pose-viewport-hint muted">Drag to orbit · wheel to zoom · right-drag to pan</div>
           </div>
 
-          <aside className="pose-controls">
-            <section className="pose-section">
-              <h4>Map type</h4>
-              <div className="pose-kind-grid" role="group" aria-label="Map kind">
-                {(Object.keys(MAP_KIND_LABELS) as MapKind[]).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    className={`btn btn-xs ${mapKind === kind ? "btn-primary" : "btn-quiet"}`}
-                    aria-pressed={mapKind === kind}
-                    disabled={!allowedMapKinds.includes(kind)}
-                    data-map-kind={kind}
-                    onClick={() => setMapKind(kind)}
-                  >
-                    {kind === "shaded" ? "Shaded" : kind === "pose" ? "Pose" : kind === "depth" ? "Depth" : "Silhouette"}
-                  </button>
-                ))}
-              </div>
-              <p className="muted pose-note" data-testid="pose-kind-convention">
-                {kindConventionText(mapKind)}
-              </p>
-            </section>
-
-            <section className="pose-section">
-              <h4>Apply as</h4>
+          <aside className="pose-controls" aria-label="Pose and camera controls">
+            <section className="pose-section" aria-labelledby="pose-sec-apply">
+              <h4 id="pose-sec-apply">Apply as</h4>
               {targets.length ? (
                 <>
                   <select
@@ -285,123 +283,182 @@ export function PoseCameraModal({
                   ) : null}
                 </>
               ) : (
-                <p className="error-text" data-testid="pose-no-targets">This model declares no image input that can take a pose map.</p>
+                <p className="error-text" data-testid="pose-no-targets">This model has no image input that can take a pose map.</p>
               )}
             </section>
 
-            <section className="pose-section">
-              <div className="pose-row-between">
-                <h4>Pose presets</h4>
-                <button type="button" className="btn btn-xs btn-quiet" onClick={() => setJoints(normalizeJoints(DEFAULT_JOINTS))} data-testid="pose-reset-all">Reset pose</button>
-              </div>
-              <div className="pose-preset-grid">
-                {POSE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className="btn btn-xs btn-quiet"
-                    data-pose-preset={preset.id}
-                    onClick={() => {
-                      setJoints(applyPosePreset(preset.id));
-                      if (preset.cameraId) {
-                        const presetCam = cameraPresetState(preset.cameraId);
-                        if (presetCam) setCameraState(presetCam);
-                      }
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <section className="pose-section">
-              <h4>Camera</h4>
-              <div className="pose-preset-grid">
-                {CAMERA_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className="btn btn-xs btn-quiet"
-                    data-camera-preset={preset.id}
-                    onClick={() => setCameraState(preset.state)}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-              <div className="pose-slider-row">
-                <label htmlFor="pose-fov">FOV {cameraState.fov}°</label>
-                <input
-                  id="pose-fov"
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={1}
-                  value={cameraState.fov}
-                  onChange={(event) => {
-                    const fov = Number(event.target.value);
-                    setCameraState((prev) => ({ ...prev, fov }));
-                  }}
-                  data-testid="pose-fov"
-                />
-              </div>
-              <div className="pose-fit-row">
-                <button
-                  type="button"
-                  className="btn btn-xs btn-quiet"
-                  data-testid="pose-fit-camera"
-                  onClick={() => {
-                    const canvasEl = document.querySelector<HTMLCanvasElement>(".pose-viewport canvas");
-                    const aspect = canvasEl && canvasEl.clientHeight > 0 ? canvasEl.clientWidth / canvasEl.clientHeight : 1;
-                    setCameraState(fitCameraToRig(joints, aspect, effectiveCameraSnapshot()));
-                  }}
-                >
-                  Fit mannequin in frame
-                </button>
-              </div>
-            </section>
-
-            <section className="pose-section">
-              <div className="pose-row-between">
-                <h4>Joint</h4>
-                <button
-                  type="button"
-                  className="btn btn-xs btn-quiet"
-                  onClick={() => setJoints((prev) => ({ ...prev, [selectedDef.key]: clampJointRotation(selectedDef.key, { x: 0, y: 0, z: 0 }) }))}
-                >
-                  Reset
-                </button>
-              </div>
-              <select
-                className="pf-select"
-                value={selectedDef.key}
-                onChange={(event) => setSelectedJoint(event.target.value)}
-                data-testid="pose-joint-select"
-                aria-label="Active joint"
+            <div className="pose-tabs" role="tablist" aria-label="Pose and camera panels">
+              <button
+                id="pose-tab-pose"
+                type="button"
+                role="tab"
+                aria-selected={controlTab === "pose"}
+                aria-controls="pose-panel-pose"
+                tabIndex={controlTab === "pose" ? 0 : -1}
+                className={`pose-tab${controlTab === "pose" ? " is-active" : ""}`}
+                data-testid="pose-tab-pose"
+                onClick={() => setControlTab("pose")}
+                onKeyDown={(event) => onTabKeyDown(event, "pose")}
               >
-                {JOINT_DEFS.map((def) => <option key={def.key} value={def.key}>{def.label}</option>)}
-              </select>
-              {(["x", "y", "z"] as const).map((axis) => {
-                const [min, max] = selectedDef.limits[axis];
-                return (
-                  <div className="pose-slider-row" key={axis}>
-                    <label htmlFor={`pose-axis-${axis}`}>{axis.toUpperCase()}: {activeRotation[axis]}°</label>
-                    <input
-                      id={`pose-axis-${axis}`}
-                      type="range"
-                      min={min}
-                      max={max}
-                      step={1}
-                      value={activeRotation[axis]}
-                      onChange={(event) => updateJointAxis(axis, event.target.value)}
-                      data-testid={`pose-joint-${axis}`}
-                    />
-                    <span className="muted pose-limit muted">{min}…{max}</span>
+                Pose
+              </button>
+              <button
+                id="pose-tab-camera"
+                type="button"
+                role="tab"
+                aria-selected={controlTab === "camera"}
+                aria-controls="pose-panel-camera"
+                tabIndex={controlTab === "camera" ? 0 : -1}
+                className={`pose-tab${controlTab === "camera" ? " is-active" : ""}`}
+                data-testid="pose-tab-camera"
+                onClick={() => setControlTab("camera")}
+                onKeyDown={(event) => onTabKeyDown(event, "camera")}
+              >
+                Camera
+              </button>
+            </div>
+
+            {controlTab === "pose" ? (
+              <div id="pose-panel-pose" role="tabpanel" aria-labelledby="pose-tab-pose" className="pose-tab-panel">
+                <section className="pose-section" aria-labelledby="pose-sec-kind">
+                  <h4 id="pose-sec-kind">Map type</h4>
+                  <div className="pose-kind-grid" role="group" aria-label="Map kind">
+                    {(Object.keys(MAP_KIND_LABELS) as MapKind[]).map((kind) => (
+                      <button
+                        key={kind}
+                        type="button"
+                        className={`btn btn-xs ${mapKind === kind ? "btn-primary" : "btn-quiet"}`}
+                        aria-pressed={mapKind === kind}
+                        disabled={!allowedMapKinds.includes(kind)}
+                        data-map-kind={kind}
+                        onClick={() => setMapKind(kind)}
+                      >
+                        {kind === "shaded" ? "Shaded" : kind === "pose" ? "Pose" : kind === "depth" ? "Depth" : "Silhouette"}
+                      </button>
+                    ))}
                   </div>
-                );
-              })}
-            </section>
+                  <p className="muted pose-note" data-testid="pose-kind-convention">
+                    {kindConventionText(mapKind)}
+                  </p>
+                </section>
+
+                <section className="pose-section" aria-labelledby="pose-sec-presets">
+                  <div className="pose-row-between">
+                    <h4 id="pose-sec-presets">Presets</h4>
+                    <button type="button" className="btn btn-xs btn-quiet" onClick={() => setJoints(normalizeJoints(DEFAULT_JOINTS))} data-testid="pose-reset-all">Reset pose</button>
+                  </div>
+                  <div className="pose-preset-grid">
+                    {POSE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="btn btn-xs btn-quiet"
+                        data-pose-preset={preset.id}
+                        onClick={() => {
+                          setJoints(applyPosePreset(preset.id));
+                          if (preset.cameraId) {
+                            const presetCam = cameraPresetState(preset.cameraId);
+                            if (presetCam) setCameraState(presetCam);
+                          }
+                        }}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="pose-section" aria-labelledby="pose-sec-joint">
+                  <div className="pose-row-between">
+                    <h4 id="pose-sec-joint">Joint</h4>
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-quiet"
+                      onClick={() => setJoints((prev) => ({ ...prev, [selectedDef.key]: clampJointRotation(selectedDef.key, { x: 0, y: 0, z: 0 }) }))}
+                    >
+                      Reset joint
+                    </button>
+                  </div>
+                  <select
+                    className="pf-select"
+                    value={selectedDef.key}
+                    onChange={(event) => setSelectedJoint(event.target.value)}
+                    data-testid="pose-joint-select"
+                    aria-label="Active joint"
+                  >
+                    {JOINT_DEFS.map((def) => <option key={def.key} value={def.key}>{def.label}</option>)}
+                  </select>
+                  {(["x", "y", "z"] as const).map((axis) => {
+                    const [min, max] = selectedDef.limits[axis];
+                    return (
+                      <div className="pose-slider-row" key={axis}>
+                        <label htmlFor={`pose-axis-${axis}`}>{axis.toUpperCase()}: {activeRotation[axis]}°</label>
+                        <input
+                          id={`pose-axis-${axis}`}
+                          type="range"
+                          min={min}
+                          max={max}
+                          step={1}
+                          value={activeRotation[axis]}
+                          onChange={(event) => updateJointAxis(axis, event.target.value)}
+                          data-testid={`pose-joint-${axis}`}
+                        />
+                        <span className="muted pose-limit muted">{min}…{max}</span>
+                      </div>
+                    );
+                  })}
+                </section>
+              </div>
+            ) : (
+              <div id="pose-panel-camera" role="tabpanel" aria-labelledby="pose-tab-camera" className="pose-tab-panel">
+                <section className="pose-section" aria-labelledby="pose-sec-camera">
+                  <h4 id="pose-sec-camera">Presets</h4>
+                  <div className="pose-preset-grid">
+                    {CAMERA_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="btn btn-xs btn-quiet"
+                        data-camera-preset={preset.id}
+                        onClick={() => setCameraState(preset.state)}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="pose-slider-row">
+                    <label htmlFor="pose-fov">Field of view {cameraState.fov}°</label>
+                    <input
+                      id="pose-fov"
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={1}
+                      value={cameraState.fov}
+                      onChange={(event) => {
+                        const fov = Number(event.target.value);
+                        setCameraState((prev) => ({ ...prev, fov }));
+                      }}
+                      data-testid="pose-fov"
+                    />
+                  </div>
+                  <div className="pose-fit-row">
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-quiet"
+                      data-testid="pose-fit-camera"
+                      onClick={() => {
+                        const canvasEl = document.querySelector<HTMLCanvasElement>(".pose-viewport canvas");
+                        const aspect = canvasEl && canvasEl.clientHeight > 0 ? canvasEl.clientWidth / canvasEl.clientHeight : 1;
+                        setCameraState(fitCameraToRig(joints, aspect, effectiveCameraSnapshot()));
+                      }}
+                    >
+                      Fit mannequin in frame
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
           </aside>
         </div>
 
@@ -409,7 +466,7 @@ export function PoseCameraModal({
 
         <footer className="pose-modal-footer">
           <span className="muted">
-            {busy ? `Rendering / uploading${progress !== null ? ` · ${progress}%` : "…"}` : `Palette: ${POSE_PALETTE_BY_KIND[mapKind]}`}
+            {busy ? `Rendering${progress !== null ? ` · ${progress}%` : "…"}` : `Map palette: ${POSE_PALETTE_BY_KIND[mapKind]}`}
           </span>
           <div className="pose-footer-buttons">
             <button type="button" className="btn btn-quiet" onClick={onClose} disabled={busy} data-testid="pose-cancel">Cancel</button>
@@ -420,25 +477,25 @@ export function PoseCameraModal({
               onClick={() => { void handleApply(); }}
               data-testid="pose-apply"
             >
-              {busy ? "Applying…" : "Apply"}
+              {busy ? "Applying…" : "Apply pose map"}
             </button>
           </div>
         </footer>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
 
 function kindConventionText(kind: MapKind): string {
   switch (kind) {
     case "pose":
-      return "Colored skeleton on a black background, OpenPose COCO palette (palette: openpose-coco).";
+      return "Colored skeleton on a black background, OpenPose COCO palette.";
     case "depth":
-      return "Depth map: white = closer to the camera, black = farther (black background).";
+      return "Depth map: white is closer to the camera, black is farther away.";
     case "silhouette":
-      return "Binary white mannequin silhouette on a black background with no internal detail.";
+      return "White mannequin silhouette on a black background with no internal detail.";
     default:
-      return "Shaded mannequin in studio light (shaded preview) — useful as a starting frame for image_start.";
+      return "Shaded mannequin in studio light — useful as a starting frame for image_start.";
   }
 }
 

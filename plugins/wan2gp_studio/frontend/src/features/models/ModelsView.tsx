@@ -6,17 +6,28 @@ import type { GraphCatalogResponse, GraphIRPort } from "../../api/graphs";
 import { generateUiStore } from "../generate/generateUiStore";
 import { graphStore } from "../workflow/graphStore";
 import { jobsStore } from "../queue/jobsManager";
+import { formatApiError, formatCount, kindLabel } from "../../utils/format";
 import "../views.css";
 
-function availabilityBadge(m: ModelMetadataRecord): { label: string; cls: string } {
+const AVAILABILITY_TEXT: Record<string, string> = {
+  available: "Files ready",
+  partial: "Partially downloaded",
+  missing: "Files missing",
+  unknown: "Availability unknown",
+};
+
+function availabilityBadge(m: ModelMetadataRecord): { label: string; cls: string; status: string } {
   const a = m.availability;
+  let status = "unknown";
   if (a && typeof a === "object" && "status" in a) {
-    const status = String((a as Record<string, unknown>).status || "unknown");
-    const cls = status === "available" ? "vw-badge-ok" : status === "partial" ? "vw-badge-warn" : "vw-badge-err";
-    return { label: status, cls };
+    status = String((a as Record<string, unknown>).status || "unknown");
+  } else if (typeof a === "boolean") {
+    status = a ? "available" : "missing";
+  } else if (typeof a === "string" && a) {
+    status = a;
   }
-  if (typeof a === "boolean") return { label: a ? "available" : "missing", cls: a ? "vw-badge-ok" : "vw-badge-err" };
-  return { label: "status n/a", cls: "vw-muted-badge" };
+  const cls = status === "available" ? "vw-badge-ok" : status === "partial" ? "vw-badge-warn" : status === "unknown" ? "vw-muted-badge" : "vw-badge-err";
+  return { label: AVAILABILITY_TEXT[status] || "Availability unknown", cls, status };
 }
 
 function mainOutputKind(m: ModelMetadataRecord | undefined): string {
@@ -25,6 +36,25 @@ function mainOutputKind(m: ModelMetadataRecord | undefined): string {
   if (outs.includes("video")) return "video";
   if (outs.includes("audio")) return "audio";
   return "image";
+}
+
+function describeLora(lora: unknown): { name: string; meta?: string } {
+  if (typeof lora === "string") {
+    const name = lora.split(/[\\/]/).pop() || lora;
+    return { name, meta: name !== lora ? lora : undefined };
+  }
+  if (lora && typeof lora === "object") {
+    const rec = lora as Record<string, unknown>;
+    const pathValue = [rec.path, rec.file, rec.filename, rec.name].find((v): v is string => typeof v === "string" && v.length > 0);
+    const rawName = [rec.name, rec.label, rec.title, rec.id].find((v): v is string => typeof v === "string" && v.length > 0);
+    const name = rawName || (pathValue ? pathValue.split(/[\\/]/).pop() || pathValue : "") || "LoRA";
+    const metaParts = [rec.type, rec.license, rec.strength ?? rec.weight]
+      .filter((v) => typeof v === "string" || typeof v === "number")
+      .map(String);
+    if (pathValue && pathValue !== name) metaParts.push(pathValue);
+    return { name, meta: metaParts.length ? metaParts.join(" · ") : undefined };
+  }
+  return { name: String(lora) };
 }
 
 export function ModelsView() {
@@ -79,6 +109,11 @@ export function ModelsView() {
     window.location.hash = "#/generate";
   };
 
+  const applyPresetInGenerate = (modelType: string, presetId: string) => {
+    generateUiStore.getState().setPendingPresetId(presetId);
+    openInGenerate(modelType);
+  };
+
   const useInWorkflow = (model: ModelMetadataRecord) => {
     const modelType = String(model.model_type || "");
     if (!modelType) return;
@@ -107,16 +142,23 @@ export function ModelsView() {
       },
     ]);
     store.setSelectedNode(id);
-    jobsStore.getState().pushToast("success", `Added ${nodeType} node for ${modelType} to Workflow`);
+    jobsStore.getState().pushToast("success", `Added a ${kindLabel(kind)} node for ${modelType} to Workflow.`);
     window.location.hash = "#/workflow";
   };
 
   const presets = detail?.presets?.settings || [];
   const loras = detail?.loras && Array.isArray(detail.loras.loras) ? (detail.loras.loras as unknown[]) : [];
-  const detailAvailability = detail?.metadata?.availability as Record<string, unknown> | boolean | undefined;
+  const detailAvailability = detail?.metadata?.availability;
 
   return (
     <div className="page-stack" data-testid="models-view">
+      <div className="gen-page-head">
+        <div>
+          <h2>Models</h2>
+          <p className="muted">Browse installed models, check file readiness, preview presets and start Generate or a Workflow.</p>
+        </div>
+      </div>
+
       <div className="vw-toolbar">
         <input
           className="input vw-search"
@@ -141,7 +183,7 @@ export function ModelsView() {
         </select>
         <label className="checkbox-label" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
           <input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} />
-          Only available
+          Only ready models
         </label>
         <button
           type="button"
@@ -159,7 +201,7 @@ export function ModelsView() {
       <div className="vw-grid-2">
         <section className="card" style={{ padding: 12 }}>
           {listQuery.isLoading ? <p className="muted">Loading model catalog…</p> : null}
-          {listQuery.error ? <p className="error-text">Catalog failed: {String(listQuery.error)}</p> : null}
+          {listQuery.error ? <p className="error-text" role="alert">{formatApiError(listQuery.error, "Could not load the model catalog.")}</p> : null}
           <div className="vw-list" data-testid="models-list">
             {filtered.map((m) => {
               const badge = availabilityBadge(m);
@@ -190,17 +232,21 @@ export function ModelsView() {
           ) : detailQuery.isLoading ? (
             <p className="muted">Loading model details…</p>
           ) : detailQuery.error ? (
-            <p className="error-text">Failed to load model: {String(detailQuery.error)}</p>
+            <p className="error-text" role="alert">{formatApiError(detailQuery.error, "Could not load model details.")}</p>
           ) : detail ? (
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
                 <div>
-                  <h2 style={{ marginBottom: 4 }}>{detail.metadata?.name || selectedModel}</h2>
+                  <h3 style={{ marginBottom: 4 }}>{detail.metadata?.name || selectedModel}</h3>
                   <code className="muted">{selectedModel}</code>
                 </div>
                 {(() => {
                   const b = availabilityBadge({ availability: detailAvailability });
-                  return <span className={`vw-badge ${b.cls}`} data-testid="model-availability-badge">{b.label}</span>;
+                  return (
+                    <span className={`vw-badge ${b.cls}`} data-testid="model-availability-badge" data-status={b.status}>
+                      {b.label}
+                    </span>
+                  );
                 })()}
               </div>
 
@@ -208,17 +254,13 @@ export function ModelsView() {
                 <dt>Family</dt>
                 <dd>{detail.metadata?.family_label || detail.metadata?.family || "—"}</dd>
                 <dt>Main output</dt>
-                <dd>{mainOutputKind(detail.metadata)}</dd>
-                <dt>Files status</dt>
-                <dd>
-                  {detailAvailability && typeof detailAvailability === "object"
-                    ? `${String(detailAvailability.status ?? "unknown")} (available=${String(detailAvailability.available)})`
-                    : String(detailAvailability ?? "unknown")}
-                </dd>
+                <dd>{kindLabel(mainOutputKind(detail.metadata))}</dd>
+                <dt>Files readiness</dt>
+                <dd>{availabilityBadge({ availability: detailAvailability }).label}</dd>
                 <dt>Resolution choices</dt>
-                <dd>{detail.resolution_choices?.length ?? 0} option(s)</dd>
+                <dd>{formatCount(detail.resolution_choices?.length ?? 0, "option")}</dd>
                 <dt>Native settings</dt>
-                <dd>{detail.native_settings?.length ?? 0} parameter(s)</dd>
+                <dd>{formatCount(detail.native_settings?.length ?? 0, "parameter")}</dd>
               </dl>
 
               <div className="vw-btn-row">
@@ -243,35 +285,53 @@ export function ModelsView() {
                 </button>
               </div>
 
-              <div className="wf-section-title" style={{ marginTop: 18 }}>Presets ({presets.length})</div>
+              <div className="wf-section-title" style={{ marginTop: 18 }}>
+                Presets ({formatCount(presets.length, "preset")}) · apply in Generate
+              </div>
               {presets.length ? (
                 <div className="pill-list" data-testid="model-presets">
-                  {presets.slice(0, 40).map((p, i) => (
-                    <span key={String(p.id || i)} className="chip" title={String(p.id || "")}>
-                      {String(p.name || p.id || "preset")}
-                    </span>
-                  ))}
+                  {presets.slice(0, 40).map((p, i) => {
+                    const name = String(p.name || p.id || "preset");
+                    const presetId = String(p.id || "");
+                    return (
+                      <button
+                        key={presetId || i}
+                        type="button"
+                        className="chip chip-action"
+                        title={presetId ? `Open in Generate and apply preset "${name}"` : name}
+                        disabled={!presetId}
+                        onClick={() => applyPresetInGenerate(selectedModel, presetId)}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="muted" style={{ fontSize: 12 }} data-testid="model-presets">No presets reported for this model.</p>
               )}
 
               <div className="wf-section-title" style={{ marginTop: 16 }}>
-                LoRA inventory ({detail.loras?.supported ? loras.length : "not supported"})
+                LoRA inventory ({detail.loras?.supported ? formatCount(loras.length, "LoRA") : "not supported"})
               </div>
               {loras.length ? (
                 <div className="vw-list" style={{ maxHeight: 220 }} data-testid="model-loras">
                   {loras.slice(0, 50).map((lora, i) => {
-                    const label = typeof lora === "string" ? lora : JSON.stringify(lora);
-                    return <div key={`${label}-${i}`} className="vw-list-item-sub" style={{ padding: "4px 0" }}>{label}</div>;
+                    const info = describeLora(lora);
+                    return (
+                      <div key={`${info.name}-${i}`} className="vw-list-item-sub" style={{ padding: "4px 0" }} title={info.meta || info.name}>
+                        <strong>{info.name}</strong>
+                        {info.meta ? <span className="pf-mono-secondary"> {info.meta}</span> : null}
+                      </div>
+                    );
                   })}
                 </div>
               ) : (
                 <p className="muted" style={{ fontSize: 12 }} data-testid="model-loras">
-                  {detail.loras?.supported ? "No LoRA files found locally." : "LoRA is not enabled for this model."}
+                  {detail.loras?.supported ? "No LoRA files found locally." : "LoRA is not supported for this model."}
                 </p>
               )}
-              <p className="muted" style={{ fontSize: 11, marginTop: 14 }}>
+              <p className="muted" style={{ fontSize: 12, marginTop: 14 }}>
                 Model files are read-only here; downloading and removal stay in the WanGP Models Manager.
               </p>
             </div>

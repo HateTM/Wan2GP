@@ -21,6 +21,7 @@ import {
   listGraphTemplates,
   listGraphWorkflows,
   loadGraphWorkflow,
+  renameGraphBlock,
   saveGraphBlock,
   saveGraphWorkflow,
   updateGraphWorkflow,
@@ -33,6 +34,9 @@ import {
   type GraphValidationResult,
 } from "../../api/graphs";
 import { ApiError } from "../../api/client";
+import { ConfirmDialog, ModalDialog } from "../../components/ModalDialog";
+import { FirstRunHint } from "../../components/FirstRunHint";
+import { formatApiError } from "../../utils/format";
 import { jobsStore } from "../queue/jobsManager";
 import { graphStore, useGraphStore } from "./graphStore";
 import { isValidConnection } from "./validation";
@@ -113,6 +117,26 @@ function WorkflowWorkspace() {
   const closeNodeMenu = useCallback(() => setNodeMenu(null), []);
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const closeTemplates = useCallback(() => setTemplatesOpen(false), []);
+  const [pendingDiscard, setPendingDiscard] = useState<{ run: () => void; cancel?: () => void } | null>(null);
+  const [dangerConfirm, setDangerConfirm] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    run: () => void;
+  } | null>(null);
+  const [blockDialog, setBlockDialog] = useState<
+    | { mode: "save"; name: string }
+    | { mode: "rename"; id: string; originalName: string; name: string }
+    | null
+  >(null);
+
+  const confirmDiscard = useCallback((run: () => void, cancel?: () => void) => {
+    if (!graphStore.getState().dirty) {
+      run();
+      return;
+    }
+    setPendingDiscard({ run, cancel });
+  }, []);
 
   const { busy, runActive, retryable, run, cancel, repeat, retry } = useWorkflowRuns({ onValidated: setValidation });
 
@@ -135,22 +159,21 @@ function WorkflowWorkspace() {
 
   useEffect(() => {
     if (!pendingGraph) return;
-    if (graphStore.getState().dirty && !window.confirm("The current workflow has unsaved changes. Discard them?")) {
+    const load = () => {
+      const graph = pendingGraph as unknown as GraphIR;
+      graphStore.getState().setGraph(graph, portsResolver, null);
       clearPendingLoad();
-      return;
-    }
-    const graph = pendingGraph as unknown as GraphIR;
-    graphStore.getState().setGraph(graph, portsResolver, null);
-    clearPendingLoad();
-    if (pendingRunId) {
-      void getGraphRun(pendingRunId)
-        .then((snapshot) => {
-          graphStore.getState().setRunInfo({ runId: pendingRunId });
-          applyRunSnapshot(snapshot);
-        })
-        .catch((err) => jobsStore.getState().pushToast("error", `Failed to load run ${pendingRunId}: ${String(err)}`));
-    }
-  }, [pendingGraph, pendingRunId, portsResolver, clearPendingLoad]);
+      if (pendingRunId) {
+        void getGraphRun(pendingRunId)
+          .then((snapshot) => {
+            graphStore.getState().setRunInfo({ runId: pendingRunId });
+            applyRunSnapshot(snapshot);
+          })
+          .catch((err) => jobsStore.getState().pushToast("error", `Could not load run ${pendingRunId}: ${formatApiError(err)}`));
+      }
+    };
+    confirmDiscard(load, clearPendingLoad);
+  }, [pendingGraph, pendingRunId, portsResolver, clearPendingLoad, confirmDiscard]);
 
   useEffect(() => {
     if (!pendingMedia.length) return;
@@ -228,7 +251,7 @@ function WorkflowWorkspace() {
       setValidation(result);
       return result;
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Validation request failed: ${err instanceof ApiError ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not validate the workflow."));
       return null;
     }
   };
@@ -242,9 +265,9 @@ function WorkflowWorkspace() {
         : await saveGraphWorkflow(ir, ir.name);
       graphStore.getState().setCurrentSlug(saved.slug, saved.name);
       await queryClient.invalidateQueries({ queryKey: ["graph", "workflows"] });
-      jobsStore.getState().pushToast("success", `Saved workflow '${saved.name}' (${saved.slug})`);
+      jobsStore.getState().pushToast("success", `Saved workflow "${saved.name}"`);
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Save failed: ${err instanceof Error ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not save the workflow."));
     } finally {
       setSaving(false);
     }
@@ -257,53 +280,60 @@ function WorkflowWorkspace() {
       const saved = await saveGraphWorkflow(ir, ir.name);
       graphStore.getState().setCurrentSlug(saved.slug, saved.name);
       await queryClient.invalidateQueries({ queryKey: ["graph", "workflows"] });
-      jobsStore.getState().pushToast("success", `Saved copy '${saved.name}' (${saved.slug})`);
+      jobsStore.getState().pushToast("success", `Saved copy "${saved.name}"`);
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Save copy failed: ${err instanceof Error ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not save the copy."));
     } finally {
       setSaving(false);
     }
   };
 
-  const confirmDiscardChanges = useCallback(() => {
-    if (!graphStore.getState().dirty) return true;
-    return window.confirm("The current workflow has unsaved changes. Discard them?");
-  }, []);
-
   const handleOpenWorkflow = async (slug: string) => {
     try {
       const saved = await loadGraphWorkflow(slug);
-      if (!confirmDiscardChanges()) return;
-      graphStore.getState().setGraph(saved.graph, portsResolver, saved.slug);
-      setValidation(null);
-      setImportReport(null);
-      window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 60);
+      confirmDiscard(() => {
+        graphStore.getState().setGraph(saved.graph, portsResolver, saved.slug);
+        setValidation(null);
+        setImportReport(null);
+        window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 60);
+      });
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Open failed: ${err instanceof Error ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not open the workflow."));
     }
   };
 
-  const handleDeleteWorkflow = async (slug: string) => {
-    try {
-      await deleteGraphWorkflow(slug);
-      if (graphStore.getState().currentSlug === slug) {
-        // The graph stays on the canvas as an unsaved copy; keep dirty so Export/Save stay honest.
-        graphStore.getState().setCurrentSlug(null);
-        graphStore.getState().setDirty(true);
-      }
-      await queryClient.invalidateQueries({ queryKey: ["graph", "workflows"] });
-    } catch (err) {
-      jobsStore.getState().pushToast("error", `Delete failed: ${err instanceof Error ? err.message : String(err)}`);
-    }
+  const handleDeleteWorkflow = (slug: string) => {
+    const item = (workflowsQuery.data || []).find((w) => w.slug === slug);
+    setDangerConfirm({
+      title: "Delete this workflow?",
+      description: `Remove "${item?.name || slug}" from saved workflows? This cannot be undone.`,
+      confirmLabel: "Delete workflow",
+      run: () => {
+        void (async () => {
+          try {
+            await deleteGraphWorkflow(slug);
+            if (graphStore.getState().currentSlug === slug) {
+              graphStore.getState().setCurrentSlug(null);
+              graphStore.getState().setDirty(true);
+            }
+            await queryClient.invalidateQueries({ queryKey: ["graph", "workflows"] });
+            jobsStore.getState().pushToast("success", `Deleted workflow "${item?.name || slug}"`);
+          } catch (err) {
+            jobsStore.getState().pushToast("error", formatApiError(err, "Could not delete the workflow."));
+          }
+        })();
+      },
+    });
   };
 
   const handleLoadTemplate = (template: GraphTemplateEntry) => {
-    if (!confirmDiscardChanges()) return;
-    setTemplatesOpen(false);
-    graphStore.getState().setGraph(template.graph, portsResolver, null);
-    setValidation(null);
-    setImportReport(null);
-    window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 60);
+    confirmDiscard(() => {
+      setTemplatesOpen(false);
+      graphStore.getState().setGraph(template.graph, portsResolver, null);
+      setValidation(null);
+      setImportReport(null);
+      window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 60);
+    });
   };
 
   const handleImportFile = async (file: File) => {
@@ -311,35 +341,59 @@ function WorkflowWorkspace() {
       const text = await file.text();
       const payload = JSON.parse(text) as unknown;
       const result = await importGraph(payload, file.name.replace(/\.json$/i, ""));
-      if (!confirmDiscardChanges()) return;
-      graphStore.getState().setGraph(result.graph, portsResolver, null);
-      setImportReport(result.report || { node_count: result.graph.nodes.length });
-      setValidation(null);
-      jobsStore.getState().pushToast("success", `Imported ${result.graph.nodes.length} node(s)`);
+      confirmDiscard(() => {
+        graphStore.getState().setGraph(result.graph, portsResolver, null);
+        setImportReport(result.report || { node_count: result.graph.nodes.length });
+        setValidation(null);
+        jobsStore.getState().pushToast(
+          "success",
+          `Imported ${result.graph.nodes.length} ${result.graph.nodes.length === 1 ? "node" : "nodes"}`,
+        );
+      });
     } catch (err) {
       const report = err instanceof ApiError ? (err.report as GraphImportReport | undefined) : undefined;
-      if (report) setImportReport({ ...report, validation_errors: report.validation_errors || [err instanceof Error ? err.message : String(err)] });
-      jobsStore.getState().pushToast("error", `Import failed: ${err instanceof Error ? err.message : String(err)}`);
+      if (report) setImportReport({ ...report, validation_errors: report.validation_errors || [formatApiError(err)] });
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not import the workflow."));
     }
   };
 
-  const handleSaveBlock = async () => {
+  const handleSaveBlock = () => {
     const store = graphStore.getState();
     const selectedIds = new Set(store.nodes.filter((n) => n.selected).map((n) => n.id));
     if (!selectedIds.size && store.selectedNodeId) selectedIds.add(store.selectedNodeId);
     if (!selectedIds.size) {
-      jobsStore.getState().pushToast("info", "Select at least one node first");
+      jobsStore.getState().pushToast("info", "Select at least one node on the canvas first.");
       return;
     }
+    setBlockDialog({ mode: "save", name: `Block (${selectedIds.size})` });
+  };
+
+  const performSaveBlock = async (rawName: string) => {
+    const name = rawName.trim() || "Reusable block";
+    const store = graphStore.getState();
+    const selectedIds = new Set(store.nodes.filter((n) => n.selected).map((n) => n.id));
+    if (!selectedIds.size && store.selectedNodeId) selectedIds.add(store.selectedNodeId);
     const subNodes = store.nodes.filter((n) => selectedIds.has(n.id));
     const subEdges = store.edges.filter((e) => selectedIds.has(e.source) && selectedIds.has(e.target));
-    const ir = reactFlowToIr(subNodes, subEdges, { name: `Block (${subNodes.length})` });
+    const ir = reactFlowToIr(subNodes, subEdges, { name });
     try {
-      await saveGraphBlock(ir, ir.name);
+      await saveGraphBlock(ir, name);
       await queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] });
-      jobsStore.getState().pushToast("success", `Block '${ir.name}' saved`);
+      jobsStore.getState().pushToast("success", `Saved reusable block "${name}"`);
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Block save failed: ${err instanceof Error ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not save the reusable block."));
+    }
+  };
+
+  const performRenameBlock = async (blockId: string, originalName: string, rawName: string) => {
+    const name = rawName.trim();
+    if (!name || name === originalName) return;
+    try {
+      await renameGraphBlock(blockId, name);
+      await queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] });
+      jobsStore.getState().pushToast("success", `Renamed block to "${name}"`);
+    } catch (err) {
+      jobsStore.getState().pushToast("error", formatApiError(err, "Could not rename the reusable block."));
     }
   };
 
@@ -406,6 +460,52 @@ function WorkflowWorkspace() {
     ? String(nodes.find((n) => n.id === nodeMenu.nodeId)?.data.title || nodeMenu.nodeId)
     : "";
 
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = Boolean(
+        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable),
+      );
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!busy && !saving) void handleSave();
+        return;
+      }
+      if (mod && event.key === "Enter") {
+        event.preventDefault();
+        if (!runActive && !busy && graphStore.getState().nodes.length) void run();
+        return;
+      }
+      if (!mod && !event.altKey && (event.key === "Delete" || event.key === "Backspace") && !editing) {
+        if (document.querySelector("dialog[open]")) return;
+        const state = graphStore.getState();
+        if (!state.selectedNodeId) return;
+        const selected = state.nodes.find((n) => n.id === state.selectedNodeId);
+        if (!selected) return;
+        event.preventDefault();
+        setDangerConfirm({
+          title: "Delete this node?",
+          description: `Remove "${selected.data.title}" and its connections from the workflow?`,
+          confirmLabel: "Delete node",
+          run: () => state.removeSelectedNodes([selected.id]),
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
   const layoutClass = `wf-layout${sideCollapsed ? " wf-side-collapsed" : ""}${panelCollapsed ? " wf-panel-collapsed" : ""}`;
 
   return (
@@ -421,9 +521,22 @@ function WorkflowWorkspace() {
         templates={templatesQuery.data || []}
         workflows={workflowsQuery.data || []}
         onAddNode={(info) => graphStore.getState().addNodes([buildNodeFromType(info)])}
-        onSaveBlock={() => void handleSaveBlock()}
+        onSaveBlock={handleSaveBlock}
         onInsertBlock={handleInsertBlock}
-        onDeleteBlock={(blockId) => void deleteGraphBlock(blockId).then(() => queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] }))}
+        onRenameBlock={(block) => setBlockDialog({ mode: "rename", id: block.id, originalName: block.name, name: block.name })}
+        onDeleteBlock={(blockId) => {
+          const block = (catalog?.blocks || []).find((b) => b.id === blockId);
+          setDangerConfirm({
+            title: "Delete this reusable block?",
+            description: `Remove reusable block "${block?.name || blockId}"? Nodes already placed on the canvas stay where they are.`,
+            confirmLabel: "Delete block",
+            run: () => {
+              void deleteGraphBlock(blockId)
+                .then(() => queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] }))
+                .catch((err) => jobsStore.getState().pushToast("error", formatApiError(err, "Could not delete the reusable block.")));
+            },
+          });
+        }}
         onLoadTemplate={handleLoadTemplate}
         onOpenTemplates={() => setTemplatesOpen(true)}
         onOpenWorkflow={(slug) => void handleOpenWorkflow(slug)}
@@ -447,10 +560,11 @@ function WorkflowWorkspace() {
           onSave={() => void handleSave()}
           onSaveAsCopy={() => void handleSaveAsCopy()}
           onNew={() => {
-            if (!confirmDiscardChanges()) return;
-            graphStore.getState().setGraph(EMPTY_GRAPH, portsResolver, null);
-            setValidation(null);
-            setImportReport(null);
+            confirmDiscard(() => {
+              graphStore.getState().setGraph(EMPTY_GRAPH, portsResolver, null);
+              setValidation(null);
+              setImportReport(null);
+            });
           }}
           onOpenTemplates={() => setTemplatesOpen(true)}
           onCollapseToMacro={() => {
@@ -483,6 +597,11 @@ function WorkflowWorkspace() {
             jobsStore.getState().pushToast("info", "Save the workflow first to export ComfyUI format");
           }}
         />
+
+        <FirstRunHint id="workflow" title="First time in Workflow?">
+          Add nodes from the sidebar or start from a template, connect outputs to inputs, then press Run. Ctrl+S saves
+          and Ctrl+Enter runs; Help &amp; shortcuts explains drafts and undo.
+        </FirstRunHint>
 
         <ValidationReportBox validation={validation} empty={nodes.length === 0} onJumpToError={jumpToError} />
         <ImportReportBox report={importReport} nodeCount={nodes.length} edgeCount={edges.length} />
@@ -576,6 +695,96 @@ function WorkflowWorkspace() {
             onPick={handleLoadTemplate}
           />
         </Suspense>
+      ) : null}
+
+      {pendingDiscard ? (
+        <ConfirmDialog
+          title="Discard unsaved changes?"
+          description="The workflow on the canvas has changes that were not saved yet. Loading another workflow or template replaces them."
+          confirmLabel="Discard and continue"
+          cancelLabel="Keep editing"
+          danger
+          onConfirm={() => {
+            const action = pendingDiscard;
+            setPendingDiscard(null);
+            action.run();
+          }}
+          onCancel={() => {
+            const action = pendingDiscard;
+            setPendingDiscard(null);
+            action.cancel?.();
+          }}
+        />
+      ) : null}
+
+      {dangerConfirm ? (
+        <ConfirmDialog
+          title={dangerConfirm.title}
+          description={dangerConfirm.description}
+          confirmLabel={dangerConfirm.confirmLabel}
+          cancelLabel="Cancel"
+          danger
+          onConfirm={() => {
+            const action = dangerConfirm;
+            setDangerConfirm(null);
+            action.run();
+          }}
+          onCancel={() => setDangerConfirm(null)}
+        />
+      ) : null}
+
+      {blockDialog ? (
+        <ModalDialog
+          className="lightbox-backdrop wf-dialog-backdrop"
+          ariaLabel={blockDialog.mode === "save" ? "Save as reusable block" : "Rename reusable block"}
+          onClose={() => setBlockDialog(null)}
+        >
+          <div className="card wf-dialog" data-testid="workflow-block-dialog">
+            <h3>{blockDialog.mode === "save" ? "Save as reusable block" : "Rename reusable block"}</h3>
+            <label className="field-label" htmlFor="wf-block-name">Block name</label>
+            <input
+              id="wf-block-name"
+              className="input"
+              data-autofocus
+              value={blockDialog.name}
+              onChange={(event) => {
+                const name = event.target.value;
+                setBlockDialog((prev) => (prev ? { ...prev, name } : prev));
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  const dialog = blockDialog;
+                  setBlockDialog(null);
+                  if (dialog.mode === "save") void performSaveBlock(dialog.name);
+                  else void performRenameBlock(dialog.id, dialog.originalName, dialog.name);
+                }
+              }}
+            />
+            <p className="muted">
+              {blockDialog.mode === "save"
+                ? "Give the selection a clear name so you can find it in Reusable blocks."
+                : "Update the name shown under Reusable blocks."}
+            </p>
+            <div className="btn-row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" className="btn btn-quiet" onClick={() => setBlockDialog(null)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                data-testid={blockDialog.mode === "save" ? "workflow-block-save" : "workflow-block-rename"}
+                disabled={!blockDialog.name.trim()}
+                onClick={() => {
+                  const dialog = blockDialog;
+                  setBlockDialog(null);
+                  if (dialog.mode === "save") void performSaveBlock(dialog.name);
+                  else void performRenameBlock(dialog.id, dialog.originalName, dialog.name);
+                }}
+              >
+                {blockDialog.mode === "save" ? "Save block" : "Rename block"}
+              </button>
+            </div>
+          </div>
+        </ModalDialog>
       ) : null}
 
       {!panelCollapsed ? (

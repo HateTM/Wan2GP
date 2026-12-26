@@ -2,7 +2,6 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useQuery } from "@tanstack/react-query";
 import { getModelDetail, getModelPreset, listModels } from "../../api/models";
 import { submitJob } from "../../api/jobs";
-import { ApiError } from "../../api/client";
 import type { ModelMetadataRecord } from "../../api/types";
 import { buildSchema, reconcileForModel, schemaInputFromDetail, cloneValue, type ParameterDescriptor } from "../parameters/schemaAdapter";
 import {
@@ -28,6 +27,9 @@ import { getPoseTargets } from "../pose-camera/availableTargets";
 import { generateUiStore, useGenerateUiStore } from "./generateUiStore";
 import { addSlotPaths } from "../parameters/mediaRoles";
 import { queryClient } from "../../app/providers";
+import { ConfirmDialog } from "../../components/ModalDialog";
+import { FirstRunHint } from "../../components/FirstRunHint";
+import { formatApiError, formatCount, settingsEqual } from "../../utils/format";
 import "./generate.css";
 
 // Lazy chunk keeps three.js + R3F out of the cold-start Generate bundle.
@@ -59,15 +61,18 @@ export function GenerateView() {
   const selectedModel = useGenerateUiStore((s) => s.selectedModel);
   const setSelectedModel = useCallback((mt: string | null) => generateUiStore.getState().setSelectedModel(mt), []);
   const pendingAttachments = useGenerateUiStore((s) => s.pendingAttachments);
+  const draft = useGenerateUiStore((s) => s.draft);
 
   useEffect(() => {
     if (selectedModel || models.length === 0) return;
     const types = new Set(models.map((model) => String(model.model_type || "")));
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(MODEL_STORAGE_KEY);
-    } catch {
-      saved = null;
+    let saved: string | null = generateUiStore.getState().draft?.modelType ?? null;
+    if (!saved || !types.has(saved)) {
+      try {
+        saved = localStorage.getItem(MODEL_STORAGE_KEY);
+      } catch {
+        saved = null;
+      }
     }
     if (saved && types.has(saved)) setSelectedModel(saved);
     else if (types.has("qwen_image_21_turbo_7B")) setSelectedModel("qwen_image_21_turbo_7B");
@@ -109,8 +114,8 @@ export function GenerateView() {
   const [presetBusy, setPresetBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [runMenuOpen, setRunMenuOpen] = useState(false);
-  const runMenuRef = useRef<HTMLDivElement>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
   const [poseModal, setPoseModal] = useState<{ open: boolean; targetKey?: string }>({ open: false });
 
   // Initialize or reconcile settings when a new model detail arrives.
@@ -118,7 +123,14 @@ export function GenerateView() {
     if (!detail || !schema || !selectedModel) return;
     if (loadedModelRef.current === selectedModel) return;
     loadedModelRef.current = selectedModel;
-    const previous = settingsRef.current;
+    const savedDraft = generateUiStore.getState().draft;
+    const restoringDraft = Boolean(
+      savedDraft
+      && savedDraft.modelType === selectedModel
+      && savedDraft.settings
+      && Object.keys(savedDraft.settings).length > 0,
+    );
+    const previous = restoringDraft ? savedDraft!.settings : settingsRef.current;
     const hasPrevious = Object.keys(previous).length > 0;
     const reconciled = hasPrevious
       ? reconcileForModel(previous, schema, defaults)
@@ -126,11 +138,22 @@ export function GenerateView() {
     reconciled.settings.model_type = selectedModel;
     updateSettings(reconciled.settings);
     setReadyModel(selectedModel);
-    setPresetId("");
+    setPresetId(restoringDraft ? savedDraft!.presetId : "");
     setSubmitError("");
-    if (reconciled.conflicts.length > 0) {
+    const restoredWithEdits = restoringDraft && !settingsEqual(reconciled.settings, defaults);
+    setDraftRestored(restoredWithEdits);
+    if (restoredWithEdits) {
+      const conflictText = reconciled.conflicts.length > 0
+        ? ` Settings this model does not declare were kept: ${reconciled.conflicts.slice(0, 8).join(", ")}${reconciled.conflicts.length > 8 ? "…" : ""}.`
+        : "";
       setNotice({
-        title: `Settings carried over from the previous model`,
+        title: "Draft restored",
+        text: `Your previous settings for this model were restored from this tab's draft.${conflictText}`,
+        droppableConflicts: reconciled.conflicts.length > 0 ? reconciled.conflicts : undefined,
+      });
+    } else if (reconciled.conflicts.length > 0) {
+      setNotice({
+        title: "Settings carried over from the previous model",
         text: `${reconciled.conflicts.slice(0, 8).join(", ")}${reconciled.conflicts.length > 8 ? "…" : ""} — kept in settings so nothing is lost. This model does not declare them.`,
         droppableConflicts: reconciled.conflicts,
       });
@@ -139,22 +162,30 @@ export function GenerateView() {
     }
   }, [detail, schema, selectedModel, defaults, updateSettings]);
 
-  // Close Run split menu on outside click / Escape.
+  // Keep the current model settings as a local draft for this browser tab.
   useEffect(() => {
-    if (!runMenuOpen) return;
-    const onDown = (event: MouseEvent) => {
-      if (runMenuRef.current && !runMenuRef.current.contains(event.target as Node)) setRunMenuOpen(false);
+    if (!selectedModel || readyModel !== selectedModel) return;
+    generateUiStore.getState().saveDraft({
+      modelType: selectedModel,
+      settings: settingsRef.current,
+      presetId,
+    });
+  }, [selectedModel, readyModel, settings, presetId]);
+
+  const isDraftDirty = useMemo(
+    () => Boolean(schema) && readyModel === selectedModel && !settingsEqual(settings, defaults),
+    [schema, readyModel, selectedModel, settings, defaults],
+  );
+
+  useEffect(() => {
+    if (!isDraftDirty || submitting) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
     };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setRunMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [runMenuOpen]);
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [isDraftDirty, submitting]);
 
   const handleSelectModel = (modelType: string) => {
     if (modelType === selectedModel) return;
@@ -172,7 +203,7 @@ export function GenerateView() {
       }
       return next;
     });
-    jobsStore.getState().pushToast("info", `Attached ${pendingAttachments.length} file(s) to media slots`);
+    jobsStore.getState().pushToast("info", `Attached ${formatCount(pendingAttachments.length, "file")} to media slots`);
   }, [pendingAttachments, readyModel, selectedModel, updateSettings]);
 
   const handleFieldChange = useCallback((descriptor: ParameterDescriptor, nextValue: unknown) => {
@@ -234,26 +265,39 @@ export function GenerateView() {
   const unknown = useMemo(() => (schema ? unknownKeys(settings, defaults, schema) : []), [schema, settings, defaults]);
 
   const presets = detail?.presets && Array.isArray(detail.presets.settings) ? detail.presets.settings : [];
-  const loadPreset = async () => {
-    if (!selectedModel || !presetId || !schema || presetBusy) return;
+  const pendingPresetId = useGenerateUiStore((s) => s.pendingPresetId);
+  const applyPresetById = async (id: string) => {
+    if (!selectedModel || !id || !schema || presetBusy) return;
     setPresetBusy(true);
     try {
-      const presetSettings = await getModelPreset(selectedModel, presetId);
+      const presetSettings = await getModelPreset(selectedModel, id);
       const before = settingsRef.current;
       const { settings: next, changedKeys } = applyPresetSettings(before, presetSettings, defaults, schema);
       updateSettings(next);
       const preview = changedKeys.slice(0, 8).join(", ");
       setNotice({
-        title: `Preset applied · ${changedKeys.length} parameter(s) updated`,
+        title: `Preset applied · ${formatCount(changedKeys.length, "parameter")} updated`,
         text: `${preview || "Applied preset values"}${changedKeys.length > 8 ? "…" : ""}. Your other edits were kept.`,
         revertSnapshot: before,
       });
     } catch (err) {
-      jobsStore.getState().pushToast("error", `Preset failed: ${err instanceof Error ? err.message : String(err)}`);
+      jobsStore.getState().pushToast("error", `Preset failed: ${formatApiError(err, "Could not load this preset.")}`);
     } finally {
       setPresetBusy(false);
     }
   };
+  const loadPreset = () => applyPresetById(presetId);
+
+  useEffect(() => {
+    if (!pendingPresetId) return;
+    if (!detail || !schema || selectedModel !== readyModel) return;
+    const entry = presets.find((p) => p.id === pendingPresetId);
+    generateUiStore.getState().setPendingPresetId(null);
+    if (!entry) return;
+    setPresetId(pendingPresetId);
+    void applyPresetById(pendingPresetId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPresetId, detail, schema, selectedModel, readyModel]);
 
   const doSubmit = async () => {
     if (!selectedModel || !detail || readyModel !== selectedModel || submitting) return;
@@ -262,16 +306,23 @@ export function GenerateView() {
     try {
       const payload = prepareJobSettings(settingsRef.current, selectedModel);
       const result = await submitJob(payload);
-      if (!result?.job_id) throw new Error("Server response did not include job_id");
+      if (!result?.job_id) throw new Error("The server did not return a job id.");
       jobSubscriptions.startTracked(result.job_id, selectedModel);
       setNotice(null);
     } catch (err) {
-      const message = err instanceof ApiError || err instanceof Error ? err.message : String(err);
+      const message = formatApiError(err, "Could not start the job.");
       setSubmitError(message);
-      jobsStore.getState().pushToast("error", `Submit failed: ${message}`);
+      jobsStore.getState().pushToast("error", `Could not start the job: ${message}`);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const discardDraftEdits = () => {
+    setDiscardOpen(false);
+    handleResetAll("form");
+    setDraftRestored(false);
+    setNotice(null);
   };
 
   const canRun = Boolean(detail && schema && readyModel === selectedModel && !submitting);
@@ -294,6 +345,11 @@ export function GenerateView() {
         </div>
       </div>
 
+      <FirstRunHint id="generate" title="First time in Generate?">
+        Pick a model, type a prompt, then press Run. Edits stay as a draft in this tab; use Help &amp; shortcuts or
+        Ctrl+K to find screens and actions.
+      </FirstRunHint>
+
       <div className="gen-layout">
         <div className="gen-col gen-col-left">
           <div className="model-section-wrap">
@@ -304,12 +360,12 @@ export function GenerateView() {
               onSelect={handleSelectModel}
             />
             {modelsQuery.error ? (
-              <p className="error-text model-list-error">Model catalog error: {modelsQuery.error instanceof Error ? modelsQuery.error.message : String(modelsQuery.error)}</p>
+              <p className="error-text model-list-error">Could not load models: {formatApiError(modelsQuery.error)}</p>
             ) : null}
           </div>
 
           <section className="card run-card">
-            <div className="run-split" ref={runMenuRef}>
+            <div className="run-actions">
               <button
                 type="button"
                 className="btn btn-primary run-main-btn"
@@ -317,38 +373,38 @@ export function GenerateView() {
                 onClick={() => { void doSubmit(); }}
                 data-testid="generate-run"
               >
-                {submitting ? "Submitting…" : "Run"}
+                {submitting ? "Starting…" : "Run"}
               </button>
-              <button
-                type="button"
-                className="btn btn-primary run-menu-btn"
-                aria-expanded={runMenuOpen}
-                aria-label="Run options"
-                onClick={() => setRunMenuOpen((value) => !value)}
-                data-testid="run-menu-toggle"
-              >
-                ▾
-              </button>
-              {runMenuOpen ? (
-                <div className="run-menu card">
-                  <button type="button" onClick={() => { setRunMenuOpen(false); void doSubmit(); }}>Submit</button>
-                  <button type="button" disabled={!schema} onClick={() => { setRunMenuOpen(false); handleResetAll("run"); }}>Reset to defaults</button>
-                  <button type="button" onClick={() => { setRunMenuOpen(false); window.location.hash = "#/queue"; }}>Open Queue</button>
-                </div>
+              {detail ? (
+                <button type="button" className="btn btn-quiet gen-jump" onClick={() => previewRef.current?.focus()}>
+                  View results
+                </button>
               ) : null}
             </div>
             {resetSnapshot?.source === "run" && undoReset}
-            <button type="button" className="btn btn-quiet gen-jump" onClick={() => previewRef.current?.focus()}>
-              View results
-            </button>
-            <div className="run-status muted" data-testid="generate-status">
-              {detailQuery.isLoading
-                ? "Loading model definition…"
-                : submitError
-                  ? <span className="error-text" role="alert" data-testid="submit-error">{submitError}</span>
-                  : readyModel === selectedModel && selectedModel
-                    ? "Settings ready · changes stay local until Run"
-                    : "Select a model to load defaults"}
+            <div className="run-status-row">
+              <div className="run-status muted" data-testid="generate-status">
+                {detailQuery.isLoading
+                  ? "Loading model settings…"
+                  : submitError
+                    ? <span className="error-text" role="alert" data-testid="submit-error">{submitError}</span>
+                    : readyModel === selectedModel && selectedModel
+                      ? "Settings ready"
+                      : "Select a model to load defaults"}
+              </div>
+              {readyModel === selectedModel && selectedModel ? (
+                <span className="draft-state" data-testid="generate-draft-state" data-dirty={isDraftDirty ? "true" : "false"}>
+                  {draftRestored && isDraftDirty ? "Draft restored · " : ""}
+                  {isDraftDirty
+                    ? `Unsaved changes · saved locally${draft ? ` ${new Date(draft.updatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`
+                    : "No pending edits"}
+                  {isDraftDirty ? (
+                    <button type="button" className="btn btn-xs btn-quiet" onClick={() => setDiscardOpen(true)}>
+                      Discard edits
+                    </button>
+                  ) : null}
+                </span>
+              ) : null}
             </div>
           </section>
 
@@ -389,7 +445,7 @@ export function GenerateView() {
                     onClick={() => { void loadPreset(); }}
                     data-testid="load-preset"
                   >
-                    {presetBusy ? "Loading…" : "Load"}
+                    {presetBusy ? "Loading…" : "Load preset"}
                   </button>
                 </div>
               </section>
@@ -446,15 +502,15 @@ export function GenerateView() {
               />
             ) : detailQuery.error ? (
               <p className="error-text" role="alert">
-                Could not load model: {detailQuery.error instanceof Error ? detailQuery.error.message : String(detailQuery.error)}
+                Could not load this model: {formatApiError(detailQuery.error)}
               </p>
             ) : (
-              <p className="muted">Loading native parameter schema…</p>
+              <p className="muted">Loading parameters…</p>
             )}
             <div className="inspector-footer">
               {resetSnapshot?.source === "form" && undoReset}
               <button type="button" className="btn btn-quiet" onClick={() => handleResetAll("form")} disabled={!schema}>Reset all to defaults</button>
-              {schema ? <span className="muted pf-summary">{schema.params.length} parameters</span> : null}
+              {schema ? <span className="muted pf-summary">{formatCount(schema.params.length, "parameter")}</span> : null}
             </div>
           </section>
 
@@ -475,7 +531,7 @@ export function GenerateView() {
               <a className="link" href="#/queue">Open Queue →</a>
             </div>
             {recentJobs.length === 0 ? (
-              <p className="muted queue-mini-empty">No jobs submitted from this browser tab yet. Live progress will stream over SSE here.</p>
+              <p className="muted queue-mini-empty">No jobs yet in this tab. Progress appears here while a job runs.</p>
             ) : (
               <div className="queue-mini-list">
                 {recentJobs.map((job) => <JobMiniCard key={job.id} job={job} />)}
@@ -506,6 +562,16 @@ export function GenerateView() {
             onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
           />
         </Suspense>
+      ) : null}
+      {discardOpen ? (
+        <ConfirmDialog
+          title="Discard draft edits?"
+          description={<p>This resets every setting for this model to its defaults. You can undo the reset right afterwards.</p>}
+          confirmLabel="Discard edits"
+          danger
+          onConfirm={discardDraftEdits}
+          onCancel={() => setDiscardOpen(false)}
+        />
       ) : null}
     </div>
   );

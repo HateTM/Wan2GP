@@ -124,7 +124,7 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
         </div>
         <footer className="lightbox-head">
           <span className="muted">
-            {visible.length} of {templates.length} templates · models are the ones installed in WanGP
+            Showing {visible.length} of {templates.length} templates · using models installed in WanGP
           </span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Cancel</button>
         </footer>
@@ -137,13 +137,16 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
 export function WorkflowEmptyState({ onOpen, onAddNode }: { onOpen: () => void; onAddNode: () => void }) {
   return (
     <div className="wf-empty-state" data-testid="workflow-empty-state">
-      <p>Add a node or choose a template to start.</p>
-      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-add-node" onClick={onAddNode}>
-        Add node
-      </button>
-      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-templates" onClick={onOpen}>
-        Start from a template
-      </button>
+      <strong>Start a workflow</strong>
+      <p className="muted">Pick a ready-made template, or build one node at a time.</p>
+      <div className="wf-empty-actions">
+        <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-templates" onClick={onOpen}>
+          Start from a template
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-empty-add-node" onClick={onAddNode}>
+          Add a node
+        </button>
+      </div>
     </div>
   );
 }

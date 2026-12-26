@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { isPlainObject } from "../parameters/schemaAdapter";
+import { ConfirmDialog } from "../../components/ModalDialog";
 
 export interface JsonEditorProps {
   settings: Record<string, unknown>;
@@ -13,6 +14,7 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
   const [dirty, setDirty] = useState(false);
   const [externalPending, setExternalPending] = useState(false);
   const [error, setError] = useState("");
+  const [reloadConfirmOpen, setReloadConfirmOpen] = useState(false);
   const focusedRef = useRef(false);
   const dirtyRef = useRef(false);
   const textRef = useRef(text);
@@ -62,19 +64,25 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
     dirtyRef.current = false;
     setExternalPending(false);
     setError("");
+    setReloadConfirmOpen(false);
+  };
+
+  const requestReload = () => {
+    if (dirtyRef.current) setReloadConfirmOpen(true);
+    else reloadFromForm();
   };
 
   return (
     <section className="card json-editor-card">
       <div className="json-head">
         <h3 id="advanced-json-title">Advanced JSON (full settings)</h3>
-        <div className="json-buttons" onMouseDown={(event) => event.preventDefault()}>
+        <div className="json-buttons">
           <button
             type="button"
             className="btn btn-xs btn-quiet"
             data-testid="reload-json"
             title="Discard editor text and show current form settings"
-            onClick={reloadFromForm}
+            onClick={requestReload}
           >
             Reload
           </button>
@@ -94,8 +102,9 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
           </button>
           <button
             type="button"
-            className="btn btn-xs"
+            className="btn btn-xs btn-primary"
             data-testid="apply-json"
+            disabled={!dirty}
             onClick={() => applyNow(textRef.current)}
           >
             Apply JSON
@@ -105,20 +114,21 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
 
       {unknownKeys.length > 0 ? (
         <p className="json-unknown muted" data-testid="json-unknown-count">
-          {unknownKeys.length} key(s) outside this schema are preserved: {unknownKeys.slice(0, 4).join(", ")}
+          {unknownKeys.length} key{unknownKeys.length === 1 ? "" : "s"} outside this schema {unknownKeys.length === 1 ? "is" : "are"} preserved: {unknownKeys.slice(0, 4).join(", ")}
           {unknownKeys.length > 4 ? "…" : ""}
         </p>
       ) : null}
 
       {externalPending && dirty ? (
-        <div className="json-external-banner" onMouseDown={(event) => event.preventDefault()}>
-          <span>Form settings changed while you are editing.</span>
-          <button type="button" className="btn btn-xs btn-quiet" onClick={reloadFromForm}>Reload from form</button>
+        <div className="json-external-banner">
+          <span>Form settings changed while you are editing. Your editor text was kept.</span>
+          <button type="button" className="btn btn-xs btn-quiet" onClick={requestReload}>Reload from form</button>
         </div>
       ) : null}
 
       <textarea
         aria-labelledby="advanced-json-title"
+        aria-describedby="advanced-json-help"
         className="json-textarea"
         rows={12}
         spellCheck={false}
@@ -129,11 +139,9 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
           setText(event.target.value);
           setDirty(true);
           dirtyRef.current = true;
+          setError("");
         }}
-        onBlur={() => {
-          focusedRef.current = false;
-          if (dirtyRef.current) applyNow(textRef.current);
-        }}
+        onBlur={() => { focusedRef.current = false; }}
         onKeyDown={(event) => {
           if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
             event.preventDefault();
@@ -142,10 +150,20 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
         }}
       />
       <div className="json-footer">
-        <small className="muted">Unknown keys and studio_pose_camera pass through untouched · Ctrl+Enter to apply</small>
-        {dirty ? <span className="json-dirty-hint">Unsaved text in editor</span> : null}
+        <small className="muted" id="advanced-json-help">Changes stay in this editor until you press Apply JSON (or Ctrl+Enter). Unknown keys and studio_pose_camera pass through untouched.</small>
+        {dirty ? <span className="json-dirty-hint" role="status">Unsaved text in editor</span> : null}
       </div>
       {error ? <p className="pf-error json-error" role="alert" data-testid="json-error">{error}</p> : null}
+      {reloadConfirmOpen ? (
+        <ConfirmDialog
+          title="Discard JSON edits?"
+          description="Your unsaved editor text will be replaced with the current form settings."
+          confirmLabel="Discard edits"
+          danger
+          onConfirm={reloadFromForm}
+          onCancel={() => setReloadConfirmOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }

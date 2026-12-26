@@ -70,7 +70,7 @@
 }
 
 .vw-list-item-sub {
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--muted);
   word-break: break-all;
 }
@@ -79,7 +79,7 @@
   display: inline-block;
   padding: 2px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 11.5px;
   border: 1px solid var(--line);
   background: var(--panel-3);
   color: var(--text);
@@ -148,7 +148,7 @@
 .vw-table th {
   color: var(--muted);
   font-weight: 600;
-  font-size: 11px;
+  font-size: 11.5px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -195,7 +195,7 @@
   padding: 10px;
   white-space: pre-wrap;
   font-family: var(--font-code);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.45;
 }
 
@@ -207,10 +207,26 @@
 
 .vw-thumb-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
+}
+
+.vw-thumb-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
 }
 
 .vw-thumb-card img {
@@ -218,20 +234,55 @@
   height: 96px;
   object-fit: cover;
   display: block;
+  border-radius: 5px;
   background: #0d1119;
 }
 
-.vw-thumb-card span {
+.vw-thumb-kind {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(10, 14, 22, 0.78);
+  color: var(--text);
+  font-size: 11.5px;
+  text-transform: uppercase;
+}
+
+.vw-thumb-name {
   display: block;
-  padding: 6px 8px;
-  font-size: 11px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 4px;
+  border: 0;
+  background: transparent;
+  font: 11.5px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.vw-thumb-card .link::after { content: ""; position: absolute; inset: 0; }
+
+.vw-thumb-card .link { color: var(--accent-2); }
 .thumb-retry { position: relative; z-index: 2; min-height: 32px; }
 .vw-thumb-card .thumb-retry { width: 100%; height: 96px; }
+
+.dash-card-link { margin: 10px 0 0; font-size: 12px; }
+.dash-card-copy { font-size: 12px; margin: 0; }
+.dash-empty-copy { margin-top: 4px; }
+.dash-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.dash-section-head h3 { margin: 0; }
+.dash-task-list { max-height: 260px; }
+.dash-thumbs { margin-top: 2px; }
 .vw-compact { display: none; }
 @media (max-width: 700px) {
   .vw-table-wrap:has(.vw-compact) .vw-table { display: none; }

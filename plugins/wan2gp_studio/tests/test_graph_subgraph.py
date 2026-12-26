@@ -462,6 +462,12 @@ def test_block_store_macro_recipe_roundtrip_and_legacy_blocks(tmp_path):
     assert loaded["kind"] == "macro" and loaded["interface"] == sub["interface"]
     legacy = store.save(g, "Legacy")
     assert "kind" not in legacy and store.load(legacy["id"])["graph"]["nodes"]
+    renamed = store.rename(b["id"], "Recipe renamed")
+    assert renamed["id"] == b["id"] and renamed["name"] == "Recipe renamed"
+    assert renamed["kind"] == "macro" and renamed["graph"]["name"] == "Recipe renamed"
+    assert store.load(b["id"])["interface"] == sub["interface"]
+    with pytest.raises(ValueError):
+        store.rename(b["id"], "   ")
 
 
 def test_subgraph_routes_and_macro_block_api(tmp_path):
@@ -492,6 +498,12 @@ def test_subgraph_routes_and_macro_block_api(tmp_path):
 
     b = client.post("/api/graph/blocks", json={"graph": sub["graph"], "interface": sub["interface"], "name": "R1"})
     assert b.status_code == 200 and b.json()["kind"] == "macro"
+    block_id = b.json()["id"]
+    renamed = client.patch(f"/api/graph/blocks/{block_id}", json={"name": "R1 renamed"})
+    assert renamed.status_code == 200 and renamed.json()["name"] == "R1 renamed"
+    assert renamed.json()["interface"] == sub["interface"]
+    assert client.patch(f"/api/graph/blocks/{block_id}", json={"name": " "}).status_code == 400
+    assert client.patch("/api/graph/blocks/missing-block", json={"name": "Nope"}).status_code == 404
     bad = client.post("/api/graph/blocks", json={
         "graph": sub["graph"], "name": "Bad",
         "interface": {"inputs": [{"name": "p", "targets": [{"node": "missing", "port": "prompt"}]}], "outputs": []},

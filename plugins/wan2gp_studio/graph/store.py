@@ -191,6 +191,26 @@ class BlockStore(_JsonDirStore):
         out.sort(key=lambda item: item.get("updated_at", 0), reverse=True)
         return out
 
+    def rename(self, block_id: str, name: str) -> dict[str, Any] | None:
+        clean = str(name or "").strip()
+        if not clean:
+            raise ValueError("Block name is required.")
+        path = self._path_for_slug(block_id)
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Stored block '{block_id}' is unreadable: {exc}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"Stored block '{block_id}' is unreadable.")
+        data["name"] = clean
+        if isinstance(data.get("graph"), dict):
+            data["graph"]["name"] = clean
+        data["updated_at"] = time.time()
+        self._write_atomic(path, data)
+        return data
+
     def delete(self, block_id: str) -> bool:
         path = self._path_for_slug(block_id)
         if not path.is_file():

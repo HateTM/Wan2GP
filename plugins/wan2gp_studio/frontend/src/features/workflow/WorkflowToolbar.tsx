@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { MouseEvent, RefObject } from "react";
 
 export interface WorkflowToolbarProps {
   currentName: string;
@@ -32,6 +32,7 @@ export interface WorkflowToolbarProps {
 export function WorkflowToolbar({
   currentName,
   currentSlug,
+  dirty,
   busy,
   hasNodes,
   runActive,
@@ -55,88 +56,62 @@ export function WorkflowToolbar({
   onExportStudio,
   onExportComfy,
 }: WorkflowToolbarProps) {
+  const isNewDraft = !currentSlug;
+  const saveDisabled = busy || (!dirty && !isNewDraft);
+  const dirtyLabel = dirty || isNewDraft ? (isNewDraft ? "Not saved yet" : "Unsaved changes") : "All changes saved";
+  const closeMenu = (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.closest("details")?.removeAttribute("open");
+  };
+
   return (
-    <div className={`wf-toolbar${hasNodes ? "" : " wf-draft"}`}>
+    <div className={`wf-toolbar${hasNodes ? "" : " wf-draft"}`} data-testid="workflow-toolbar">
       <input
         className="input wf-name-input"
         aria-label="Workflow name"
         value={currentName}
         onChange={(e) => onNameChange(e.target.value)}
       />
-      <button type="button" className={`btn ${hasNodes ? "btn-primary" : "btn-secondary"} btn-sm`} data-testid="workflow-save" onClick={onSave} disabled={busy}>
+      <span
+        className={`wf-dirty-state${dirty || isNewDraft ? " is-dirty" : ""}`}
+        data-testid="workflow-dirty-state"
+        data-dirty={dirty ? "true" : "false"}
+        role="status"
+      >
+        {dirtyLabel}
+      </span>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        data-testid="workflow-save"
+        onClick={onSave}
+        disabled={saveDisabled}
+        title={dirty || isNewDraft ? "Save workflow (Ctrl+S)" : "No unsaved changes"}
+      >
         Save
       </button>
-      {hasNodes && <button type="button" className="btn btn-secondary btn-sm" onClick={onSaveAsCopy} disabled={busy}>
+      {hasNodes && <button type="button" className="btn btn-quiet btn-sm" onClick={onSaveAsCopy} disabled={busy}>
         Save copy
       </button>}
       <button type="button" className="btn btn-quiet btn-sm" onClick={onNew}>
         New
       </button>
-      {hasNodes && <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-templates-btn" onClick={onOpenTemplates}>
+      {hasNodes && <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-templates-btn" onClick={onOpenTemplates}>
         Templates
       </button>}
-      {hasNodes && onCollapseToMacro ? (
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          data-testid="workflow-collapse-macro"
-          title="Collapse the selected nodes into one reusable macro node with typed ports"
-          onClick={onCollapseToMacro}
-        >
-          Collapse to macro
-        </button>
-      ) : null}
       <span className="spacer" />
-      {hasNodes && <label
-        className="wf-reuse-toggle"
-        title="Take the output of an unchanged node from an earlier run instead of running it again. Nodes with a random seed always run."
-      >
-        <input
-          type="checkbox"
-          data-testid="workflow-reuse-cached"
-          checked={reuseCached}
-          disabled={runActive}
-          onChange={(e) => onReuseCachedChange(e.target.checked)}
-        />
-        Reuse cached outputs
-      </label>}
-      <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-validate" onClick={onValidate}>
-        Validate
-      </button>
       <button
         type="button"
         className="btn btn-primary btn-sm"
         data-testid="workflow-run"
         onClick={onRun}
         disabled={busy || runActive || !hasNodes}
-        title={!hasNodes ? "Add a node or choose a template to start" : undefined}
+        title={!hasNodes ? "Add a node or choose a template to start" : "Run workflow (Ctrl+Enter)"}
       >
         Run
       </button>
-      {(hasNodes || runActive) && <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-cancel" onClick={onCancel} disabled={!runActive}>
+      {runActive && <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-cancel" onClick={onCancel}>
         Cancel
       </button>}
-      {(hasNodes || activeRunId) && <>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          data-testid="workflow-repeat"
-          onClick={onRepeat}
-          disabled={!activeRunId || runActive || busy}
-        >
-          Repeat
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          data-testid="workflow-retry-failed"
-          onClick={onRetry}
-          disabled={!retryable || runActive || busy}
-          title="Run the last run again from the node it stopped at, keeping the outputs of the nodes it completed"
-        >
-          Retry from failed node
-        </button>
-      </>}
       <input
         ref={fileInputRef}
         type="file"
@@ -149,20 +124,99 @@ export function WorkflowToolbar({
           e.target.value = "";
         }}
       />
-      <details className="wf-files" key={hasNodes ? "graph" : "draft"} open={hasNodes}>
-        <summary className="btn btn-quiet btn-sm">File actions</summary>
-        <div className="wf-file-actions">
-          <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-import-btn" onClick={() => fileInputRef.current?.click()}>
+      <details className="wf-more" key={hasNodes ? "graph" : "draft"} data-testid="workflow-more">
+        <summary className="btn btn-quiet btn-sm">More actions</summary>
+        <div className="wf-more-menu" aria-label="More workflow actions">
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            data-testid="workflow-validate"
+            onClick={(e) => { closeMenu(e); onValidate(); }}
+          >
+            Validate
+          </button>
+          {hasNodes && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              onClick={(e) => { closeMenu(e); onSaveAsCopy(); }}
+              disabled={busy}
+            >
+              Save copy
+            </button>
+          )}
+          {hasNodes && onCollapseToMacro ? (
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              data-testid="workflow-collapse-macro"
+              title="Collapse the selected nodes into one reusable macro node with typed ports"
+              onClick={(e) => { closeMenu(e); onCollapseToMacro(); }}
+            >
+              Collapse to macro
+            </button>
+          ) : null}
+          {(hasNodes || activeRunId) && (
+            <>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                data-testid="workflow-repeat"
+                onClick={(e) => { closeMenu(e); onRepeat(); }}
+                disabled={!activeRunId || runActive || busy}
+                title="Run the workflow again with its current settings"
+              >
+                Run again
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet btn-sm"
+                data-testid="workflow-retry-failed"
+                onClick={(e) => { closeMenu(e); onRetry(); }}
+                disabled={!retryable || runActive || busy}
+                title="Run the last run again from the node it stopped at, keeping the outputs of the nodes it completed"
+              >
+                Retry from failed node
+              </button>
+            </>
+          )}
+          {hasNodes && (
+            <label
+              className="wf-reuse-toggle"
+              title="Take the output of an unchanged node from an earlier run instead of running it again. Nodes with a random seed always run."
+            >
+              <input
+                type="checkbox"
+                data-testid="workflow-reuse-cached"
+                checked={reuseCached}
+                disabled={runActive}
+                onChange={(e) => onReuseCachedChange(e.target.checked)}
+              />
+              Use cached outputs
+            </label>
+          )}
+          <div className="wf-more-sep" role="separator" />
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            data-testid="workflow-import-btn"
+            onClick={(e) => { closeMenu(e); fileInputRef.current?.click(); }}
+          >
             Import JSON
           </button>
-          <button type="button" className="btn btn-quiet btn-sm" data-testid="workflow-export-studio" onClick={onExportStudio}>
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            data-testid="workflow-export-studio"
+            onClick={(e) => { closeMenu(e); onExportStudio(); }}
+          >
             Export Studio
           </button>
           <button
             type="button"
             className="btn btn-quiet btn-sm"
             data-testid="workflow-export-comfy"
-            onClick={onExportComfy}
+            onClick={(e) => { closeMenu(e); onExportComfy(); }}
             title={currentSlug ? "Export saved workflow as ComfyUI UI JSON" : "Save workflow first to export ComfyUI"}
           >
             Export ComfyUI
