@@ -15,6 +15,7 @@ export interface WorkflowToolbarProps {
   onSave: () => void;
   onSaveAsCopy: () => void;
   onNew: () => void;
+  onOpenTemplates: () => void;
   onValidate: () => void;
   onRun: () => void;
   onCancel: () => void;
@@ -40,6 +41,7 @@ export function WorkflowToolbar({
   onSave,
   onSaveAsCopy,
   onNew,
+  onOpenTemplates,
   onValidate,
   onRun,
   onCancel,
@@ -66,6 +68,9 @@ export function WorkflowToolbar({
       </button>
       <button type="button" className="btn btn-quiet btn-sm" onClick={onNew}>
         New
+      </button>
+      <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-templates-btn" onClick={onOpenTemplates}>
+        Templates
       </button>
       <span className="spacer" />
       <label

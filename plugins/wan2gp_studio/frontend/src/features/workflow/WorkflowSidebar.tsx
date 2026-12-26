@@ -20,6 +20,7 @@ export interface WorkflowSidebarProps {
   onInsertBlock: (block: GraphBlockEntry) => void;
   onDeleteBlock: (blockId: string) => void;
   onLoadTemplate: (template: GraphTemplateEntry) => void;
+  onOpenTemplates: () => void;
   onOpenWorkflow: (slug: string) => void;
   onDeleteWorkflow: (slug: string) => void;
 }
@@ -38,6 +39,7 @@ export function WorkflowSidebar({
   onInsertBlock,
   onDeleteBlock,
   onLoadTemplate,
+  onOpenTemplates,
   onOpenWorkflow,
   onDeleteWorkflow,
 }: WorkflowSidebarProps) {
@@ -92,13 +94,17 @@ export function WorkflowSidebar({
       </div>
 
       <div className="wf-section-title">Templates</div>
+      <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-sidebar-templates" onClick={onOpenTemplates}>
+        Browse all templates…
+      </button>
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {templates.map((template) => (
           <button
             key={template.id}
             type="button"
-            className="btn btn-quiet btn-sm"
+            className="btn btn-quiet btn-sm wf-template-btn"
             style={{ textAlign: "left" }}
+            title={template.ready === false ? (template.missing ?? []).join("; ") : template.description}
             data-template-id={template.id}
             onClick={() => onLoadTemplate(template)}
           >

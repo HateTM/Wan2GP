@@ -214,11 +214,23 @@ export interface GraphValidationResult {
   warnings: string[];
 }
 
+/** A starter graph with its models and processors bound to this installation by the server. */
 export interface GraphTemplateEntry {
   id: string;
   name: string;
   description?: string;
+  category: string;
+  category_label?: string;
   graph: GraphIR;
+  /** Every model and processor the template needs is installed and enabled. */
+  ready?: boolean;
+  missing?: string[];
+  /** Inputs the bound models have no port for, and processors no catalog reports. */
+  notes?: string[];
+  /** Node id to the model_type the server bound to it. */
+  models?: Record<string, string>;
+  /** Node titles in graph order: the chain the template builds. */
+  steps?: string[];
 }
 
 export interface GraphRunSnapshot {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Background,
@@ -58,6 +58,13 @@ import {
 import { WorkflowSidebar } from "./WorkflowSidebar";
 import { WorkflowToolbar } from "./WorkflowToolbar";
 import { WorkflowNodeMenu, type WorkflowNodeMenuState } from "./WorkflowNodeMenu";
+const WorkflowTemplatePicker = lazy(() =>
+  import("./WorkflowTemplatePicker").then((m) => ({ default: m.WorkflowTemplatePicker })),
+);
+const WorkflowEmptyState = lazy(() =>
+  import("./WorkflowTemplatePicker").then((m) => ({ default: m.WorkflowEmptyState })),
+);
+
 import {
   ImportReportBox,
   RunStatusCard,
@@ -104,6 +111,8 @@ function WorkflowWorkspace() {
   const [saving, setSaving] = useState(false);
   const [nodeMenu, setNodeMenu] = useState<WorkflowNodeMenuState | null>(null);
   const closeNodeMenu = useCallback(() => setNodeMenu(null), []);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const closeTemplates = useCallback(() => setTemplatesOpen(false), []);
 
   const { busy, runActive, retryable, run, cancel, repeat, retry } = useWorkflowRuns({ onValidated: setValidation });
 
@@ -271,6 +280,7 @@ function WorkflowWorkspace() {
   };
 
   const handleLoadTemplate = (template: GraphTemplateEntry) => {
+    setTemplatesOpen(false);
     graphStore.getState().setGraph(template.graph, portsResolver, null);
     setValidation(null);
     setImportReport(null);
@@ -373,6 +383,7 @@ function WorkflowWorkspace() {
         onInsertBlock={handleInsertBlock}
         onDeleteBlock={(blockId) => void deleteGraphBlock(blockId).then(() => queryClient.invalidateQueries({ queryKey: ["graph", "catalog"] }))}
         onLoadTemplate={handleLoadTemplate}
+        onOpenTemplates={() => setTemplatesOpen(true)}
         onOpenWorkflow={(slug) => void handleOpenWorkflow(slug)}
         onDeleteWorkflow={(slug) => void handleDeleteWorkflow(slug)}
       />
@@ -396,6 +407,7 @@ function WorkflowWorkspace() {
             setValidation(null);
             setImportReport(null);
           }}
+          onOpenTemplates={() => setTemplatesOpen(true)}
           onValidate={() => void runValidate()}
           onRun={() => void run()}
           onCancel={() => void cancel()}
@@ -456,6 +468,11 @@ function WorkflowWorkspace() {
             <MiniMap pannable zoomable />
             <Controls />
           </ReactFlow>
+          {!nodes.length ? (
+            <Suspense fallback={null}>
+              <WorkflowEmptyState onOpen={() => setTemplatesOpen(true)} />
+            </Suspense>
+          ) : null}
           <WorkflowNodeMenu
             menu={nodeMenu}
             nodeName={menuNodeName}
@@ -465,6 +482,18 @@ function WorkflowWorkspace() {
           />
         </div>
       </div>
+
+      {templatesOpen ? (
+        <Suspense fallback={null}>
+          <WorkflowTemplatePicker
+            templates={templatesQuery.data || []}
+            models={catalog?.models || []}
+            replacesCanvas={nodes.length > 0}
+            onClose={closeTemplates}
+            onPick={handleLoadTemplate}
+          />
+        </Suspense>
+      ) : null}
 
       <aside className="wf-panel" aria-label="Inspector and run status">
         <h3>Inspector</h3>

@@ -1,5 +1,30 @@
 # WanGP Cockpit — архитектура
 
+> **Актуализация на 2026-12-26 — UX-001: стартовые шаблоны и мастер выбора.**
+> `GET /api/graph/templates` отдаёт 12 шаблонов — 6 базовых (`basics`) и 6 пайплайнов (`pipelines`: Text → Image → Upscale,
+> Image → Video → Spatial + Temporal Upscale, Video → Control / Edit, Image → Edit, Image → Remove Background, Text → Music), —
+> привязанных к моделям и процессорам **этой** установки. Модуль `graph/templates.py` стал пакетом `graph/templates/`:
+> `base.py` (строители узлов и рёбер), `starters.py`, `pipelines.py`, `adapt.py` (`Adapter`, `Role`).
+> - **Роли моделей**: генеративный узел шаблона несёт `params._role` (`t2i`, `edit_image`, `bg_removal`, `i2v`, `video_control`,
+>   `audio`). Адаптер подбирает модель по выходу (`main_output`), предпочитает установленные (`availability.available`) и
+>   семейства роли (Flux / Z-Image / Qwen Image, Wan / LTX2 / MiniMax H3, VACE, ACE-Step, `fibo2_rmbg3`); у роли `t2i` есть
+>   список `avoid` (edit / kontext / rmbg-модели не становятся text-to-image). Ничего не найдено — остаётся модель по умолчанию,
+>   а шаблон получает `ready: false` и `missing`.
+> - **Порты**: ребро, у которого выбранная модель не имеет входа, отбрасывается (`node_ports`), осиротевший входной узел
+>   уходит, причина попадает в `notes`. Поэтому пайплайн Image → Video с одним text-to-video модулем превращается в рабочий
+>   text-to-video, а не в нерабочий шаблон.
+> - **Процессоры**: стадия `postprocess` берёт первый `enabled` процессор нужного типа и вида медиа с весами
+>   `installed|not_required|unknown`; иначе — обычный для этой стадии (`lanczos`, `rife`) и `ready: false`, если каталог такие
+>   процессоры знает, но ни один не готов.
+> - Каждая запись: `id`, `name`, `description`, `category`, `category_label`, `graph`, `ready`, `missing`, `notes`, `models`
+>   (id узла → `model_type`), `steps` (заголовки узлов по порядку).
+> - **Фронтенд**: лениво загружаемый `WorkflowTemplatePicker.tsx` (отдельный чанк ~4 КБ) — вкладки All / Basics / Pipelines,
+>   поиск по названию, описанию и шагам, карточка с цепочкой шагов, именами моделей и причиной `Not ready`. Открывается с пустого
+>   холста (`WorkflowEmptyState`), кнопкой **Templates** в тулбаре и **Browse all templates…** в сайдбаре; при непустом холсте
+>   предупреждает, что узлы будут заменены. Чистая логика — `workflowTemplates.ts`.
+> - **Тесты**: `tests/test_graph_templates.py` (15), Vitest `workflowTemplates.test.ts` (6), Playwright
+>   `e2e/test_spa_workflow_templates.py`.
+>
 > **Актуализация на 2026-12-26 — WF-006: мемоизация шагов, повтор с неудачного узла и запуск до узла.**
 > Движок графов больше не исполняет неизменившиеся узлы заново, когда включён режим **Reuse cached outputs** (переключатель
 > в тулбаре, по умолчанию выключен, запоминается в `localStorage`).
@@ -852,7 +877,7 @@ Workflow-канвас отделён от родительского окна в
 |---|---|
 | `GET /api/graph/status` | `{state: "available", engine: "studio-native", schema, version, node_types_v1, node_types_deferred}` |
 | `GET /api/graph/catalog` | Каталог: типы узлов с портами (`available`, `deferred`, `reason`), модели с `native_settings`, `resolution_choices` и возможностями, сохранённые блоки |
-| `GET /api/graph/templates` | Шесть встроенных шаблонов |
+| `GET /api/graph/templates` | 12 стартовых шаблонов (6 базовых, 6 пайплайнов), привязанных к установленным моделям и процессорам: `ready` / `missing` / `notes` (UX-001) |
 | `GET /api/graph/workflows` | Список сохранённых графов (`slug`, `name`, `updated_at`, число узлов) |
 | `GET /api/graph/workflows/{slug}` | Загрузка графа по slug |
 | `POST /api/graph/workflows` | Сохранение нового графа, тело `{graph, name?}` |

@@ -238,7 +238,12 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
 
     @app.get("/api/graph/templates")
     def graph_templates():
-        return build_templates()
+        """Starter templates with their models and processors bound to this installation."""
+        return build_templates(
+            rt.graph_models_for_catalog(),
+            rt.graph_model_defs() or {},
+            get_catalog().as_dict()["processes"],
+        )
 
     @app.post("/api/graph/runs")
     async def graph_runs_start(request: Request):

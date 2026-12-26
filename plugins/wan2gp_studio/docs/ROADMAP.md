@@ -120,18 +120,30 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ---
 
-## 3. Verification Baseline (2026-12-26, after `WF-006`)
+### `UX-001` — Starter Workflow Templates & Guided Onboarding
+**Status**: Done & verified (unit + Vitest + Playwright E2E)
+
+- **Templates** — `graph/templates.py` became the package [`graph/templates/`](../graph/templates/): [`base.py`](../graph/templates/base.py), [`starters.py`](../graph/templates/starters.py) (the six former built-ins, now `category: basics`), [`pipelines.py`](../graph/templates/pipelines.py) and [`adapt.py`](../graph/templates/adapt.py). Six pipelines cover the core WanGP families: Text → Image → Upscale (Flux / Z-Image / Qwen Image), Image → Video → Spatial + Temporal Upscale (Wan / LTX2 / MiniMax H3), Video → Control / Edit (VACE / Wan Control), Image → Edit (Qwen Image Edit / Kontext), Image → Remove Background (`fibo2_rmbg3`), Text → Music (ACE-Step).
+- **Adapted to the installation** — a generation node carries `params._role` (`t2i`, `edit_image`, `bg_removal`, `i2v`, `video_control`, `audio`). `Adapter.pick_model` takes an installed model (`availability.available`) of the role's family by `main_output`, then any installed model of that output; `t2i` avoids edit / Kontext / RMBG models. A `postprocess` stage takes the first `enabled` processor of its stage and media kind with weights `installed` / `not_required` / `unknown`, else the usual one (`lanczos`, `rife`).
+- **Port-driven shape** — an edge whose bound model has no such input is dropped (`node_ports`) together with the orphaned input node, and the reason goes to `notes`: with only a text-to-video model installed, Image → Video becomes a working text-to-video pipeline.
+- **`GET /api/graph/templates`** — 12 entries with `category`, `category_label`, `graph`, `ready`, `missing`, `notes`, `models` (node → `model_type`) and `steps` (node titles in graph order). `ready` is false when a role found no installed model or a stage has no enabled weighted processor.
+- **Frontend** — [`WorkflowTemplatePicker.tsx`](../frontend/src/features/workflow/WorkflowTemplatePicker.tsx) (`React.lazy`, its own 3.95 kB chunk): All / Basics / Pipelines tabs, search over name, description and step titles, cards with the step chain, bound model names and the reason a template is `Not ready`. It opens from the empty canvas (`WorkflowEmptyState`), the **Templates** toolbar button and **Browse all templates…** in the sidebar; with nodes on the canvas it says they will be replaced. The sidebar quick list stays, dimmed with the reason in a tooltip. Pure logic in [`workflowTemplates.ts`](../frontend/src/features/workflow/workflowTemplates.ts).
+- **Tests**: [`test_graph_templates.py`](../tests/test_graph_templates.py) (15: role binding, available-over-absent, missing models, port-driven pruning, processor readiness, headless shape, the endpoint); Vitest [`workflowTemplates.test.ts`](../frontend/src/features/workflow/workflowTemplates.test.ts) (6); Playwright [`e2e/test_spa_workflow_templates.py`](../e2e/test_spa_workflow_templates.py) (empty-canvas entry, tabs, search, one-click load of the model-bound graph, replace warning, sidebar list).
+
+---
+
+## 3. Verification Baseline (2026-12-26, after `UX-001`)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit, IR, API, ComfyUI corpus, processor catalog & step memoization | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 201 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
-| Browser E2E (Workflow + 3D Pose Camera + processor catalog + step memoization in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py plugins/wan2gp_studio/e2e/test_spa_workflow_cache.py -q` | 5 passed, 0 failed |
-| Combined Python suite | every unit and browser E2E module in one `pytest` run (`pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e -q`) | **213 passed, 5 skipped, 0 failed** |
-| Every browser E2E module (all 9 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 12 passed, 0 failed |
+| Backend unit, IR, API, ComfyUI corpus, processor catalog, step memoization & starter templates | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 216 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
+| Browser E2E (Workflow + 3D Pose Camera + processor catalog + step memoization + template picker in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py plugins/wan2gp_studio/e2e/test_spa_workflow_cache.py plugins/wan2gp_studio/e2e/test_spa_workflow_templates.py -q` | 6 passed, 0 failed |
+| Combined Python suite | every unit and browser E2E module in one `pytest` run (`pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e -q`) | **229 passed, 5 skipped, 0 failed** |
+| Every browser E2E module (all 10 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 13 passed, 0 failed |
 | Real WanGP processor registries (opt-in) | `WAN2GP_STUDIO_LIVE_PROCESSORS=1 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests/test_graph_processors_live.py -q` | 3 passed |
 | Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` | **0 errors** |
-| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **14 files / 95 tests passed** |
-| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 52 kB) |
+| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **15 files / 101 tests passed** |
+| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 53 kB, `WorkflowTemplatePicker` chunk 3.95 kB) |
 
 ---
 
@@ -147,16 +159,7 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ## 5. Roadmap Ahead
 
-### P1 — High-Impact Product Differentiators (next up: `UX-001`)
-
-#### 2. `UX-001` — Starter Workflow Templates & Guided Onboarding
-- Curated, ready-to-run Cockpit graph templates covering core WanGP pipelines:
-  - Text → Image (Flux / Z-Image / Qwen Image)
-  - Image → Video → Spatial + Temporal Upscale (Wan / LTX2 / MiniMax H3)
-  - Video Edit / Control / Animate (VACE / Wan Control)
-  - Image Edit / Background Removal (`fibo2_rmbg3`)
-  - Audio / Music Generation (ACE-Step)
-- One-click template picker modal on empty canvas or toolbar menu, adapted to installed WanGP models.
+### P1 — High-Impact Product Differentiators (next up: `WF-004`)
 
 #### 3. `WF-004` — Reusable Subgraph / Recipe Macro Nodes
 - Allow users to collapse a multi-node chain (e.g. Prompt Enhancer → Generate → Upscale) into a reusable macro/subgraph node with typed exposed inputs/outputs, stored as native Studio IR subgraphs.
