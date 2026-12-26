@@ -78,8 +78,14 @@ export function WorkflowSidebar({
       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
         {blocks.map((block) => (
           <div className="wf-library-item" key={block.id}>
-            <button type="button" className="btn btn-quiet btn-sm" onClick={() => onInsertBlock(block)}>
-              + {block.name}
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              data-testid={`block-insert-${block.id}`}
+              data-macro={block.kind === "macro" ? "true" : undefined}
+              onClick={() => onInsertBlock(block)}
+            >
+              {block.kind === "macro" ? "◆ " : "+ "}{block.name}{block.kind === "macro" ? " (macro)" : ""}
             </button>
             <button
               type="button"

@@ -16,6 +16,7 @@ export interface WorkflowToolbarProps {
   onSaveAsCopy: () => void;
   onNew: () => void;
   onOpenTemplates: () => void;
+  onCollapseToMacro?: () => void;
   onValidate: () => void;
   onRun: () => void;
   onCancel: () => void;
@@ -42,6 +43,7 @@ export function WorkflowToolbar({
   onSaveAsCopy,
   onNew,
   onOpenTemplates,
+  onCollapseToMacro,
   onValidate,
   onRun,
   onCancel,
@@ -72,6 +74,17 @@ export function WorkflowToolbar({
       <button type="button" className="btn btn-secondary btn-sm" data-testid="workflow-templates-btn" onClick={onOpenTemplates}>
         Templates
       </button>
+      {onCollapseToMacro ? (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          data-testid="workflow-collapse-macro"
+          title="Collapse the selected nodes into one reusable macro node with typed ports"
+          onClick={onCollapseToMacro}
+        >
+          Collapse to macro
+        </button>
+      ) : null}
       <span className="spacer" />
       <label
         className="wf-reuse-toggle"

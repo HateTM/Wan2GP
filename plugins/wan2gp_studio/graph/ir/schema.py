@@ -57,6 +57,8 @@ DEFERRED_NODE_REASONS = {
 }
 DEFERRED_NODE_TYPES = set(DEFERRED_NODE_REASONS)
 
+SUBGRAPH_NODE_TYPE = "subgraph"
+
 V1_NODE_TYPES = (
     INPUT_NODE_TYPES
     | GENERATION_NODE_TYPES
@@ -65,7 +67,8 @@ V1_NODE_TYPES = (
     | PROMPT_ENHANCER_TYPES
     | PROCESS_NODE_TYPES_V1
 )
-ALL_KNOWN_NODE_TYPES = V1_NODE_TYPES | DEFERRED_NODE_TYPES
+# Macro container nodes are expanded before execution; they are not standalone palette node types.
+ALL_KNOWN_NODE_TYPES = V1_NODE_TYPES | DEFERRED_NODE_TYPES | {SUBGRAPH_NODE_TYPE}
 
 PORT_TYPES = {"image", "video", "audio", "media", "mask", "text", "prompt", "config"}
 MEDIA_PORT_TYPES = {"image", "video", "audio", "media", "mask"}

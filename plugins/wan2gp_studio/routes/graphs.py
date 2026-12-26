@@ -26,6 +26,7 @@ from ..graph.ir import (
 )
 from ..graph.processors import get_catalog
 from ..graph.store import _SAFE_SLUG_RE
+from ..graph.subgraph import build_macro_node, expand_graph, normalize_interface
 from ..graph.templates import build_templates
 from ..runtime import StudioRuntime, graph_run_errors
 
@@ -172,7 +173,7 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
         data = (
             record["graph"]
             if fmt == "studio"
-            else export_comfyui_ui(record["graph"], rt.graph_model_defs())
+            else export_comfyui_ui(expand_graph(record["graph"], rt.graph_model_defs()).graph, rt.graph_model_defs())
             if fmt == "comfyui"
             else None
         )
@@ -221,10 +222,48 @@ def register_graph_routes(app: FastAPI, rt: StudioRuntime) -> None:
         graph = payload.get("graph") if isinstance(payload, dict) else None
         if not isinstance(graph, dict):
             raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        interface = payload.get("interface") if isinstance(payload.get("interface"), dict) else None
+        if interface is not None:
+            _, problems = normalize_interface(interface, graph, rt.graph_model_defs())
+            if problems:
+                raise HTTPException(status_code=400, detail="; ".join(problems))
         try:
-            return rt.block_store.save(graph, payload.get("name"))
+            return rt.block_store.save(graph, payload.get("name"), interface=interface)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/graph/subgraphs/collapse")
+    async def graph_subgraph_collapse(request: Request):
+        """Build one macro node from selected nodes of ``graph`` (pure transform, nothing persisted)."""
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        selected = payload.get("selected_ids") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict) or not isinstance(selected, list):
+            raise HTTPException(status_code=400, detail="Request body must include 'graph' and 'selected_ids' array.")
+        try:
+            macro = build_macro_node(
+                str(payload.get("node_id") or "macro"),
+                str(payload.get("name") or "Macro"),
+                graph,
+                {str(v) for v in selected},
+                model_defs=rt.graph_model_defs() or None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"node": macro}
+
+    @app.post("/api/graph/subgraphs/expand")
+    async def graph_subgraph_expand(request: Request):
+        """Expand macro ``subgraph`` nodes into a flat Studio IR graph (pure transform)."""
+        payload = await request.json()
+        graph = payload.get("graph") if isinstance(payload, dict) else None
+        if not isinstance(graph, dict):
+            raise HTTPException(status_code=400, detail="Request body must include a 'graph' object.")
+        try:
+            flat = expand_graph(graph, rt.graph_model_defs()).graph
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"graph": flat, "node_count": len(flat["nodes"]), "edge_count": len(flat["edges"])}
 
     @app.delete("/api/graph/blocks/{block_id}")
     def graph_blocks_delete(block_id: str):

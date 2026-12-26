@@ -28,7 +28,8 @@ from .run_record import (
     run_snapshot,
     write_output_sidecar,
 )
-from .scope import induced_subgraph, run_scope
+from .scope import induced_subgraph
+from .subgraph import expand_graph, scope_for_up_to
 
 logger = logging.getLogger(__name__)
 
@@ -141,16 +142,25 @@ class GraphRunner:
 
         norm = normalize_graph(graph)
         catalog = get_catalog()
+        model_defs = self._model_defs() or None
         try:
-            scope = run_scope(norm["nodes"], norm["edges"], str(up_to)) if up_to else None
-            topological_order(norm)
+            expansion = expand_graph(norm, model_defs)
+            flat = expansion.graph
+            scope = scope_for_up_to(flat, expansion.macro_children, str(up_to)) if up_to else None
+            topological_order(flat)
         except ValueError as exc:
             raise ValueError(str(exc)) from exc
-        executed = induced_subgraph(norm, scope) if scope is not None else norm
-        validation = validate_graph(executed, self._model_defs() or None, processor_catalog=catalog)
+        executed = induced_subgraph(flat, scope) if scope is not None else flat
+        validation = validate_graph(executed, model_defs, processor_catalog=catalog)
         if not validation["ok"]:
             raise ValueError("; ".join(validation["errors"]) or "Invalid workflow graph.")
 
+        display_scope = None
+        if scope is not None:
+            display_scope = {
+                n["id"] for n in norm["nodes"]
+                if n["id"] in scope or any(cid in scope for cid in expansion.macro_children.get(n["id"], []))
+            }
         reuse = None
         if reuse_cached or base:
             reuse = OutputReuse(self._cache_index() if reuse_cached else None, base=base)
@@ -166,7 +176,7 @@ class GraphRunner:
                 run_id=run_id,
                 graph=norm,
                 inputs=inputs if inputs is not None else [],
-                scope=scope,
+                scope=display_scope,
                 reuse_cached=reuse_cached,
                 up_to=up_to,
                 retry_of=retry_of,
@@ -177,7 +187,7 @@ class GraphRunner:
 
         thread = threading.Thread(
             target=self._run_worker,
-            args=(record, norm, inputs if inputs is not None else [], session, reuse, scope),
+            args=(record, flat, inputs if inputs is not None else [], session, reuse, scope, expansion.macro_children),
             name=f"studio-graph-{run_id[:8]}",
             daemon=True,
         )
@@ -227,28 +237,39 @@ class GraphRunner:
 
     def cache_report(self, graph: dict[str, Any]) -> dict[str, Any]:
         """Per node: its content hash, whether it randomizes and whether a run with reuse on would take
-        its output from the cache instead of running it."""
+        its output from the cache instead of running it. Macro nodes aggregate their inner leaves."""
+        from .cache import digest
+
         norm = normalize_graph(graph)
-        topological_order(norm)
+        exp = expand_graph(norm, self._model_defs() or None)
+        flat = exp.graph
+        topological_order(flat)
         try:
             session = self._session_provider() if callable(self._session_provider) else None
         except Exception:
             session = None
         fingerprints = content_hashes(
-            norm, catalog=get_catalog(), model_defs=self._model_defs() or None, host=HostAdapter(session, self.plugin),
+            flat, catalog=get_catalog(), model_defs=self._model_defs() or None, host=HostAdapter(session, self.plugin),
         )
-        plan = reuse_plan(norm, fingerprints, self._cache_index())
-        return {
-            "nodes": {
-                str(node["id"]): {
-                    "hash": fingerprints[str(node["id"])].content_hash,
-                    "cached": bool(node.get("enabled", True)) and plan.get(str(node["id"]), False),
-                    "volatile": fingerprints[str(node["id"])].volatile,
-                }
-                for node in norm["nodes"]
-                if str(node["id"]) in fingerprints
-            },
-        }
+        plan = reuse_plan(flat, fingerprints, self._cache_index())
+        report: dict[str, dict[str, Any]] = {}
+        for node in norm["nodes"]:
+            node_id = str(node["id"])
+            if node["type"] != "subgraph":
+                if node_id in fingerprints:
+                    report[node_id] = {
+                        "hash": fingerprints[node_id].content_hash,
+                        "cached": bool(node.get("enabled", True)) and plan.get(node_id, False),
+                        "volatile": fingerprints[node_id].volatile,
+                    }
+                continue
+            kids = [k for k in exp.macro_children.get(node_id, []) if k in fingerprints]
+            report[node_id] = {
+                "hash": digest([fingerprints[k].content_hash for k in kids]),
+                "cached": bool(node.get("enabled", True)) and bool(kids) and all(plan.get(k, False) for k in kids),
+                "volatile": any(fingerprints[k].volatile for k in kids),
+            }
+        return {"nodes": report}
 
     def _write_output_sidecar(self, path: str | Path, run_id: str, graph_name: str, graph: dict[str, Any]) -> None:
         try:
@@ -264,11 +285,36 @@ class GraphRunner:
         session: Any,
         reuse: OutputReuse | None,
         scope: set[str] | None,
+        macro_children: dict[str, list[str]] | None = None,
     ) -> None:
         node_types = {node["id"]: node["type"] for node in graph.get("nodes") or []}
         node_models = {node["id"]: str((node.get("params") or {}).get("model_type") or "") for node in graph.get("nodes") or []}
-        unload_flags = graph_unload_flags(graph)
+        unload_flags = graph_unload_flags(record["graph"] if isinstance(record.get("graph"), dict) else graph)
         last_seen_model = {"type": ""}
+        children_of = macro_children or {}
+        owner_of = {cid: mid for mid, kids in children_of.items() for cid in kids}
+        leaf_states: dict[str, str] = {}
+
+        def macro_aggregate(mid: str) -> str:
+            kids = children_of.get(mid) or []
+            vals = [leaf_states.get(kid, record["nodes"].get(mid, "queued")) for kid in kids]
+            if not vals:
+                return record["nodes"].get(mid, "queued")
+            if "error" in vals:
+                return "error"
+            if "cancelled" in vals:
+                return "cancelled"
+            if all(v == "skipped" for v in vals):
+                return "skipped"
+            if all(v in ("done", "reused", "skipped") for v in vals):
+                if "reused" in vals and all(v in ("reused", "skipped") for v in vals):
+                    return "reused"
+                return "done"
+            if any(v == "running" for v in vals):
+                return "running"
+            if all(v in ("done", "reused", "skipped", "queued") for v in vals) and any(v in ("done", "reused") for v in vals):
+                return "running"
+            return record["nodes"].get(mid, "queued")
 
         try:
             def on_progress(message: str, overall_pct: float) -> None:
@@ -278,7 +324,13 @@ class GraphRunner:
                 self._emit(record, "progress", {"progress": record["progress"], "message": record["message"]})
 
             def on_node(node_id: str, state: str, result: Any) -> None:
-                record["nodes"][node_id] = state
+                macro_id = owner_of.get(node_id)
+                target_id = macro_id or node_id
+                if macro_id:
+                    leaf_states[node_id] = state
+                    record["nodes"][macro_id] = macro_aggregate(macro_id)
+                else:
+                    record["nodes"][node_id] = state
                 if state == "running" and node_types.get(node_id) in GENERATION_NODE_TYPES:
                     record["generation_started"] = True
                     model_type = node_models.get(node_id, "")
@@ -292,7 +344,7 @@ class GraphRunner:
                     if model_type:
                         last_seen_model["type"] = model_type
                 if state == "error":
-                    record["failed_node"] = node_id
+                    record["failed_node"] = target_id
                 file_name = ""
                 if state in ("done", "reused", "error", "cancelled") and isinstance(result, dict):
                     for val in result.values():
@@ -302,13 +354,14 @@ class GraphRunner:
                                 self._index_output(val)
                             if not file_name:
                                 file_name = os.path.basename(val)
-                                record["node_files"][node_id] = file_name
+                                record["node_files"][target_id] = file_name
+                emit_state = record["nodes"][target_id] if macro_id else state
                 self._emit(record, "node", {
-                    "node_id": node_id,
-                    "state": state,
-                    "status": state,
-                    "progress": record["node_progress"].get(node_id, 0),
-                    "file_name": file_name or record["node_files"].get(node_id, ""),
+                    "node_id": target_id,
+                    "state": emit_state,
+                    "status": emit_state,
+                    "progress": record["node_progress"].get(target_id, 100 if emit_state in ("done", "reused") else 0),
+                    "file_name": file_name or record["node_files"].get(target_id, ""),
                 })
 
             def on_output(node_id: str, entry: dict[str, Any]) -> None:
@@ -345,7 +398,7 @@ class GraphRunner:
             record["node_hashes"] = dict(execution.node_hashes or {})
             record["reused"] = list(execution.reused or [])
             for out in record["outputs"]:
-                self._write_output_sidecar(out, record["id"], str(record["graph_name"]), graph)
+                self._write_output_sidecar(out, record["id"], str(record["graph_name"]), record["graph"])
             record["status"] = "cancelled" if record["cancel_requested"] else "completed"
             record["partial"] = bool(record["cancel_requested"] and record["outputs"])
             record["progress"] = 100 if record["status"] == "completed" else record["progress"]
@@ -369,7 +422,7 @@ class GraphRunner:
                 if node_state == "running":
                     record["nodes"][node_id] = "cancelled"
             for out in record["outputs"]:
-                self._write_output_sidecar(out, record["id"], str(record["graph_name"]), graph)
+                self._write_output_sidecar(out, record["id"], str(record["graph_name"]), record["graph"])
             self._emit(record, "complete", {
                 "status": "cancelled",
                 "outputs": list(record["outputs"]),

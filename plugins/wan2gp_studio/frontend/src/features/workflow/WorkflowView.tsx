@@ -324,6 +324,25 @@ function WorkflowWorkspace() {
   };
 
   const handleInsertBlock = (block: GraphBlockEntry) => {
+    if (block.kind === "macro" && block.interface) {
+      const macroIr: GraphIR = {
+        schema: "wan2gp-studio-graph",
+        version: 1,
+        name: block.name,
+        nodes: [{
+          id: newId("macro"),
+          type: "subgraph",
+          title: block.name,
+          enabled: true,
+          position: { x: 120, y: 120 },
+          params: { subgraph: { interface: block.interface, graph: block.graph } },
+        }],
+        edges: [],
+      };
+      const rf = irToReactFlow(macroIr, portsResolver);
+      graphStore.getState().addNodes(rf.nodes, rf.edges);
+      return;
+    }
     const idMap = new Map<string, string>();
     const raw = block.graph;
     raw.nodes.forEach((node, index) => idMap.set(node.id, `b_${index}_${newId("n")}`));
@@ -408,6 +427,14 @@ function WorkflowWorkspace() {
             setImportReport(null);
           }}
           onOpenTemplates={() => setTemplatesOpen(true)}
+          onCollapseToMacro={() => {
+            const id = graphStore.getState().collapseSelectedToMacro();
+            if (id) {
+              jobsStore.getState().pushToast("success", "Collapsed selection into a macro node");
+            } else {
+              jobsStore.getState().pushToast("info", "Select nodes on the canvas to collapse them into a macro");
+            }
+          }}
           onValidate={() => void runValidate()}
           onRun={() => void run()}
           onCancel={() => void cancel()}
@@ -477,8 +504,14 @@ function WorkflowWorkspace() {
             menu={nodeMenu}
             nodeName={menuNodeName}
             runActive={runActive}
+            isMacro={nodeMenu ? nodes.find((n) => n.id === nodeMenu.nodeId)?.data.nodeType === "subgraph" : false}
             onClose={closeNodeMenu}
             onRunUpTo={(nodeId) => void run(nodeId)}
+            onExplodeMacro={(nodeId) => {
+              if (graphStore.getState().explodeMacro(nodeId, portsResolver)) {
+                jobsStore.getState().pushToast("info", "Expanded macro back into inner nodes");
+              }
+            }}
           />
         </div>
       </div>

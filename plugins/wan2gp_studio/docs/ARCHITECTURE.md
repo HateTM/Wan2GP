@@ -1,5 +1,31 @@
 # WanGP Cockpit — архитектура
 
+> **Актуализация на 2026-12-26 — WF-004: переиспользуемые макро-узлы (subgraph / recipe).**
+> Макро-узел `type: "subgraph"` хранит в `params.subgraph` самодостаточный подграф Studio IR и типизированный интерфейс
+> `interface` (`inputs[].targets[]`, `outputs[].source`, `type`, `optional`, `variadic`, `config_kind`); в `params.overrides`
+> лежат переопределения `"<innerId>.<param>"`. Узел хранится в IR как снимок (экспорт `.studio.json`, история запусков,
+> Repeat и сайдкары не зависят от библиотеки блоков).
+> - **Пакет `graph/subgraph/`**: `interface.py` (`normalize_interface` проверяет цели и порты интерфейса против внутреннего
+>   графа, `build_macro_node` собирает интерфейс из граничных рёбер выделения с чистыми уникальными именами портов),
+>   `expand.py` (`expand_graph` разворачивает макро рекурсивно в плоские v1-узлы `<macro>/<inner>` с детерминированными id
+>   рёбер, переносом `enabled` и `overrides`, поддержкой fan-out по `targets`, пределом глубины 8; `scope_for_up_to`
+>   считает scope для `up_to` макро-узла). Порты макро отдаёт `node_ports` через `ir/ports.py`; `subgraph` входит в
+>   `ALL_KNOWN_NODE_TYPES`, но не в `V1_NODE_TYPES` (в палитру узлов сам по себе не добавляется).
+> - **Развёртка на входе движка**: `validate_graph` и `execute_graph` валидируют/исполняют развёрнутый граф; `GraphRunner.start_run`
+>   вычисляет `scope` уже на развёрнутом графе, но сохраняет в записи запуска исходный граф с макро. Хеши содержимого (`cache.py`)
+>   не зависят от id узла, поэтому мемоизация шагов общая для отдельных узлов и тех же узлов внутри макро; `retry_run` переиспользует
+>   внутренние `node_outputs`. `_BRACE_PLACEHOLDER` в `graph/nodes.py` допускает `/` в именах переменных (`{{m/a.text}}`).
+>   Внешним наблюдателям раннер сообщает агрегированный статус макро-узла (`record["nodes"]` и SSE `node` содержат только
+>   узлы верхнего уровня), а `cache_report` сворачивает `cached` по внутренним узлам. `POST /api/graph/subgraphs/collapse` и
+>   `POST /api/graph/subgraphs/expand` — чистые преобразования графа без сохранения. ComfyUI-экспорт разворачивает макро.
+> - **Рецепты**: `BlockStore.save` принимает опциональный `interface` и пишет `kind: "macro"`; старые плоские блоки работают
+>   как прежде. `POST /api/graph/blocks` валидирует `interface` при наличии.
+> - **Фронтенд**: чистая логика `subgraph.ts` (collapse/explode на канвасе с восстановлением внешних рёбер и fan-out портов);
+>   store-методы `collapseSelectedToMacro` и `explodeMacro`; `syncNodePorts` и `irToReactFlow` берут порты макро из интерфейса.
+>   Тулбар — кнопка **Collapse to macro**; контекстное меню и инспектор — **Expand macro (ungroup)**; отдельный модуль
+>   `SubgraphInspector.tsx` (интерфейс, внутренние узлы, overrides, **Save as recipe**); макро-рецепты в сайдбаре вставляются одним узлом.
+> - **Тесты**: `tests/test_graph_subgraph.py` (18), Vitest `subgraph.test.ts` (5), Playwright `e2e/test_spa_workflow_subgraph.py` (2).
+>
 > **Актуализация на 2026-12-26 — UX-001: стартовые шаблоны и мастер выбора.**
 > `GET /api/graph/templates` отдаёт 12 шаблонов — 6 базовых (`basics`) и 6 пайплайнов (`pipelines`: Text → Image → Upscale,
 > Image → Video → Spatial + Temporal Upscale, Video → Control / Edit, Image → Edit, Image → Remove Background, Text → Music), —
@@ -886,7 +912,8 @@ Workflow-канвас отделён от родительского окна в
 | `GET /api/graph/workflows/{slug}/export?format=studio\|comfyui` | Скачивание `.studio.json` или `.comfyui.json` |
 | `POST /api/graph/import` | Импорт Studio IR, legacy-графа WanFlow, ComfyUI API или ComfyUI UI с отчётом `report` (`unsupported_nodes`, `warnings`, `migrated`, `partial`); если сопоставить нечего — 422 `{message, report}` |
 | `POST /api/graph/validate` | `{ok, errors[], warnings[]}` без запуска |
-| `POST /api/graph/blocks` · `DELETE /api/graph/blocks/{block_id}` | Сохранение и удаление переиспользуемых блоков |
+| `POST /api/graph/blocks` · `DELETE /api/graph/blocks/{block_id}` | Сохранение и удаление переиспользуемых блоков; при передаче `interface` блок сохраняется как макро-рецепт (`kind: "macro"`) |
+| `POST /api/graph/subgraphs/collapse` · `POST /api/graph/subgraphs/expand` | Чистые преобразования (без сохранения): построение макро-узла из `selected_ids` и развёртка макро в плоский Studio IR (WF-004) |
 | `POST /api/graph/runs` | Старт исполнения `{graph, inputs?}` → `{run_id, status, nodes}`; 429 при лимите 3 активных |
 | `GET /api/graph/runs/{run_id}` | Снимок запуска: статус, прогресс, состояния узлов, выходы, ошибки |
 | `GET /api/graph/runs/{run_id}/events` | SSE запуска (`progress`, `node`, `complete`, `error`, `cancel_requested`, `closed`); возобновление по `Last-Event-ID` или `?cursor=` |

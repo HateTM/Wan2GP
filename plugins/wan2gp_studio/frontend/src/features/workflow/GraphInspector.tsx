@@ -18,6 +18,7 @@ import type { StudioFlowNode } from "./reactFlowAdapter";
 import { JsonParamsEditor, mediaKindForInput, selectableModelsForNode } from "./JsonParamsEditor";
 import { PoseForNode } from "./PoseForNode";
 import { PostprocessEditor } from "./PostprocessEditor";
+import { SubgraphInspector } from "./SubgraphInspector";
 
 export interface GraphInspectorProps {
   catalog: GraphCatalogResponse | undefined;
@@ -160,6 +161,17 @@ export function GraphInspector({ catalog, portsResolver, onRunUpTo, runActive = 
   const firstGenModel = nodes.find((n: StudioFlowNode) => isGenerationNodeType(n.data.nodeType))?.data.params?.model_type;
   const poseModelType =
     isGen ? modelType : String(params.model_type || firstGenModel || catalog?.models?.[0]?.model_type || "");
+
+  if (nodeType === "subgraph") {
+    return (
+      <SubgraphInspector
+        node={node}
+        portsResolver={portsResolver}
+        onRunUpTo={onRunUpTo}
+        runActive={runActive}
+      />
+    );
+  }
 
   return (
     <div className="wf-inspector" data-testid="graph-inspector" data-node-id={node.id} data-node-type={nodeType}>

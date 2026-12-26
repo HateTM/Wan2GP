@@ -153,11 +153,44 @@ export interface ProcessorCatalog {
   preprocessors: GuidePreprocessor[];
 }
 
+export interface GraphMacroBinding {
+  node: string;
+  port: string;
+}
+
+export interface GraphMacroInput {
+  name: string;
+  type: string;
+  targets: GraphMacroBinding[];
+  optional?: boolean;
+  variadic?: boolean;
+  config_kind?: string;
+}
+
+export interface GraphMacroOutput {
+  name: string;
+  type: string;
+  source: GraphMacroBinding;
+  config_kind?: string;
+}
+
+export interface GraphMacroInterface {
+  inputs: GraphMacroInput[];
+  outputs: GraphMacroOutput[];
+}
+
+export interface GraphSubgraphPayload {
+  interface: GraphMacroInterface;
+  graph: GraphIR;
+}
+
 export interface GraphBlockEntry {
   id: string;
   name: string;
   updated_at: number;
   graph: GraphIR;
+  kind?: string;
+  interface?: GraphMacroInterface;
 }
 
 export interface GraphCatalogResponse {
@@ -351,8 +384,12 @@ export function validateGraph(graph: GraphIR): Promise<GraphValidationResult> {
   return postJson("graph/validate", { graph }, 20000);
 }
 
-export function saveGraphBlock(graph: GraphIR, name?: string): Promise<GraphBlockEntry> {
-  return postJson("graph/blocks", { graph, ...(name ? { name } : {}) }, 20000);
+export function saveGraphBlock(graph: GraphIR, name?: string, iface?: GraphMacroInterface): Promise<GraphBlockEntry> {
+  return postJson("graph/blocks", {
+    graph,
+    ...(name ? { name } : {}),
+    ...(iface ? { interface: iface } : {}),
+  }, 20000);
 }
 
 export function deleteGraphBlock(blockId: string): Promise<{ deleted: string }> {

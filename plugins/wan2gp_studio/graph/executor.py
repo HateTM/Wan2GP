@@ -28,7 +28,6 @@ from .ir import (
     GENERATION_NODE_TYPES,
     INPUT_NODE_TYPES,
     node_ports,
-    normalize_graph,
     topological_order,
     validate_graph,
 )
@@ -39,6 +38,7 @@ from .nodes import (
 )
 from .processors import get_catalog, postprocess_source, resolve_postprocess, submit_postprocess
 from .scope import induced_subgraph
+from .subgraph import expand_graph
 
 __all__ = [
     "AUDIO_EXTS",
@@ -81,7 +81,7 @@ def execute_graph(
     with the run-state record of every node that ran to completion.
     """
     catalog = processor_catalog if processor_catalog is not None else get_catalog()
-    norm = normalize_graph(graph)
+    norm = expand_graph(graph, model_defs).graph
     executed = induced_subgraph(norm, scope) if scope is not None else norm
     validation = validate_graph(executed, model_defs, processor_catalog=catalog)
     if not validation["ok"]:

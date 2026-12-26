@@ -70,7 +70,9 @@ def validate_graph(
     if not isinstance(graph, dict):
         return {"ok": False, "errors": ["Graph must be an object."], "warnings": []}
     try:
-        norm = normalize_graph(graph)
+        from ..subgraph import expand_graph
+
+        norm = expand_graph(graph, model_defs).graph
     except Exception as exc:
         return {"ok": False, "errors": [f"Invalid graph structure: {exc}"], "warnings": []}
 

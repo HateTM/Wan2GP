@@ -5,6 +5,7 @@ import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
 import type { GraphIR, GraphIRPort } from "../../api/graphs";
 import { irToReactFlow, reactFlowToIr, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
 import { loadReuseCached, saveReuseCached } from "./workflowCache";
+import { collapseFlowSelection, explodeFlowMacro, flowNodePorts } from "./subgraph";
 
 export interface GraphEditorShape {
   nodes: StudioFlowNode[];
@@ -32,6 +33,8 @@ export interface GraphEditorShape {
   removeEdgesByTargetPort: (nodeId: string, port: string) => void;
   addNodes: (nodes: StudioFlowNode[], edges?: Edge[]) => void;
   removeSelectedNodes: (ids: string[]) => void;
+  collapseSelectedToMacro: (title?: string) => string | null;
+  explodeMacro: (nodeId: string, portsResolver: PortsResolver) => boolean;
   updateNodeParams: (nodeId: string, params: Record<string, unknown>) => void;
   updateNodePorts: (nodeId: string, ports: GraphEditorShape["nodes"][number]["data"]["ports"]) => string[];
   syncNodePorts: (portsResolver: PortsResolver) => void;
@@ -137,6 +140,29 @@ export function createGraphStore() {
       }));
     },
 
+    collapseSelectedToMacro: (title) => {
+      const s = get();
+      const selectedIds = new Set(s.nodes.filter((n) => n.selected).map((n) => n.id));
+      if (!selectedIds.size && s.selectedNodeId) selectedIds.add(s.selectedNodeId);
+      const result = collapseFlowSelection(s.nodes, s.edges, selectedIds, { title });
+      if (!result) return null;
+      set({
+        nodes: result.nodes.map((n) => ({ ...n, selected: n.id === result.macroId })),
+        edges: result.edges,
+        selectedNodeId: result.macroId,
+        dirty: true,
+      });
+      return result.macroId;
+    },
+
+    explodeMacro: (nodeId, portsResolver) => {
+      const s = get();
+      const result = explodeFlowMacro(s.nodes, s.edges, nodeId, portsResolver);
+      if (!result) return false;
+      set({ nodes: result.nodes, edges: result.edges, selectedNodeId: null, dirty: true });
+      return true;
+    },
+
     updateNodeParams: (nodeId, params) => {
       set((s) => ({
         nodes: s.nodes.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, params } } : n)),
@@ -177,9 +203,8 @@ export function createGraphStore() {
         const updatedPortsByNode = new Map<string, Record<string, GraphIRPort>>();
         const nextNodes = s.nodes.map((n) => {
           if (n.data.nodeType === "deferred") return n;
-          const mt = n.data.params?.model_type ? String(n.data.params.model_type) : undefined;
-          const resolved = portsResolver(n.data.nodeType, mt);
-          if (!Object.keys(resolved).length) return n;
+          const resolved = flowNodePorts(n, portsResolver);
+          if (!Object.keys(resolved).length && n.data.nodeType !== "subgraph") return n;
           updatedPortsByNode.set(n.id, resolved);
           if (JSON.stringify(n.data.ports || {}) === JSON.stringify(resolved)) return n;
           nodesChanged = true;

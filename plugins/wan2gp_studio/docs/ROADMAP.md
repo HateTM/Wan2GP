@@ -130,20 +130,29 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 - **Frontend** — [`WorkflowTemplatePicker.tsx`](../frontend/src/features/workflow/WorkflowTemplatePicker.tsx) (`React.lazy`, its own 3.95 kB chunk): All / Basics / Pipelines tabs, search over name, description and step titles, cards with the step chain, bound model names and the reason a template is `Not ready`. It opens from the empty canvas (`WorkflowEmptyState`), the **Templates** toolbar button and **Browse all templates…** in the sidebar; with nodes on the canvas it says they will be replaced. The sidebar quick list stays, dimmed with the reason in a tooltip. Pure logic in [`workflowTemplates.ts`](../frontend/src/features/workflow/workflowTemplates.ts).
 - **Tests**: [`test_graph_templates.py`](../tests/test_graph_templates.py) (15: role binding, available-over-absent, missing models, port-driven pruning, processor readiness, headless shape, the endpoint); Vitest [`workflowTemplates.test.ts`](../frontend/src/features/workflow/workflowTemplates.test.ts) (6); Playwright [`e2e/test_spa_workflow_templates.py`](../e2e/test_spa_workflow_templates.py) (empty-canvas entry, tabs, search, one-click load of the model-bound graph, replace warning, sidebar list).
 
+### `WF-004` — Reusable Subgraph / Recipe Macro Nodes
+**Status**: Done & verified (unit + Vitest + Playwright E2E)
+
+- **Native Studio IR macro node** — `type: "subgraph"` carries a self-contained Studio IR subgraph and a typed input/output interface inside `params.subgraph` (`interface.inputs[].targets[]`, `interface.outputs[].source`, plus optional per-node `params.overrides` of shape `"<innerId>.<paramKey>"`). Embedded snapshots keep `.studio.json`, run records, Repeat and sidecars self-contained without external recipe lookups.
+- **Backend package** — new [`graph/subgraph/`](../graph/subgraph/) package: `interface.py` (`normalize_interface`, `build_macro_node` — boundary-port derivation with clean unique names), `expand.py` (`expand_graph` — pure recursive flattening with deterministic `<macro>/<inner>` ids, boundary edge rewiring, fan-out `targets`, overrides, disabled-macro propagation, `{{inner.text}}` placeholder rewrite, depth limit 8; `scope_for_up_to` for macro `up_to` runs), and `__init__.py` facade. `macro_ports` support added in `graph/ir/ports.py` and `SUBGRAPH_NODE_TYPE` in `graph/ir/schema.py`.
+- **Flatten on validate/run, unchanged engine** — `validate_graph` and `execute_graph` expand macros first; `GraphRunner.start_run` expands once for scope/validation/execution while storing the macro IR in the run record. `_BRACE_PLACEHOLDER` in `graph/nodes.py` accepts `/` so inner node variable placeholders like `{{macro/inner.text}}` substitute and resolve dependencies. Inner leaf ids do not enter content hashes, so step memoization is shared between standalone steps and steps inside macros; retry from a failed macro reuses completed inner `node_outputs`. `GraphRunner` aggregates inner leaf states into a single top-level macro badge in `record["nodes"]` and SSE `node` events; `cache_report` aggregates macro `cached` flags.
+- **Recipes & API** — `BlockStore` accepts optional `interface` (stored as `kind: "macro"`) alongside legacy flat blocks. New pure-transform endpoints `POST /api/graph/subgraphs/collapse` and `POST /api/graph/subgraphs/expand`; `/api/graph/blocks` validates macro interfaces; ComfyUI export expands macros first.
+- **Frontend** — pure canvas logic in `subgraph.ts` (`collapseFlowSelection`, `explodeFlowMacro`, `flowNodePorts`, `macroPortsFromInterface`); store actions `collapseSelectedToMacro` / `explodeMacro` in `graphStore.ts` (`syncNodePorts` and `irToReactFlow` derive macro ports from the interface). Toolbar **Collapse to macro** button, context-menu and inspector **Expand macro (ungroup)** (including fan-out restoration), dedicated `SubgraphInspector.tsx` (interface, inner nodes, parameter overrides, **Save as recipe**), and sidebar recipe insertion of macro blocks as one node.
+- **Tests**: [`test_graph_subgraph.py`](../tests/test_graph_subgraph.py) (18), Vitest [`subgraph.test.ts`](../frontend/src/features/workflow/subgraph.test.ts) (5), Playwright [`e2e/test_spa_workflow_subgraph.py`](../e2e/test_spa_workflow_subgraph.py) (2).
+
 ---
 
-## 3. Verification Baseline (2026-12-26, after `UX-001`)
+## 3. Verification Baseline (2026-12-26, after `WF-004`)
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend unit, IR, API, ComfyUI corpus, processor catalog, step memoization & starter templates | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | 216 passed, 5 skipped (3 = opt-in live catalog), 0 failed |
-| Browser E2E (Workflow + 3D Pose Camera + processor catalog + step memoization + template picker in Chromium) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e/test_spa_workflow.py plugins/wan2gp_studio/e2e/test_spa_pose_camera.py plugins/wan2gp_studio/e2e/test_spa_workflow_processors.py plugins/wan2gp_studio/e2e/test_spa_workflow_cache.py plugins/wan2gp_studio/e2e/test_spa_workflow_templates.py -q` | 6 passed, 0 failed |
-| Combined Python suite | every unit and browser E2E module in one `pytest` run (`pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e -q`) | **229 passed, 5 skipped, 0 failed** |
-| Every browser E2E module (all 10 files under `e2e/`) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | 13 passed, 0 failed |
-| Real WanGP processor registries (opt-in) | `WAN2GP_STUDIO_LIVE_PROCESSORS=1 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests/test_graph_processors_live.py -q` | 3 passed |
-| Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` | **0 errors** |
-| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **15 files / 101 tests passed** |
-| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 53 kB, `WorkflowTemplatePicker` chunk 3.95 kB) |
+| Backend unit, IR, API, ComfyUI corpus, processor catalog, step memoization, starter templates & macro subgraphs | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests -q` | **234 passed, 5 skipped** (3 = opt-in live catalog), 0 failed |
+| Every browser E2E module (all 11 files under `e2e/`, incl. macro subgraphs) | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q` | **15 passed, 0 failed** |
+| Combined Python suite | `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests plugins/wan2gp_studio/e2e -q` | **249 passed, 5 skipped, 0 failed** |
+| Real WanGP processor registries (opt-in, host GPU) | `WAN2GP_STUDIO_LIVE_PROCESSORS=1 env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/tests/test_graph_processors_live.py -q` | 2 passed, 1 environment-bound failure on this host (`dlss5` disabled: RTX 30+ required; unrelated to WF-004) |
+| Frontend TypeScript check | `npm --prefix plugins/wan2gp_studio/frontend run typecheck` (also run by `npm run build`) | **0 errors** |
+| Frontend Vitest unit tests | `npm --prefix plugins/wan2gp_studio/frontend test` | **16 files / 106 tests passed** |
+| Frontend production SPA bundle | `npm --prefix plugins/wan2gp_studio/frontend run build` | Built into committed `web/spa/` (lazy `WorkflowView` chunk 59.85 kB, `WorkflowTemplatePicker` chunk 3.95 kB) |
 
 ---
 
@@ -159,19 +168,16 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ## 5. Roadmap Ahead
 
-### P1 — High-Impact Product Differentiators (next up: `WF-004`)
+### P1 — High-Impact Product Differentiators (next up: `TEST-002`)
 
-#### 3. `WF-004` — Reusable Subgraph / Recipe Macro Nodes
-- Allow users to collapse a multi-node chain (e.g. Prompt Enhancer → Generate → Upscale) into a reusable macro/subgraph node with typed exposed inputs/outputs, stored as native Studio IR subgraphs.
-
-#### 4. `TEST-002` — Live GPU Acceptance & End-to-End Regression
+#### 3. `TEST-002` — Live GPU Acceptance & End-to-End Regression
 - Extend [`scripts/gpu_acceptance.py`](../scripts/gpu_acceptance.py) to validate:
   - Model-aware port discovery against real loaded WanGP models.
   - The processor catalog against the real registered processors, and a `postprocess` node run on GPU (one spatial, one temporal and one audio stage).
   - Importing a ComfyUI workflow fixture and executing the resulting Studio IR graph on GPU.
-  - Step memoization cache hit vs invalidation behavior on real generation runs.
+  - Step memoization cache hit vs invalidation behavior on real generation runs (including macro-wrapped chains).
 
-#### 5. `PERF-001` — Bundle, Cold-Start & Canvas Performance Audit
+#### 4. `PERF-001` — Bundle, Cold-Start & Canvas Performance Audit
 - Verify `React.lazy` split boundaries and chunk budgets in `web/spa/`.
 - Audit React Flow re-render isolation, media object-URL eviction (`windowCache.ts`), and Three.js/R3F disposal (`forceContextLoss()`) under long editing sessions.
 
@@ -179,22 +185,22 @@ Benchmarking against the Studio Dev plugin (`plugins/wangp-studio/` v0.85.5, int
 
 ### P2 — Refactoring, Canvas UX & Extended ComfyUI Coverage
 
-#### 6. Optional Follow-Up Splits & Cleanup
+#### 5. Optional Follow-Up Splits & Cleanup
 - `GenerateView.tsx` (496 lines) and `ParameterForm.tsx` (407 lines) are still moderate in size; split into subcomponents/hooks if they grow during upcoming feature work.
 - Further decompose `graph/comfy/ui_import.py` (542 lines) by extracting the Pass-2 edge resolver if ComfyUI edge-mapping rules expand.
 - `PostprocessEditor.tsx` (339 lines): extract `ParameterControl` into its own module once it gains more control kinds.
-- `graph/runner.py` (483 lines) still holds the per-run progress/node callbacks of `_run_worker`; move them beside `run_record.py` once runner work comes up again.
+- `graph/runner.py` still holds the per-run progress/node callbacks of `_run_worker`; move them beside `run_record.py` once runner work comes up again.
 
-#### 7. Canvas Editing Ergonomics
+#### 6. Canvas Editing Ergonomics
 - Multi-select / box selection, keyboard shortcuts (duplicate, disable/bypass node, auto-layout, fit-to-selection), undo/redo history stack, and node search/quick-add palette (`Ctrl+K` / double-click canvas).
 
-#### 8. `WF-007` — Extended ComfyUI Ecosystem Registry
+#### 7. `WF-007` — Extended ComfyUI Ecosystem Registry
 - Expand `graph/comfy/registry.py` and `tests/fixtures/comfyui/` with additional popular ComfyUI workflows based on real ComfyUI core & ecosystem schemas:
   - ControlNet (`ControlNetApplyAdvanced` → WanGP control image/depth/pose preprocessors when mapped)
   - IP-Adapter / Style Reference workflows
   - Impact Pack / Detailer diagnostics and partial-import quick-fixes
   - Batch / Multi-pass Latent Refiner (`KSamplerAdvanced` two-stage upscale/refine)
 
-#### 9. `WF-008` — Standalone Preprocess Node (Control-Guide Extraction)
+#### 8. `WF-008` — Standalone Preprocess Node (Control-Guide Extraction)
 - `WF-005` lists WanGP's control-guide preprocessors (pose, depth, canny, scribble, flow, gray) with their weight status, but the graph cannot run them: WanGP applies them inside generation (`video_prompt_type`) and has no media → control-map entry point.
 - Scope: a `preprocess` node (image / video in → control map out) feeding a generation node's `image_guide` / `video_guide` in raw mode, built on `preprocessing.processors.get_preprocessor` with decode → annotate → encode handled in the plugin; requires GPU acceptance.

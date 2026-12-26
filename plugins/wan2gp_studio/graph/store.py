@@ -5,6 +5,7 @@ resolve().parent check).
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -141,7 +142,13 @@ class GraphStore(_JsonDirStore):
 
 
 class BlockStore(_JsonDirStore):
-    def save(self, graph: dict[str, Any], name: str | None = None) -> dict[str, Any]:
+    def save(
+        self,
+        graph: dict[str, Any],
+        name: str | None = None,
+        *,
+        interface: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         norm = normalize_graph(graph)
         base_slug = slugify(name or norm.get("name") or "block")
         slug = unique_slug(base_slug, lambda s: self._path_for_slug(s).is_file())
@@ -154,8 +161,22 @@ class BlockStore(_JsonDirStore):
             "updated_at": now,
             "graph": norm,
         }
+        if isinstance(interface, dict):
+            # Macro recipe: inner graph + typed interface, inserted as one ``subgraph`` node.
+            block["kind"] = "macro"
+            block["interface"] = copy.deepcopy(interface)
         self._write_atomic(self._path_for_slug(slug), block)
         return block
+
+    def load(self, block_id: str) -> dict[str, Any] | None:
+        path = self._path_for_slug(block_id)
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Stored block '{block_id}' is unreadable: {exc}") from exc
+        return data if isinstance(data, dict) else None
 
     def list(self) -> list[dict[str, Any]]:
         self._ensure_root()

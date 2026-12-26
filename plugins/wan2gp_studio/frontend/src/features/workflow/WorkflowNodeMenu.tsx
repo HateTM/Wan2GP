@@ -11,14 +11,18 @@ export function WorkflowNodeMenu({
   menu,
   nodeName,
   runActive,
+  isMacro = false,
   onClose,
   onRunUpTo,
+  onExplodeMacro,
 }: {
   menu: WorkflowNodeMenuState | null;
   nodeName: string;
   runActive: boolean;
+  isMacro?: boolean;
   onClose: () => void;
   onRunUpTo: (nodeId: string) => void;
+  onExplodeMacro?: (nodeId: string) => void;
 }) {
   useEffect(() => {
     if (!menu) return;
@@ -43,6 +47,19 @@ export function WorkflowNodeMenu({
       onContextMenu={(event) => event.preventDefault()}
     >
       <div className="wf-node-menu-title">{nodeName}</div>
+      {isMacro && onExplodeMacro ? (
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          data-testid="node-menu-explode-macro"
+          onClick={() => {
+            onExplodeMacro(menu.nodeId);
+            onClose();
+          }}
+        >
+          Expand macro (ungroup)
+        </button>
+      ) : null}
       <button
         type="button"
         className="btn btn-secondary btn-sm"

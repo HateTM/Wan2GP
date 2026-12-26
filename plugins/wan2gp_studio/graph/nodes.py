@@ -50,7 +50,7 @@ MODEL_DEFAULT_KEYS = {
     "attention_sparsity", "image_refs_relative_size",
 }
 
-_BRACE_PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*\}\}")
+_BRACE_PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_./-]*)\s*\}\}")
 
 _CONFIG_PORT_NAMES = {
     "resolution_config", "sampling_config", "attention_config", "lora_stack", "reference_composition",

@@ -163,7 +163,8 @@ All routes are relative to the mount point, so the full path is `/cockpit` + the
 - `GET /api/graph/status` | `/catalog` | `/templates`
 - `GET /api/graph/workflows` | `POST /api/graph/workflows` | `GET /api/graph/workflows/{slug}` | `PUT /api/graph/workflows/{slug}` | `DELETE /api/graph/workflows/{slug}`
 - `GET /api/graph/workflows/{slug}/export?format=studio|comfyui`
-- `POST /api/graph/import` | `/validate` | `/blocks` (`DELETE /blocks/{block_id}`)
+- `POST /api/graph/import` | `/validate` | `/blocks` (`DELETE /blocks/{block_id}`; `interface` field saves a macro recipe)
+- `POST /api/graph/subgraphs/collapse` (`{graph, selected_ids, name?}` → one macro node) | `POST /api/graph/subgraphs/expand` (`{graph}` → flattened v1 IR)
 - `POST /api/graph/runs` with `{graph, inputs, reuse_cached?, up_to?}`; `GET /api/graph/runs/{run_id}`; `GET /api/graph/runs/{run_id}/events` (SSE); `POST /api/graph/runs/{run_id}/cancel`, `/repeat` and `/retry` (`{graph?, inputs?, reuse_cached?}`)
 - `POST /api/graph/cache/check` with `{graph}` (per node: content hash, whether it randomizes, and whether a run with reuse on would take its output from an earlier run)
 - `GET /api/environment` (capability registry: plugin states, integration levels, licenses)

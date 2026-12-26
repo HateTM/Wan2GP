@@ -142,6 +142,27 @@ def node_ports(node: dict[str, Any], model_defs: dict[str, dict[str, Any]] | Non
     if model_def is None and isinstance(params.get("model"), dict):
         model_def = params["model"]
 
+    if node_type == "subgraph":
+        sub = params.get("subgraph") if isinstance(params.get("subgraph"), dict) else {}
+        interface = sub.get("interface") if isinstance(sub.get("interface"), dict) else {}
+        ports: dict[str, dict[str, Any]] = {}
+        for entry in interface.get("inputs") or []:
+            if isinstance(entry, dict) and str(entry.get("name") or "").strip():
+                p = _in(
+                    str(entry.get("type") or "media"),
+                    optional=bool(entry.get("optional", True)),
+                    variadic=bool(entry.get("variadic", False)),
+                    config_kind=str(entry["config_kind"]) if entry.get("config_kind") else None,
+                )
+                ports[str(entry["name"]).strip()] = p
+        for entry in interface.get("outputs") or []:
+            if isinstance(entry, dict) and str(entry.get("name") or "").strip():
+                out: dict[str, Any] = _out(str(entry.get("type") or "media"))
+                if entry.get("config_kind"):
+                    out["config_kind"] = str(entry["config_kind"])
+                ports[str(entry["name"]).strip()] = out
+        return ports
+
     if node_type in GENERATION_NODE_TYPES:
         output_type = "audio" if node_type == "generate_audio" else ("image" if node_type.endswith("_image") else "video")
         ports: dict[str, dict[str, Any]] = {"prompt": _in("prompt", optional=True)}

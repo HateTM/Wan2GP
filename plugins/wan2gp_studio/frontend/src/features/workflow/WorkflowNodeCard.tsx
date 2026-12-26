@@ -2,6 +2,7 @@ import { memo } from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import type { StudioFlowNode } from "./reactFlowAdapter";
 import { nodeStateLabel } from "./workflowCache";
+import { macroNodeCount } from "./subgraph";
 
 const PORT_CLASS: Record<string, string> = {
   image: "wf-port-image",
@@ -96,6 +97,9 @@ export const WorkflowNodeCard = memo(function WorkflowNodeCard({ data, selected 
       )}
 
       <div className="wf-node-body">
+        {data.nodeType === "subgraph" ? (
+          <div className="wf-node-meta" data-testid="macro-card-summary">Macro · {macroNodeCount(data.params)} inner nodes</div>
+        ) : null}
         {data.params?.model_type ? <div className="wf-node-meta">{shortText(data.params.model_type, 34)}</div> : null}
         {summary ? <div className="wf-node-summary">{summary}</div> : null}
         {data.lastOutputName ? <div className="wf-node-output" title={data.lastOutputName}>{data.lastOutputName}</div> : null}

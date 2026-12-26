@@ -1,6 +1,7 @@
 // Bidirectional conversion between Studio Graph IR and React Flow nodes/edges.
 import type { Edge, Node } from "@xyflow/react";
 import type { GraphCatalogResponse, GraphIR, GraphIREdge, GraphIRNode, GraphIRPort } from "../../api/graphs";
+import { macroPortsFromInterface, macroSubgraph } from "./subgraph";
 
 export interface WorkflowNodeData extends Record<string, unknown> {
   label: string;
@@ -48,6 +49,9 @@ export function irToReactFlow(
 ): { nodes: StudioFlowNode[]; edges: Edge[] } {
   const nodes: StudioFlowNode[] = (graph.nodes || []).map((node) => {
     const params = clone(node.params || {});
+    const ports = node.type === "subgraph"
+      ? macroPortsFromInterface(macroSubgraph(params)?.interface)
+      : clone(portsResolver(node.type, params.model_type ? String(params.model_type) : undefined) || {});
     return {
       id: node.id,
       type: "studioNode",
@@ -58,7 +62,7 @@ export function irToReactFlow(
         nodeType: node.type,
         enabled: node.enabled !== false,
         params,
-        ports: clone(portsResolver(node.type, params.model_type ? String(params.model_type) : undefined) || {}),
+        ports,
       },
     };
   });
