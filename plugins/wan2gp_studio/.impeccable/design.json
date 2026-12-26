@@ -1,0 +1,373 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-26T14:54:23.688Z",
+  "title": "Design System: WanGP Cockpit",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Night Background",
+        "canonical": "#0b0e14",
+        "tonalRamp": [
+          "oklch(15% 0.0034 264.1)",
+          "oklch(26% 0.0068 264.1)",
+          "oklch(38% 0.0102 264.1)",
+          "oklch(49% 0.0123 264.1)",
+          "oklch(61% 0.0136 264.1)",
+          "oklch(72% 0.0116 264.1)",
+          "oklch(84% 0.0068 264.1)",
+          "oklch(95% 0.0025 264.1)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#121722",
+        "tonalRamp": [
+          "oklch(15% 0.0058 265.5)",
+          "oklch(26% 0.0117 265.5)",
+          "oklch(38% 0.0175 265.5)",
+          "oklch(49% 0.0210 265.5)",
+          "oklch(61% 0.0234 265.5)",
+          "oklch(72% 0.0199 265.5)",
+          "oklch(84% 0.0117 265.5)",
+          "oklch(95% 0.0042 265.5)"
+        ]
+      },
+      "panel-2": {
+        "role": "neutral",
+        "displayName": "Elevated Surface",
+        "canonical": "#161c29",
+        "tonalRamp": [
+          "oklch(15% 0.0067 265.2)",
+          "oklch(26% 0.0135 265.2)",
+          "oklch(38% 0.0202 265.2)",
+          "oklch(49% 0.0243 265.2)",
+          "oklch(61% 0.0270 265.2)",
+          "oklch(72% 0.0229 265.2)",
+          "oklch(84% 0.0135 265.2)",
+          "oklch(95% 0.0049 265.2)"
+        ]
+      },
+      "panel-3": {
+        "role": "neutral",
+        "displayName": "Control Surface",
+        "canonical": "#1b2231",
+        "tonalRamp": [
+          "oklch(15% 0.0076 265.0)",
+          "oklch(26% 0.0152 265.0)",
+          "oklch(38% 0.0228 265.0)",
+          "oklch(49% 0.0273 265.0)",
+          "oklch(61% 0.0304 265.0)",
+          "oklch(72% 0.0258 265.0)",
+          "oklch(84% 0.0152 265.0)",
+          "oklch(95% 0.0055 265.0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Slate Border",
+        "canonical": "#242c3c",
+        "tonalRamp": [
+          "oklch(15% 0.0079 263.9)",
+          "oklch(26% 0.0157 263.9)",
+          "oklch(38% 0.0236 263.9)",
+          "oklch(49% 0.0283 263.9)",
+          "oklch(61% 0.0315 263.9)",
+          "oklch(72% 0.0267 263.9)",
+          "oklch(84% 0.0157 263.9)",
+          "oklch(95% 0.0057 263.9)"
+        ]
+      },
+      "line-soft": {
+        "role": "neutral",
+        "displayName": "Soft Slate Border",
+        "canonical": "#1a2130",
+        "tonalRamp": [
+          "oklch(15% 0.0076 265.0)",
+          "oklch(26% 0.0152 265.0)",
+          "oklch(38% 0.0229 265.0)",
+          "oklch(49% 0.0274 265.0)",
+          "oklch(61% 0.0305 265.0)",
+          "oklch(72% 0.0259 265.0)",
+          "oklch(84% 0.0152 265.0)",
+          "oklch(95% 0.0055 265.0)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Ice Text",
+        "canonical": "#e9eef8",
+        "tonalRamp": [
+          "oklch(15% 0.0036 264.5)",
+          "oklch(26% 0.0072 264.5)",
+          "oklch(38% 0.0109 264.5)",
+          "oklch(49% 0.0130 264.5)",
+          "oklch(61% 0.0145 264.5)",
+          "oklch(72% 0.0123 264.5)",
+          "oklch(84% 0.0072 264.5)",
+          "oklch(95% 0.0026 264.5)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Slate",
+        "canonical": "#93a0b6",
+        "tonalRamp": [
+          "oklch(15% 0.0089 261.0)",
+          "oklch(26% 0.0178 261.0)",
+          "oklch(38% 0.0266 261.0)",
+          "oklch(49% 0.0320 261.0)",
+          "oklch(61% 0.0355 261.0)",
+          "oklch(72% 0.0302 261.0)",
+          "oklch(84% 0.0178 261.0)",
+          "oklch(95% 0.0064 261.0)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Violet Accent",
+        "canonical": "#7c5cff",
+        "tonalRamp": [
+          "oklch(15% 0.0575 286.2)",
+          "oklch(26% 0.1150 286.2)",
+          "oklch(38% 0.1725 286.2)",
+          "oklch(49% 0.2071 286.2)",
+          "oklch(61% 0.2301 286.2)",
+          "oklch(72% 0.1955 286.2)",
+          "oklch(84% 0.1150 286.2)",
+          "oklch(95% 0.0414 286.2)"
+        ]
+      },
+      "accent-2": {
+        "role": "secondary",
+        "displayName": "Blue Accent",
+        "canonical": "#5b8cff",
+        "tonalRamp": [
+          "oklch(15% 0.0447 264.7)",
+          "oklch(26% 0.0893 264.7)",
+          "oklch(38% 0.1340 264.7)",
+          "oklch(49% 0.1608 264.7)",
+          "oklch(61% 0.1787 264.7)",
+          "oklch(72% 0.1519 264.7)",
+          "oklch(84% 0.0893 264.7)",
+          "oklch(95% 0.0322 264.7)"
+        ]
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Soft Violet",
+        "canonical": "#241f45",
+        "tonalRamp": [
+          "oklch(15% 0.0172 286.8)",
+          "oklch(26% 0.0344 286.8)",
+          "oklch(38% 0.0516 286.8)",
+          "oklch(49% 0.0619 286.8)",
+          "oklch(61% 0.0688 286.8)",
+          "oklch(72% 0.0585 286.8)",
+          "oklch(84% 0.0344 286.8)",
+          "oklch(95% 0.0124 286.8)"
+        ]
+      },
+      "green": {
+        "role": "status",
+        "displayName": "Status Green",
+        "canonical": "#3fcf9b",
+        "tonalRamp": [
+          "oklch(15% 0.0358 164.5)",
+          "oklch(26% 0.0716 164.5)",
+          "oklch(38% 0.1074 164.5)",
+          "oklch(49% 0.1289 164.5)",
+          "oklch(61% 0.1432 164.5)",
+          "oklch(72% 0.1218 164.5)",
+          "oklch(84% 0.0716 164.5)",
+          "oklch(95% 0.0258 164.5)"
+        ]
+      },
+      "amber": {
+        "role": "status",
+        "displayName": "Attention Amber",
+        "canonical": "#e0a95f",
+        "tonalRamp": [
+          "oklch(15% 0.0280 73.0)",
+          "oklch(26% 0.0561 73.0)",
+          "oklch(38% 0.0841 73.0)",
+          "oklch(49% 0.1009 73.0)",
+          "oklch(61% 0.1121 73.0)",
+          "oklch(72% 0.0953 73.0)",
+          "oklch(84% 0.0561 73.0)",
+          "oklch(95% 0.0202 73.0)"
+        ]
+      },
+      "red": {
+        "role": "status",
+        "displayName": "Error Red",
+        "canonical": "#ef6f7a",
+        "tonalRamp": [
+          "oklch(15% 0.0395 16.8)",
+          "oklch(26% 0.0790 16.8)",
+          "oklch(38% 0.1185 16.8)",
+          "oklch(49% 0.1421 16.8)",
+          "oklch(61% 0.1579 16.8)",
+          "oklch(72% 0.1343 16.8)",
+          "oklch(84% 0.0790 16.8)",
+          "oklch(95% 0.0284 16.8)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "headline",
+        "purpose": "Generate heading"
+      },
+      "card-title": {
+        "displayName": "card-title",
+        "purpose": "Card heading"
+      },
+      "section-title": {
+        "displayName": "section-title",
+        "purpose": "Card subsection"
+      },
+      "field": {
+        "displayName": "field",
+        "purpose": "Parameter text"
+      },
+      "button": {
+        "displayName": "button",
+        "purpose": "Standard action"
+      },
+      "model": {
+        "displayName": "model",
+        "purpose": "Current model identifier"
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-1",
+        "value": "0 6px 18px #00000066",
+        "purpose": "Cards"
+      },
+      {
+        "name": "shadow-2",
+        "value": "0 16px 40px #00000099",
+        "purpose": "View popover"
+      }
+    ],
+    "motion": [
+      {
+        "name": "node-state",
+        "value": "border-color 0.15s ease, box-shadow 0.15s ease",
+        "purpose": "Workflow node state"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "generate-two-columns",
+        "value": "1280px"
+      },
+      {
+        "name": "compact-shell",
+        "value": "1024px"
+      },
+      {
+        "name": "generate-one-column",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "kind": "button",
+      "html": "<button class=\"ds-btn\">Repeat</button>",
+      "css": ".ds-btn { background: #1b2231; border: 1px solid #242c3c; color: #e9eef8; border-radius: 7px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:hover:not(:disabled) { border-color: #5b8cff; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; } .ds-btn { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:focus-visible { outline: auto; } .ds-btn:active { cursor: pointer; }",
+      "name": "Button",
+      "refersTo": "button",
+      "description": "Standard action"
+    },
+    {
+      "kind": "button",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Run</button>",
+      "css": ".ds-btn { background: #1b2231; border: 1px solid #242c3c; color: #e9eef8; border-radius: 7px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:hover:not(:disabled) { border-color: #5b8cff; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; } .ds-btn-primary { background: linear-gradient(180deg, #8a6dff, #6b4ce6); border-color: #8a6dff; color: #fff; font-weight: 700; } .ds-btn-primary:hover:not(:disabled) { border-color: #b3a0ff; background: linear-gradient(180deg, #957cff, #7657ec); } .ds-btn { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:focus-visible { outline: auto; } .ds-btn:active { cursor: pointer; }",
+      "name": "Primary button",
+      "refersTo": "button-primary",
+      "description": "Primary action before Run group overrides"
+    },
+    {
+      "kind": "button",
+      "html": "<button class=\"ds-btn ds-btn-quiet\">Cancel</button>",
+      "css": ".ds-btn { background: #1b2231; border: 1px solid #242c3c; color: #e9eef8; border-radius: 7px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:hover:not(:disabled) { border-color: #5b8cff; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; } .ds-btn-quiet { background: #161c29; } .ds-btn { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:focus-visible { outline: auto; } .ds-btn:active { cursor: pointer; }",
+      "name": "Quiet button",
+      "refersTo": "button-quiet",
+      "description": "Secondary action"
+    },
+    {
+      "kind": "button",
+      "html": "<button class=\"ds-btn ds-btn-xs\">Edit</button>",
+      "css": ".ds-btn { background: #1b2231; border: 1px solid #242c3c; color: #e9eef8; border-radius: 7px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:hover:not(:disabled) { border-color: #5b8cff; } .ds-btn:disabled { opacity: 0.5; cursor: not-allowed; } .ds-btn-xs { padding: 2px 8px; font-size: 11px; } .ds-btn { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-btn:focus-visible { outline: auto; } .ds-btn:active { cursor: pointer; }",
+      "name": "Extra-small button",
+      "refersTo": "button-xs",
+      "description": "Compact inline action"
+    },
+    {
+      "kind": "input",
+      "html": "<input class=\"ds-pf-text\" aria-label=\"Prompt\" value=\"Prompt\">",
+      "css": ".ds-pf-text { width: 100%; box-sizing: border-box; background: #161c29; border: 1px solid #242c3c; color: #e9eef8; border-radius: 7px; padding: 7px 9px; font-size: 12.5px; font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; min-width: 0; } .ds-pf-text:focus { outline: none; border-color: #7c5cff; } .ds-pf-text:disabled { opacity: 0.55; cursor: not-allowed; } .ds-pf-text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-pf-text:focus-visible { border-color: #7c5cff; } .ds-pf-text:active { cursor: text; }",
+      "name": "Parameter field",
+      "refersTo": "field",
+      "description": "Editable text parameter"
+    },
+    {
+      "kind": "nav",
+      "html": "<a class=\"ds-nav-link ds-active\" href=\"#/workflow\">Workflow</a>",
+      "css": ".ds-nav-link { padding: 7px 11px; border-radius: 8px; color: #b6c2d8; text-decoration: none; font-size: 12.5px; white-space: nowrap; } .ds-nav-link:hover { background: #161c29; color: #e9eef8; } .ds-nav-link.ds-active { background: #241f45; color: #d5c9ff; } .ds-nav-link { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; } .ds-nav-link:focus-visible { outline: auto; } .ds-nav-link:active { cursor: pointer; }",
+      "name": "Active navigation",
+      "refersTo": "navigation-active",
+      "description": "Current module"
+    },
+    {
+      "kind": "chip",
+      "html": "<span class=\"ds-gpu-chip\">GPU</span>",
+      "css": ".ds-gpu-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid #242c3c; border-radius: 14px; background: #161c29; color: #93a0b6; font-size: 11.5px; } .ds-gpu-chip small { color: #c6d3ea; font-size: 11px; } .ds-gpu-chip { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }",
+      "name": "GPU chip",
+      "refersTo": "gpu-chip",
+      "description": "Resource metadata"
+    },
+    {
+      "kind": "card",
+      "html": "<section class=\"ds-card\"><h2>Queue</h2></section>",
+      "css": ".ds-card { background: #121722; border: 1px solid #242c3c; border-radius: 10px; padding: 16px 18px; box-shadow: 0 6px 18px #00000066; } .ds-card h2 { margin: 0 0 10px; font-size: 18px; } .ds-card h3 { margin: 0 0 12px; font-size: 14px; } .ds-card { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }",
+      "name": "Card",
+      "refersTo": "card",
+      "description": "Related content"
+    },
+    {
+      "kind": "custom",
+      "html": "<div class=\"ds-wf-node ds-selected\"><div class=\"ds-wf-node-header\">Generate</div></div>",
+      "css": ".ds-wf-node { width: 238px; border-radius: 9px; background: #1b2230; border: 1.5px solid #364259; color: #e7ecf5; font-size: 11.5px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); transition: border-color 0.15s ease, box-shadow 0.15s ease; } .ds-wf-node.ds-selected { border-color: #6c9cff; box-shadow: 0 0 0 2px rgba(108, 156, 255, 0.35); } .ds-wf-node.ds-disabled { opacity: 0.6; } .ds-wf-node.ds-wf-status-running { border-color: #4d9fff; box-shadow: 0 0 0 3px rgba(77, 159, 255, 0.28); } .ds-wf-node.ds-wf-status-done { border-color: #3ec98b; } .ds-wf-node.ds-wf-status-error { border-color: #f06a6a; } .ds-wf-node.ds-wf-status-cancelled { border-color: #e8b04b; } .ds-wf-node.ds-wf-status-skipped { border-color: #5b6478; opacity: 0.65; } .ds-wf-node-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-weight: 600; } .ds-wf-node.ds-wf-status-excluded { border-style: dashed; opacity: 0.6; } .ds-wf-node { font-family: Inter, ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }",
+      "name": "Workflow node",
+      "refersTo": "workflow-node",
+      "description": "Selected graph step"
+    }
+  ],
+  "narrative": {
+    "northStar": "Operator Cockpit",
+    "overview": "WanGP Cockpit is a precise, calm control surface for local media generation. The operator scans status, adjusts parameters and checks results in the same workspace. Technical labels stay close to the values they describe. Compact controls leave room for the prompt, graph or media under review.\n\nThe modules share one visual language. Dashboard is the operator console, Generate the generation workstation and Workflow the visual engineering environment. Media Center works as a media studio and Queue as a dispatch desk. Models is a technical catalogue, Resource Center a monitoring lab, Plugins an integration hub and Settings the system configuration area. Generate and Workflow have equal standing.",
+    "keyCharacteristics": [
+      "Functional density with clear visual hierarchy and consistent spacing.",
+      "Tonal layers, subtle borders and restrained shadows on dark surfaces.",
+      "Precise, technical controls that keep professional work focused, efficient and predictable.",
+      "Content first, with minimal decoration and progressive disclosure."
+    ],
+    "rules": [],
+    "dos": [
+      "Do reuse the 7px control radius and 10px card radius where those components apply.",
+      "Do preserve the distinction between navigation selection, parameter focus and graph execution status.",
+      "Do keep the same spacing and type roles across modules."
+    ],
+    "donts": [
+      "Don't turn every group into a card or impose a generic SaaS dashboard layout.",
+      "Don't add decorative gradients, neon glows, excessive rounding or glass effects without a functional purpose.",
+      "Don't hide expert controls permanently to simplify a first run."
+    ]
+  }
+}
