@@ -1006,7 +1006,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  background: #181f2e;
+  background: var(--toast-bg);
   border: 1px solid var(--line);
   border-left: 3px solid var(--accent-2);
   border-radius: 8px;

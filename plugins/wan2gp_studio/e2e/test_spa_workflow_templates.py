@@ -57,11 +57,23 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         page.get_by_test_id("workflow-empty-templates").click()
         picker = page.get_by_test_id("workflow-template-picker")
         expect(picker).to_be_visible(timeout=10000)
+        expect(page.get_by_test_id("workflow-template-search")).to_be_focused()
+        for _ in range(25):
+            page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement?.closest('[data-testid=\"workflow-template-picker\"]') !== null")
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        expect(page.get_by_test_id("workflow-empty-templates")).to_be_focused()
+        page.get_by_test_id("workflow-empty-templates").click()
+        expect(picker).to_be_visible(timeout=10000)
         expect(picker.get_by_test_id("workflow-template-replaces")).to_have_count(0)
         expect(picker.get_by_test_id("workflow-template-card")).to_have_count(12)
+        expect(picker.get_by_test_id("workflow-template-tab-all")).to_have_attribute("aria-pressed", "true")
 
-        # Category tabs and search narrow the grid.
+        # Category filters and search narrow the grid.
         page.get_by_test_id("workflow-template-tab-pipelines").click()
+        expect(picker.get_by_test_id("workflow-template-tab-pipelines")).to_have_attribute("aria-pressed", "true")
+        expect(picker.get_by_test_id("workflow-template-tab-all")).to_have_attribute("aria-pressed", "false")
         cards = picker.get_by_test_id("workflow-template-card")
         expect(cards).to_have_count(6)
         for index in range(6):
@@ -101,6 +113,7 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(picker.get_by_test_id("workflow-template-replaces")).to_be_visible()
         picker.get_by_role("button", name="Cancel").click()
         expect(picker).to_be_hidden()
+        expect(page.get_by_test_id("workflow-templates-btn")).to_be_focused()
         expect(gen_node).to_be_visible()
 
         # The sidebar keeps the quick list, dimmed for templates this installation cannot run.
