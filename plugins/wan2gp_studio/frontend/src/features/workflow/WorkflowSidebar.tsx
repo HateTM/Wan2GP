@@ -45,8 +45,9 @@ export function WorkflowSidebar({
 }: WorkflowSidebarProps) {
   return (
     <aside className="wf-panel" aria-label="Node palette and library">
-      <div className="wf-section-title">Add node</div>
+      <label className="wf-section-title" htmlFor="workflow-search">Add node</label>
       <input
+        id="workflow-search"
         className="input"
         type="search"
         placeholder="Search node types…"

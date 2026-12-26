@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getHealth, getTelemetry } from "../api/system";
 import { GenerateView } from "../features/generate/GenerateView";
@@ -88,6 +88,9 @@ function GpuChip({ onClick }: { onClick: () => void }) {
 
 export function App() {
   const [current] = useHashRoute();
+  useEffect(() => {
+    document.querySelector(".nav-link.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [current.key]);
   const [sysPopoverOpen, setSysPopoverOpen] = useState(false);
   const gpuChipTriggerRef = useRef<HTMLSpanElement>(null);
 

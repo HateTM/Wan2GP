@@ -211,7 +211,22 @@ def test_queue_and_media_center_stage4_e2e(qm_server_url, qm_browser, tmp_path):
         expect(page.locator('.mc-card', has_text="upload_stage4").first).to_be_visible(timeout=10000)
 
         # 3. Lightbox opens with large image, SendTo creates handoff link, "Send to Generate" inserts path.
-        page.locator(".mc-card", has_text="upload_stage4").first.click()
+        card = page.locator(".mc-card", has_text="upload_stage4").first
+        checkbox = card.get_by_role("checkbox")
+        checkbox.press("Space")
+        expect(checkbox).to_be_checked()
+        checkbox.press("Enter")
+        expect(page.get_by_test_id("media-lightbox")).to_have_count(0)
+        opener = card.get_by_role("button", name=re.compile("^Open "))
+        opener.press("Space")
+        expect(page.get_by_test_id("lightbox-close")).to_be_focused()
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate("!!document.activeElement.closest('dialog')")
+        page.keyboard.press("Tab")
+        expect(page.get_by_test_id("lightbox-close")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(opener).to_be_focused()
+        opener.click()
         lightbox = page.get_by_test_id("media-lightbox")
         expect(lightbox).to_be_visible(timeout=10000)
         page.wait_for_function(

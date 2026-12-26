@@ -186,6 +186,7 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         page.goto(f"{base_url}/cockpit/#/plugins")
         expect(page.get_by_test_id("plugins-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("plugins-table")).to_be_visible(timeout=15000)
+        page.get_by_text("All statuses", exact=True).click()
         for state in ("current", "behind", "fork", "fork-diverged", "stale-refs", "upstream-gone", "fork-detached"):
             expect(page.locator(".pill-list .vw-badge", has_text=state).first).to_be_visible()
         expect(page.locator('[data-testid="plugin-state-badge"]').first).to_be_visible(timeout=20000)

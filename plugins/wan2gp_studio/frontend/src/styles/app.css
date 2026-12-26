@@ -146,6 +146,7 @@ body {
 
 .dot-ok,
 .dot-bad {
+  flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -299,6 +300,12 @@ code {
     padding: 8px 10px;
     gap: 8px;
   }
+
+  .context-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .runtime-pill, .gpu-chip { white-space: nowrap; }
 
   .nav-strip {
     overflow-x: auto;

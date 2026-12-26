@@ -13,17 +13,19 @@
 }
 
 .pf-group {
+  position: relative;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.012);
 }
 
 .pf-group-summary {
+  min-height: 38px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 12px;
+  padding: 10px 100px 10px 12px;
   cursor: pointer;
   user-select: none;
   list-style: none;
@@ -40,7 +42,7 @@
   transition: transform 0.15s ease;
 }
 
-.pf-group[open] > .pf-group-summary::before {
+.pf-group details[open] > .pf-group-summary::before {
   transform: rotate(90deg);
 }
 
@@ -56,6 +58,10 @@
 }
 
 .pf-reset-group {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  min-height: 24px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--muted);

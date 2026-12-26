@@ -47,7 +47,7 @@ export function SettingsView() {
 
         <section className="card" data-testid="settings-api-card">
           <h3>API base URL</h3>
-          <p className="muted" style={{ fontSize: 12 }}>Resolved from &lt;meta name="studio-api-base"&gt; — never root /api/.</p>
+          <p className="muted" style={{ fontSize: 12 }}>Base address used by this Cockpit tab.</p>
           <p style={{ marginBottom: 4 }}><code data-testid="settings-api-base">{getApiBase()}</code></p>
           <p><code className="muted" data-testid="settings-api-url">{fullApiUrl}</code></p>
         </section>
@@ -102,6 +102,15 @@ export function SettingsView() {
       <section className="card vw-table-wrap" data-testid="settings-registry-card">
         <h3>Integration registry (/api/environment)</h3>
         {environment.isLoading ? <p className="muted">Loading environment…</p> : null}
+        <div className="vw-compact">
+          {plugins.map((p) => (
+            <details key={p.id}>
+              <summary><strong>{p.id}</strong> · {p.state} · {p.version || "—"}</summary>
+              <p>{p.integration} · {p.license || "—"}</p>
+              <p>{p.capabilities?.join(", ") || "—"}</p>
+            </details>
+          ))}
+        </div>
         <table className="vw-table" data-testid="settings-registry-table">
           <thead>
             <tr>

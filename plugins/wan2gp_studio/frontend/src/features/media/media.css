@@ -41,6 +41,15 @@
   transition: border-color 0.12s ease;
 }
 .mc-card:hover { border-color: rgba(124, 159, 245, 0.55); }
+.mc-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+.mc-open:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -3px; }
 .mc-card.selected { border-color: #7c9ff5; box-shadow: 0 0 0 1px #7c9ff5; }
 
 .mc-check {
@@ -64,6 +73,7 @@
   overflow: hidden;
 }
 .mc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.mc-thumb .thumb-retry { position: relative; z-index: 2; }
 .mc-kind-tag {
   position: absolute;
   left: 6px;
@@ -125,6 +135,19 @@
   display: flex;
   flex-direction: column;
   background: var(--panel, #151a24);
+}
+.media-dialog {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  color: var(--text);
+}
+.media-dialog:not([open]) { display: none; }
+.media-dialog::backdrop { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .mc-thumb-skel { animation: none; }
 }
 .lightbox-head {
   display: flex;

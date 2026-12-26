@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "../../api/client";
 import { getMediaDetail, getSendToTargets, sendMediaTo } from "../../api/media";
@@ -42,13 +42,29 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
     setSendTargetIdx(0);
   }, [mediaId]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    const opener = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+
+  function cycleFocus(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== "Tab") return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      "button:enabled, select:enabled, a[href], summary, audio[controls], video[controls]",
+    )).filter((control) => control.getClientRects().length > 0);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
 
   const compatibleTargets = useMemo(() => {
     const list = targetsQuery.data?.targets || [];
@@ -95,7 +111,7 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
   };
 
   return (
-    <div className="lightbox-backdrop" data-testid="media-lightbox" role="dialog" aria-modal="true" aria-label="Media lightbox" onClick={onClose}>
+    <dialog ref={dialogRef} onKeyDown={cycleFocus} onCancel={onClose} className="lightbox-backdrop media-dialog" data-testid="media-lightbox" aria-modal="true" aria-label="Media lightbox" onClick={onClose}>
       <div className="lightbox-dialog card" onClick={(event) => event.stopPropagation()}>
         <header className="lightbox-head">
           <div className="lightbox-title">
@@ -205,6 +221,6 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
           </aside>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

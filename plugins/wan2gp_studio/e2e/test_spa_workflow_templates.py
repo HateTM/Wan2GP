@@ -32,6 +32,20 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
 
         # Empty canvas offers the picker; it opens lazy-loaded.
         expect(page.get_by_test_id("workflow-empty-state")).to_be_visible(timeout=15000)
+        expect(page.locator(".react-flow__node")).to_have_count(0)
+        run_button = page.get_by_test_id("workflow-run")
+        expect(run_button).to_be_disabled()
+        expect(page.get_by_test_id("workflow-validate")).to_be_enabled()
+        expect(page.get_by_test_id("workflow-save")).to_be_enabled()
+        empty = {"schema": "wan2gp-studio-graph", "nodes": [], "edges": []}
+        rejected = httpx.post(f"{base_url}/cockpit/api/graph/runs", json={"graph": empty}, timeout=10)
+        assert rejected.status_code == 400
+        assert "Add a node" in rejected.text
+        expect(run_button).to_have_attribute("title", "Add a node or choose a template to start")
+        page.get_by_test_id("workflow-empty-add-node").click()
+        expect(page.get_by_test_id("workflow-node-search")).to_be_focused()
+        expect(page.get_by_test_id("workflow-empty-state")).to_be_visible()
+        expect(page.get_by_test_id("workflow-run")).to_be_disabled()
         page.get_by_test_id("workflow-empty-templates").click()
         picker = page.get_by_test_id("workflow-template-picker")
         expect(picker).to_be_visible(timeout=10000)
@@ -61,6 +75,7 @@ def test_template_picker_adapts_to_models_and_loads_in_one_click(graph_server_ur
         expect(picker).to_be_hidden()
         gen_node = page.locator('.react-flow__node[data-id="gen1"] .wf-node')
         expect(gen_node).to_be_visible()
+        expect(run_button).to_be_enabled()
         expect(page.locator(".react-flow__edge")).to_have_count(2)
         expect(page.get_by_test_id("workflow-empty-state")).to_have_count(0)
         page.get_by_test_id("workflow-save").click()

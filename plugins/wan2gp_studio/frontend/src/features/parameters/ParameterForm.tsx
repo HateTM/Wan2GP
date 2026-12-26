@@ -414,25 +414,24 @@ function ParameterGroupSection({
 }) {
   const [open, setOpen] = useState(true);
   return (
-    <details className="pf-group" open={open} data-group={groupId} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="pf-group-summary">
-        <span className="pf-group-title">{label}</span>
-        <span className="pf-group-hint">{hint}</span>
-        {modified ? <span className="pf-badge pf-badge-modified">Modified</span> : null}
-        <button
-          type="button"
-          className="pf-reset-group"
-          data-action="reset-group"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onReset();
-          }}
-        >
-          Reset group
-        </button>
-      </summary>
-      {children}
-    </details>
+    <div className="pf-group" data-group={groupId}>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="pf-group-summary">
+          <span className="pf-group-title">{label}</span>
+          <span className="pf-group-hint">{hint}</span>
+          {modified ? <span className="pf-badge pf-badge-modified">Modified</span> : null}
+        </summary>
+        {children}
+      </details>
+      <button
+        type="button"
+        className="pf-reset-group"
+        data-action="reset-group"
+        aria-label={`Reset group: ${label}`}
+        onClick={onReset}
+      >
+        Reset group
+      </button>
+    </div>
   );
 }

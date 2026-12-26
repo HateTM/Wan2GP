@@ -67,7 +67,7 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
   return (
     <section className="card json-editor-card">
       <div className="json-head">
-        <h3>Advanced JSON (full settings)</h3>
+        <h3 id="advanced-json-title">Advanced JSON (full settings)</h3>
         <div className="json-buttons" onMouseDown={(event) => event.preventDefault()}>
           <button
             type="button"
@@ -118,6 +118,7 @@ export function JsonEditor({ settings, modelType, unknownKeys, onApply }: JsonEd
       ) : null}
 
       <textarea
+        aria-labelledby="advanced-json-title"
         className="json-textarea"
         rows={12}
         spellCheck={false}

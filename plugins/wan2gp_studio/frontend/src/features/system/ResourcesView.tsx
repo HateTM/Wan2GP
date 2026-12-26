@@ -19,7 +19,7 @@ export function ResourcesView() {
       <div className="vw-toolbar">
         <h2 style={{ margin: 0, fontSize: 17 }}>Resource Center</h2>
         <span className="muted" style={{ fontSize: 12 }}>
-          Polls /api/telemetry every 2 s while this screen is open and the tab is visible
+          Updates every 2 s while this screen is open and the tab is visible
         </span>
         {snap?.timestamp ? (
           <span className="muted" style={{ fontSize: 12 }} data-testid="resources-updated-at">

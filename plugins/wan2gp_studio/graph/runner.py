@@ -151,6 +151,8 @@ class GraphRunner:
         except ValueError as exc:
             raise ValueError(str(exc)) from exc
         executed = induced_subgraph(flat, scope) if scope is not None else flat
+        if not executed.get("nodes"):
+            raise ValueError("Add a node or choose a template to start the workflow.")
         validation = validate_graph(executed, model_defs, processor_catalog=catalog)
         if not validation["ok"]:
             raise ValueError("; ".join(validation["errors"]) or "Invalid workflow graph.")

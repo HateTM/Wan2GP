@@ -5,6 +5,7 @@ export interface WorkflowToolbarProps {
   currentSlug: string | null;
   dirty: boolean;
   busy: boolean;
+  hasNodes: boolean;
   runActive: boolean;
   activeRunId: string | null;
   /** The last run stopped at a node: "Retry from failed node" continues it from there. */
@@ -33,6 +34,7 @@ export function WorkflowToolbar({
   currentSlug,
   dirty,
   busy,
+  hasNodes,
   runActive,
   activeRunId,
   retryable,
@@ -62,7 +64,7 @@ export function WorkflowToolbar({
         value={currentName}
         onChange={(e) => onNameChange(e.target.value)}
       />
-      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-save" onClick={onSave} disabled={busy}>
+      <button type="button" className={`btn ${hasNodes ? "btn-primary" : "btn-secondary"} btn-sm`} data-testid="workflow-save" onClick={onSave} disabled={busy}>
         Save
       </button>
       <button type="button" className="btn btn-secondary btn-sm" onClick={onSaveAsCopy} disabled={busy}>
@@ -107,7 +109,8 @@ export function WorkflowToolbar({
         className="btn btn-primary btn-sm"
         data-testid="workflow-run"
         onClick={onRun}
-        disabled={busy || runActive}
+        disabled={busy || runActive || !hasNodes}
+        title={!hasNodes ? "Add a node or choose a template to start" : undefined}
       >
         Run
       </button>

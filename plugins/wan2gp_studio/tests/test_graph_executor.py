@@ -261,3 +261,14 @@ def test_graph_runner_enforces_max_3_active_runs(tmp_path):
         runner.start_run(g)
     for rid in ids:
         runner.cancel(rid)
+
+
+def test_graph_runner_rejects_empty_graph_without_creating_run(tmp_path):
+    session = _FakeSession(tmp_path)
+    runner = GraphRunner(_FakePlugin(), output_root=tmp_path / "out", session_provider=lambda: session)
+
+    with pytest.raises(ValueError, match="Add a node or choose a template"):
+        runner.start_run({"schema": SCHEMA, "nodes": [], "edges": []})
+
+    assert runner.all_runs(limit=10) == []
+    assert session.tasks == []

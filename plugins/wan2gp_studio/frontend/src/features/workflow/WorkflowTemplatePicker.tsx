@@ -100,10 +100,13 @@ export function WorkflowTemplatePicker({ templates, models, replacesCanvas, onCl
 }
 
 /** The call to action over an empty canvas. */
-export function WorkflowEmptyState({ onOpen }: { onOpen: () => void }) {
+export function WorkflowEmptyState({ onOpen, onAddNode }: { onOpen: () => void; onAddNode: () => void }) {
   return (
     <div className="wf-empty-state" data-testid="workflow-empty-state">
-      <p>This canvas is empty.</p>
+      <p>Add a node or choose a template to start.</p>
+      <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-add-node" onClick={onAddNode}>
+        Add node
+      </button>
       <button type="button" className="btn btn-primary btn-sm" data-testid="workflow-empty-templates" onClick={onOpen}>
         Start from a template
       </button>

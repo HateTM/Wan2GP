@@ -138,7 +138,7 @@ export function QueueView() {
       <div className="gen-page-head">
         <div>
           <h2>Queue</h2>
-          <p className="muted">Unified /api/tasks registry · {activeTotal} active · refreshes every 5 s while visible and active.</p>
+          <p className="muted">Generation jobs and workflow runs · {activeTotal} active · refreshes every 5 s while visible and active.</p>
         </div>
       </div>
 
@@ -167,15 +167,15 @@ export function QueueView() {
           const canCancel = isActive && (task.kind === "generation" || task.engine === "studio-native");
           return (
             <article key={task.id} className={`card queue-task-card status-${task.status}`} data-task-id={task.id} data-status={task.status} data-testid="queue-task-card">
-              <div className="queue-task-thumb" aria-hidden="true">
+              <div className="queue-task-thumb">
                 {firstMedia?.id ? (
-                  <img
-                    src={apiUrl(`media/${encodeURIComponent(firstMedia.id)}/thumbnail`)}
-                    alt={firstMedia.name || ""}
-                    loading="lazy"
-                    onClick={() => openLightbox(firstMedia.id)}
-                    style={{ cursor: "pointer" }}
-                  />
+                  <button type="button" className="queue-open" aria-label={`Open ${firstMedia.name || task.name}`} onClick={() => openLightbox(firstMedia.id)}>
+                    <img
+                      src={apiUrl(`media/${encodeURIComponent(firstMedia.id)}/thumbnail`)}
+                      alt=""
+                      loading="lazy"
+                    />
+                  </button>
                 ) : (
                   <span>{task.kind === "workflow" ? "◇" : "▣"}</span>
                 )}
@@ -187,7 +187,7 @@ export function QueueView() {
                   {task.engine ? <span className="chip chip-muted">{task.engine}</span> : null}
                   <span className={`job-status-badge status-${task.status}`}>{statusLabel(task.status)}</span>
                 </div>
-                <div className="job-progress-track" role="progressbar" aria-valuenow={Math.round(task.progress)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="job-progress-track" role="progressbar" aria-label={`Progress: ${task.name}`} aria-valuenow={Math.round(task.progress)} aria-valuemin={0} aria-valuemax={100}>
                   <div className="job-progress-fill" style={{ width: `${Math.max(0, Math.min(100, task.progress))}%` }} />
                 </div>
                 <div className="queue-task-meta">
@@ -217,7 +217,12 @@ export function QueueView() {
         })}
         {!filtered.length ? (
           <section className="card placeholder-card">
-            <p className="muted">No tasks in this filter yet.</p>
+            {filter === "all" ? (
+              <>
+                <p className="muted">No tasks yet.</p>
+                <a className="link" href="#/generate">Generate</a> · <a className="link" href="#/workflow">Workflow</a>
+              </>
+            ) : <p className="muted">No tasks in this filter yet.</p>}
           </section>
         ) : null}
       </div>

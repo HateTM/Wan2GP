@@ -118,6 +118,10 @@ export function useWorkflowRuns({ onValidated }: { onValidated: (result: GraphVa
 
   const run = (upTo?: string) =>
     guarded(async () => {
+      if (graphStore.getState().nodes.length === 0) {
+        toast("info", "Add a node or choose a template to start");
+        return;
+      }
       const ir = graphStore.getState().toIr();
       if (!upTo) {
         // A partial run is validated by the server for the nodes it covers; the rest may still be unfinished.

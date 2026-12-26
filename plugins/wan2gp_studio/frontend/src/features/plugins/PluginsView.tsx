@@ -134,15 +134,36 @@ export function PluginsView() {
         </div>
 
         <div className="pill-list" style={{ marginTop: 12 }}>
-          {KNOWN_STATES.map((s) => (
+          {KNOWN_STATES.filter((s) => plugins.some((p) => p.state === s)).map((s) => (
             <span key={s} className={`vw-badge ${stateBadgeClass(s)}`}>{s}</span>
           ))}
+          <details>
+            <summary>All statuses</summary>
+            <div className="pill-list">
+              {KNOWN_STATES.map((s) => (
+                <span key={s} className={`vw-badge ${stateBadgeClass(s)}`}>{s}</span>
+              ))}
+            </div>
+          </details>
         </div>
       </div>
 
       <div className="card vw-table-wrap" style={{ padding: 8 }}>
         {healthQuery.isLoading ? <p className="muted">Loading plugin health…</p> : null}
         {healthQuery.error ? <p className="error-text">Failed: {String(healthQuery.error)}</p> : null}
+        <div className="vw-compact">
+          {plugins.map((p) => (
+            <details key={p.id}>
+              <summary>
+                <strong>{p.name || p.id}</strong> · {p.version || "—"} · {p.state}
+                {" · "}{p.wangp_compatible == null ? "n/a" : p.wangp_compatible ? "compatible" : "incompatible"}
+              </summary>
+              <p>{p.id} · Upstream {p.upstream_version || "—"}</p>
+              <p>Commits +{p.ahead ?? 0} / −{p.behind ?? 0} · WanGP {p.wan2gp_version || "any"}</p>
+              {p.error && <p className="error-text">{p.error}</p>}
+            </details>
+          ))}
+        </div>
         <table className="vw-table" data-testid="plugins-table">
           <thead>
             <tr>

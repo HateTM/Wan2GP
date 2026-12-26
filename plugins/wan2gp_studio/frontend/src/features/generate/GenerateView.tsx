@@ -278,7 +278,7 @@ export function GenerateView() {
       <div className="gen-page-head">
         <div>
           <h2>Generate</h2>
-          <p className="muted">Native WanGP queue submission without building a graph. Model schema comes from Cockpit's own native_settings.</p>
+          <p className="muted">Choose a model, enter a prompt and adjust the settings before running a job.</p>
         </div>
         <span className="chip chip-current-model" data-testid="generate-current-model">{selectedModel || "No model selected"}</span>
       </div>

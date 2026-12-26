@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "../../api/client";
+import { Thumbnail } from "../media/Thumbnail";
 import { listMedia } from "../../api/media";
 import { listTasks } from "../../api/jobs";
 import { getModelsSummary } from "../../api/models";
@@ -83,11 +84,13 @@ export function DashboardView({ enabled = true }: { enabled?: boolean }) {
         <section className="card" data-testid="dash-plugins-card">
           <h3>Environment / plugins</h3>
           <p className="muted" style={{ fontSize: 12 }}>
-            {environment.data?.plugins.filter((p) => p.state === "enabled").length ?? 0} enabled plugins reported by WanGP
+            {environment.data
+              ? `${environment.data.plugins.length} detected · ${environment.data.plugins.filter((p) => p.state === "enabled").length} enabled`
+              : "Plugin status unavailable"}
           </p>
           <div className="pill-list">
             {(environment.data?.plugins || []).slice(0, 10).map((p) => (
-              <span className={`chip chip-${p.state}`} key={p.id}>{p.id}</span>
+              <span className={`chip chip-${p.state}`} key={p.id}>{p.id} · {p.state || "unknown"}</span>
             ))}
           </div>
           <p style={{ marginTop: 10, fontSize: 12 }}><a className="link" href="#/plugins">Plugin health →</a></p>
@@ -124,23 +127,22 @@ export function DashboardView({ enabled = true }: { enabled?: boolean }) {
         {media.length ? (
           <div className="vw-thumbs" style={{ marginTop: 10 }}>
             {media.map((item) => (
-              <a
+              <div
                 key={item.id}
                 className="vw-thumb-card"
-                href={apiUrl(`media/${encodeURIComponent(item.id)}/file`)}
-                target="_blank"
-                rel="noopener noreferrer"
                 title={item.path || item.name}
               >
                 {item.kind === "image" ? (
-                  <img src={apiUrl(`media/${encodeURIComponent(item.id)}/thumbnail`)} alt={item.name} loading="lazy" />
+                  <Thumbnail id={item.id} />
                 ) : (
                   <div style={{ height: 96, display: "flex", alignItems: "center", justifyContent: "center", background: "#0d1119", color: "var(--muted)" }}>
                     {item.kind || "media"}
                   </div>
                 )}
-                <span>{item.name}</span>
-              </a>
+                <a className="link" href={apiUrl(`media/${encodeURIComponent(item.id)}/file`)} target="_blank" rel="noopener noreferrer">
+                  <span>{item.name}</span>
+                </a>
+              </div>
             ))}
           </div>
         ) : (

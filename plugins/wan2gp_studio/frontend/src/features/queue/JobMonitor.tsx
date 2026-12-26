@@ -45,7 +45,7 @@ export function JobMiniCard({ job, onOpenQueue }: { job: TrackedJob; onOpenQueue
         <strong className="job-mini-name" title={job.modelType}>{job.modelType || "Generation"}</strong>
         <span className={`job-status-badge status-${job.status}`}>{statusLabel(job.status)}</span>
       </div>
-      <div className="job-progress-track" role="progressbar" aria-valuenow={Math.round(job.progress)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="job-progress-track" role="progressbar" aria-label="Generation progress" aria-valuenow={Math.round(job.progress)} aria-valuemin={0} aria-valuemax={100}>
         <div className="job-progress-fill" style={{ width: `${Math.max(0, Math.min(100, job.progress))}%` }} />
       </div>
       <div className="job-mini-meta">

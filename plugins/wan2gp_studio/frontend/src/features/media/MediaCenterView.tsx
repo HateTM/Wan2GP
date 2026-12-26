@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { apiUrl } from "../../api/client";
+import { Thumbnail } from "./Thumbnail";
 import { listMedia } from "../../api/media";
 import type { MediaCard } from "../../api/types";
 import {
@@ -165,7 +165,7 @@ export function MediaCenterView() {
         <div>
           <h2>Media Center</h2>
           <p className="muted">
-            Virtual grid over a 3-page RAM window (≤ {3 * PAGE} cached cards). {total ?? "…"} matching file(s) on server.
+            {total ?? "…"} matching files. Open a result to reuse it in Generate or Workflow.
           </p>
         </div>
         <div className="mc-head-actions">
@@ -248,16 +248,13 @@ export function MediaCenterView() {
                   className={`mc-card${isSelected ? " selected" : ""}`}
                   data-testid="mc-card"
                   data-media-id={item.id}
-                  onClick={() => openLightbox(item.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === "Enter") openLightbox(item.id); }}
                 >
-                  <label className="mc-check" onClick={(e) => e.stopPropagation()}>
+                  <label className="mc-check">
                     <input type="checkbox" checked={isSelected} onChange={() => toggleSelect(item.id)} aria-label={`Select ${item.name}`} />
                   </label>
+                  <button type="button" className="mc-open" aria-label={`Open ${item.name}`} onClick={() => openLightbox(item.id)} />
                   <div className="mc-thumb">
-                    <img src={apiUrl(`media/${encodeURIComponent(item.id)}/thumbnail`)} alt={item.name} loading="lazy" />
+                    <Thumbnail id={item.id} />
                     <span className="mc-kind-tag">{item.kind}</span>
                   </div>
                   <div className="mc-card-name" title={item.name}>{item.name}</div>

@@ -437,6 +437,7 @@ function WorkflowWorkspace() {
           currentSlug={currentSlug}
           dirty={dirty}
           busy={busy || saving}
+          hasNodes={nodes.length > 0}
           runActive={runActive}
           activeRunId={activeRunId}
           retryable={retryable}
@@ -522,7 +523,13 @@ function WorkflowWorkspace() {
           </ReactFlow>
           {!nodes.length ? (
             <Suspense fallback={null}>
-              <WorkflowEmptyState onOpen={() => setTemplatesOpen(true)} />
+              <WorkflowEmptyState
+                onOpen={() => setTemplatesOpen(true)}
+                onAddNode={() => {
+                  if (sideCollapsed) toggleSide();
+                  window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-testid="workflow-node-search"]')?.focus());
+                }}
+              />
             </Suspense>
           ) : null}
           <button

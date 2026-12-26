@@ -75,7 +75,7 @@ export function UploadCenter({ onDrained, queueRef }: UploadCenterProps) {
               <strong title={item.name}>{item.name}</strong>
               <span className="muted">{(item.size / 1024).toFixed(0)} KiB</span>
             </div>
-            <div className="upload-progress" role="progressbar" aria-valuenow={item.progress} aria-valuemin={0} aria-valuemax={100}>
+            <div className="upload-progress" role="progressbar" aria-label="Upload progress" aria-valuenow={item.progress} aria-valuemin={0} aria-valuemax={100}>
               <div className="upload-progress-fill" style={{ width: `${item.progress}%` }} />
             </div>
             <div className="upload-row-meta">

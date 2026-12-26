@@ -270,6 +270,10 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         expect(page.get_by_test_id("generate-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_QWEN, timeout=15000)
         expect(page.get_by_test_id("parameter-form")).to_be_visible()
+        expect(page.get_by_role("textbox", name="Advanced JSON (full settings)")).to_have_count(1)
+        page.set_viewport_size({"width": 320, "height": 700})
+        page.wait_for_function("() => { const main = document.querySelector('main'); return main.scrollWidth <= main.clientWidth; }")
+        page.set_viewport_size({"width": 1600, "height": 1000})
 
         # 1. Real native_settings rendered from backend (custom dropdowns, enhancer, resolution).
         kv_field = page.locator('[data-field="qwen21_kv_cache"]')

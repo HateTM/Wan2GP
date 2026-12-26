@@ -120,6 +120,7 @@ export function ModelsView() {
       <div className="vw-toolbar">
         <input
           className="input vw-search"
+          aria-label="Search models"
           type="search"
           placeholder="Search models by name, id or family…"
           value={search}
@@ -185,7 +186,7 @@ export function ModelsView() {
 
         <section className="card" data-testid="model-detail-panel">
           {!selectedModel ? (
-            <p className="muted">Select a model on the left to inspect availability, presets and LoRA inventory.</p>
+            <p className="muted">Select a model to inspect availability, presets and LoRA inventory.</p>
           ) : detailQuery.isLoading ? (
             <p className="muted">Loading model details…</p>
           ) : detailQuery.error ? (
