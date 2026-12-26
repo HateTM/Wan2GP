@@ -170,11 +170,11 @@ def register_job_routes(app: FastAPI, rt: StudioRuntime) -> None:
             position = max(0, cursor)
             last_heartbeat = time.monotonic()
             while True:
+                snapshot = record.snapshot(include_settings=False)
                 events, latest = record.events_after(position)
                 for event in events:
                     position = event["id"]
                     yield f"id: {position}\ndata: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
-                snapshot = record.snapshot()
                 if snapshot["status"] in {"completed", "failed", "cancelled"} and position >= latest:
                     yield "event: end\ndata: {}\n\n"
                     break

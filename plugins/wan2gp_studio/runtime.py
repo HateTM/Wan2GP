@@ -8,7 +8,6 @@ import importlib
 import os
 import sys
 import threading
-import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -405,14 +404,11 @@ class StudioRuntime:
             res_choices: list[dict[str, Any]] = []
             try:
                 defaults = session.get_default_settings(mt) if hasattr(session, "get_default_settings") else {}
-                res_choices = [
-                    {"label": str(lbl), "value": val}
-                    for lbl, val in (build_resolution_choices(
-                        getattr(self.plugin, "get_resolution_choices", None),
-                        defaults.get("resolution") if isinstance(defaults, dict) else None,
-                        None,
-                    ) or [])
-                ]
+                res_choices = build_resolution_choices(
+                    getattr(self.plugin, "get_resolution_choices", None),
+                    defaults.get("resolution") if isinstance(defaults, dict) else None,
+                    md if isinstance(md, dict) else {},
+                )
             except Exception:
                 res_choices = []
             out.append({
@@ -496,13 +492,7 @@ class StudioRuntime:
         try:
             job = await run_in_threadpool(session.submit_task, settings, callbacks=StudioCallbacks(record))
         except Exception as exc:
-            with record._lock:
-                record.status = "failed"
-                record.errors.append(str(exc))
-                record.message = str(exc)
-                record.updated_at = time.time()
-            record.emit("error", {"message": str(exc)})
-            self.history.persist_finished_jobs()
+            self.history.finish_job(record, "failed", error=str(exc))
             raise
         with record._lock:
             record.session_job = job
@@ -520,24 +510,11 @@ class StudioRuntime:
                     record.generated_files = list(result.generated_files or [])
                     record.errors.extend(str(error) for error in (result.errors or []))
                     record.errors = dedupe_messages(record.errors)
-                    record.status = "completed" if result.success else ("cancelled" if result.cancelled else "failed")
-                    record.progress = 100 if result.success else record.progress
-                    record.phase = record.status
-                    record.message = record.status.capitalize()
-                    record.updated_at = time.time()
-                record.emit("complete", record.snapshot())
+                status = "completed" if result.success else ("cancelled" if result.cancelled else "failed")
             except Exception as exc:
-                with record._lock:
-                    record.status = "failed"
-                    record.errors.append(str(exc))
-                    record.message = str(exc)
-                    record.updated_at = time.time()
-                record.emit("error", {"message": str(exc)})
-            finally:
-                with record._lock:
-                    record.session_job = None
-                record.emit("closed", {"job_id": job_id})
-                self.history.persist_finished_jobs()
+                self.history.finish_job(record, "failed", error=str(exc))
+            else:
+                self.history.finish_job(record, status)
 
         threading.Thread(target=collect_result, name=f"WanGP-Cockpit-{job_id[:8]}", daemon=True).start()
-        return {"job_id": job_id, "status": record.status}
+        return {"job_id": job_id, "status": record.snapshot(include_settings=False)["status"]}

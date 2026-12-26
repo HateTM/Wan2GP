@@ -49,7 +49,7 @@ class Probe:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "WanGP Cockpit GPU acceptance").splitlines()[0])
     parser.add_argument("--model-a", default="flux2_klein_4b", help="model cancelled mid-denoise and reused in run3")
     parser.add_argument("--model-b", default="flux2_klein_base_4b", help="model switched to for run2")
     parser.add_argument("--steps-a", type=int, default=4)

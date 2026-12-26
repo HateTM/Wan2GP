@@ -2,6 +2,8 @@ import json
 import os
 import sys
 import time
+import threading
+from dataclasses import dataclass
 from types import SimpleNamespace
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -14,6 +16,80 @@ sys.path.insert(0, REPO_ROOT)
 from fastapi.testclient import TestClient  # noqa: E402
 
 from wan2gp_studio.plugin import WanGPStudioPlugin, _dedupe_messages  # noqa: E402
+from wan2gp_studio.runtime import StudioRuntime  # noqa: E402
+from wan2gp_studio.runtime_jobs import JobRecord, StudioHistoryStore  # noqa: E402
+
+
+def test_catalog_preserves_resolution_descriptors():
+    def choices(current, model):
+        return [(current, model["resolutions"][0])], current
+
+    session = SimpleNamespace(
+        list_model_metadata=lambda **kwargs: [{"model_type": "m"}],
+        get_default_settings=lambda mt: {"resolution": "Square"},
+    )
+    runtime = SimpleNamespace(
+        plugin=SimpleNamespace(_get_session=lambda: session, get_resolution_choices=choices),
+        graph_model_defs=lambda: {"m": {"resolutions": ["512x512"]}},
+    )
+    catalog = StudioRuntime.graph_models_for_catalog(runtime)
+    assert catalog[0]["resolution_choices"] == [{"label": "Square", "value": "512x512"}]
+
+
+def test_dataclass_events_distinguish_instances_from_classes():
+    @dataclass
+    class Payload:
+        step: int
+
+    record = JobRecord("test", "m", "")
+    record.emit("progress", Payload(2))
+    record.emit("status", Payload)
+    events, _ = record.events_after(0)
+    assert [event["data"] for event in events] == [{"step": 2}, "Payload"]
+
+
+def test_job_completion_waits_for_atomic_replace(tmp_path, monkeypatch):
+    record = JobRecord("test", "m", "")
+    plugin = SimpleNamespace(server_config={"workspaces_dir": str(tmp_path)})
+    history = StudioHistoryStore(plugin, {record.id: record}, threading.Lock())
+    waiting, release = threading.Event(), threading.Event()
+    replace = os.replace
+
+    def delayed_replace(src, dst):
+        if dst == history.jobs_history_path():
+            waiting.set()
+            release.wait(5)
+        replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", delayed_replace)
+    worker = threading.Thread(target=history.finish_job, args=(record, "completed"))
+    worker.start()
+    try:
+        assert waiting.wait(5)
+        assert not history.jobs_history_path().exists()
+        assert record.snapshot()["status"] == "submitting"
+        assert record.events_after(0)[0] == []
+    finally:
+        release.set()
+        worker.join(5)
+    assert not worker.is_alive()
+    assert json.loads(history.jobs_history_path().read_text(encoding="utf-8"))[0]["status"] == "completed"
+    record.update_progress(SimpleNamespace(progress=20))
+    assert record.snapshot()["status"] == "completed"
+    assert [event["kind"] for event in record.events_after(0)[0]] == ["complete", "closed"]
+
+
+def test_history_write_failure_does_not_strand_job(tmp_path, capsys):
+    blocked = tmp_path / "file"
+    blocked.touch()
+    record = JobRecord("test", "m", "")
+    plugin = SimpleNamespace(server_config={"workspaces_dir": str(blocked)})
+    history = StudioHistoryStore(plugin, {record.id: record}, threading.Lock())
+    history.finish_job(record, "failed", error="submission failed")
+    assert "persist failed" in capsys.readouterr().out
+    assert record.snapshot()["status"] == "failed"
+    assert record.errors == ["submission failed"]
+    assert [event["kind"] for event in record.events_after(0)[0]] == ["error", "closed"]
 
 
 class FakeJob:

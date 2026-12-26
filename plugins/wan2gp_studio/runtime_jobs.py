@@ -31,7 +31,7 @@ class JobRecord:
         self.id = job_id
         self.model_type = model_type
         self.prompt = prompt[:240]
-        self.settings = None
+        self.settings: dict[str, Any] | None = None
         self.status = "submitting"
         self.progress = 0
         self.phase = "queued"
@@ -41,12 +41,14 @@ class JobRecord:
         self.generated_files: list[str] = []
         self.errors: list[str] = []
         self.session_job = None
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._events: deque[dict[str, Any]] = deque(maxlen=100)
         self._next_event_id = 1
 
     def emit(self, kind: str, data: Any = None) -> None:
-        if is_dataclass(data):
+        if isinstance(data, type) and is_dataclass(data):
+            data = data.__name__
+        elif is_dataclass(data):
             data = asdict(data)
         with self._lock:
             self._events.append({
@@ -63,6 +65,8 @@ class JobRecord:
         phase = str(getattr(update, "phase", "") or "running")
         status = str(getattr(update, "status", "") or phase)
         with self._lock:
+            if self.status in {"completed", "failed", "cancelled"}:
+                return
             self.progress = progress
             self.phase = phase
             self.message = status
@@ -200,16 +204,28 @@ class StudioHistoryStore:
     def runs_history_path(self) -> Path:
         return self.state_dir() / "studio_runs.json"
 
-    def persist_finished_jobs(self) -> None:
+    def finish_job(self, record: JobRecord, status: str, *, error: str | None = None) -> None:
+        # Stage the terminal snapshot without exposing it to polling or SSE during disk I/O.
+        with record._lock:
+            record.session_job = None
+            if error is not None:
+                record.errors.append(error)
+            final = record.snapshot()
+        final.update(
+            status=status, phase=status, updated_at=time.time(),
+            message=error if error is not None else status.capitalize(),
+        )
+        if status == "completed":
+            final["progress"] = 100
         with self.jobs_history_lock:
             try:
                 with self._jobs_lock:
                     terminal = {"completed", "failed", "cancelled"}
                     records = [
-                        record.snapshot()
-                        for record in self._jobs.values()
-                        if record.snapshot()["status"] in terminal
+                        job.snapshot() for job in self._jobs.values()
+                        if job.snapshot(include_settings=False)["status"] in terminal
                     ]
+                records.append(final)
                 try:
                     disk = json.loads(self.jobs_history_path().read_text(encoding="utf-8"))
                 except (OSError, ValueError):
@@ -225,6 +241,16 @@ class StudioHistoryStore:
                 os.replace(tmp_file, target)
             except Exception as exc:
                 print(f"[Cockpit] job history persist failed: {exc}")
+            # A disk error must not leave the generation permanently running.
+            with record._lock:
+                record.status = record.phase = status
+                record.progress = final["progress"]
+                record.message = final["message"]
+                if error is None:
+                    record.emit("complete", final)
+                else:
+                    record.emit("error", {"message": error})
+                record.emit("closed", {"job_id": record.id})
 
     def persist_finished_run(self, record: dict[str, Any]) -> None:
         with self.runs_history_lock:
