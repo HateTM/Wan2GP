@@ -507,6 +507,7 @@ class StudioRuntime:
         try:
             job = await run_in_threadpool(session.submit_task, settings, callbacks=StudioCallbacks(record, monitor))
         except Exception as exc:
+            record.submit_failed = True
             self.history.finish_job(record, "failed", error=str(exc))
             if monitor:
                 await run_in_threadpool(monitor.finish, "failed", str(exc))

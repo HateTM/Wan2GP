@@ -41,6 +41,7 @@ class JobRecord:
         self.generated_files: list[str] = []
         self.errors: list[str] = []
         self.session_job = None
+        self.submit_failed = False
         self._lock = threading.RLock()
         self._events: deque[dict[str, Any]] = deque(maxlen=100)
         self._next_event_id = 1

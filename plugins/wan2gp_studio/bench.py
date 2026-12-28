@@ -1,8 +1,11 @@
 """Video model benchmark recipes and read-only import of local P3 measurements."""
 from __future__ import annotations
 
+import asyncio
 import csv
 import json
+import logging
+import os
 import re
 import sys
 import threading
@@ -13,17 +16,22 @@ from fastapi import HTTPException
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
+from shared import resolutions as resolution_utils
 from shared.utils import generation_overrides as generation_overrides
 
 from .h3_checkpoint import require
 from .h3_metrics import Monitor, hardware
 from .h3_optimizer import digest, preview
+from .media_index import IMAGE_EXTENSIONS
+
+log = logging.getLogger(__name__)
 
 P3 = Path(__file__).resolve().parents[2] / "work" / "p3"
 MODELS = {"dasiwa": "minimax_h3_p3_dasiwa_v6_turbo_w4a8", "fast": "minimax_h3_fasth3_omni_nvfp4"}
 H3_ARCHITECTURE = "minimax_h3_ref2va_pruned"
 MODES = ("ti2v", "fl2v", "ref2v")
 PROFILES = (0, 4, 4.5, 5)
+AUTO_PROFILE_ORDER = (5, 4.5, 4, 0)
 PROMPT = """summary: A red rubber ball bounces on a pale wooden floor in a quiet sunlit studio.
 detailed_description: [Shot 1] A locked-off low side view shows one bright red rubber ball falling from the top of the frame. It strikes the wooden floor near the center, rebounds, then makes two successively smaller bounces. The ball casts a soft moving shadow. A plain blue wall behind it, soft daylight from the left. Continuous realistic motion, no cuts.
 overall_soundscape: Quiet indoor ambience. A distinct short hollow rubber thump exactly at each floor contact, progressively softer with each bounce. No voices.
@@ -171,8 +179,9 @@ def _draw_scene(width, height, ball_y, radius, reference=False):
     return img.resize((width, height), resampling)
 
 
-def benchmark_media(rt):
-    folder = rt.history.state_dir() / "bench-media"
+def benchmark_media(rt, resolution="832x480"):
+    width, height = (int(part) for part in str(resolution or "832x480").lower().split("x", 1))
+    folder = rt.history.state_dir() / "bench-media" / f"{width}x{height}"
     folder.mkdir(parents=True, exist_ok=True)
     paths = {name: folder / name for name in ("start.png", "end.png", "reference.png")}
     if not all(path.is_file() and path.stat().st_size > 0 for path in paths.values()):
@@ -182,32 +191,56 @@ def benchmark_media(rt):
             "reference.png": (272, 108, True),
         }
         for name, (ball_y, radius, reference) in specs.items():
-            image = _draw_scene(832, 480, ball_y, radius, reference=reference)
+            image = _draw_scene(width, height, ball_y, radius, reference=reference)
             tmp = paths[name].with_suffix(".tmp")
             image.save(tmp, format="PNG")
             tmp.replace(paths[name])
     return {name: path.resolve() for name, path in paths.items()}
 
 
-def apply_mode(rt, settings, model_def, mode, defaults=None):
+def validated_start_image(rt, request, model_def, mode):
+    value = request.get("start_image")
+    if value in (None, ""):
+        return None
+    if mode == "ref2v":
+        raise HTTPException(422, "A start image is not used in REF2V test mode")
+    if not supports_start_image(model_def):
+        raise HTTPException(422, "This model does not support a start image")
+    if not isinstance(value, str) or not value.strip() or len(value) > 4096:
+        raise HTTPException(422, "Invalid start image path")
+    path = os.path.realpath(os.path.abspath(os.path.expanduser(value.strip())))
+    if Path(path).suffix.lower() not in IMAGE_EXTENSIONS:
+        raise HTTPException(422, "Start image must be an image file")
+    if not os.path.isfile(path):
+        raise HTTPException(422, "Start image file not found")
+    if not rt.media_index._inside_roots(path):
+        raise HTTPException(422, "Start image must come from an uploaded file or the Library")
+    return path
+
+
+def apply_mode(rt, settings, model_def, mode, defaults=None, start_image=None, resolution=None):
     for key in MEDIA_INPUT_KEYS:
         settings[key] = None
     settings["image_prompt_type"] = ""
     settings["video_prompt_type"] = ""
     settings["audio_prompt_type"] = ""
+    resolution = resolution or settings.get("resolution") or "832x480"
     if mode == "ti2v":
         default_type = str((defaults or {}).get("image_prompt_type") or "")
-        if "S" in default_type and supports_start_image(model_def):
-            media = benchmark_media(rt)
+        if start_image:
+            settings["image_start"] = start_image
+            settings["image_prompt_type"] = "S"
+        elif "S" in default_type and supports_start_image(model_def):
+            media = benchmark_media(rt, resolution)
             settings["image_start"] = str(media["start.png"])
             settings["image_prompt_type"] = "S"
     elif mode == "fl2v":
-        media = benchmark_media(rt)
-        settings["image_start"] = str(media["start.png"])
+        media = benchmark_media(rt, resolution)
+        settings["image_start"] = start_image or str(media["start.png"])
         settings["image_end"] = str(media["end.png"])
         settings["image_prompt_type"] = "SE"
     elif mode == "ref2v":
-        media = benchmark_media(rt)
+        media = benchmark_media(rt, resolution)
         settings["image_refs"] = [str(media["reference.png"])]
         settings["video_prompt_type"] = reference_flag(model_def)
 
@@ -272,6 +305,78 @@ def model_availability(session, model_id):
     return value if isinstance(value, dict) else {}
 
 
+def _resolution_choices(raw):
+    choices = []
+    seen = set()
+    for choice in raw or []:
+        if isinstance(choice, dict):
+            label = choice.get("label", choice.get("name", choice.get("value", "")))
+            value = choice.get("value", label)
+        elif isinstance(choice, (list, tuple)) and len(choice) >= 2:
+            label, value = choice[0], choice[1]
+        else:
+            label = value = choice
+        value = str(value or "").strip().lower()
+        if not re.fullmatch(r"[1-9]\d*x[1-9]\d*", value) or value in seen:
+            continue
+        seen.add(value)
+        choices.append({"label": str(label or value).strip() or value, "value": value})
+    return choices
+
+
+def _resolution_result(value):
+    if (isinstance(value, (list, tuple)) and len(value) == 2 and isinstance(value[0], (list, tuple))
+            and (not value[0] or isinstance(value[0][0], (list, tuple, dict)))):
+        return _resolution_choices(value[0]), str(value[1] or "").strip().lower()
+    return _resolution_choices(value), ""
+
+
+def resolution_options(rt, model_def, defaults=None, preferred=None):
+    defaults = defaults or {}
+    model_def = model_def or {}
+    wanted = preferred or defaults.get("resolution") or model_def.get("resolution") or ""
+    getter = getattr(getattr(rt, "plugin", None), "get_resolution_choices", None)
+    choices, selected = [], ""
+    if callable(getter):
+        try:
+            choices, selected = _resolution_result(getter(wanted or None, model_def))
+        except Exception:
+            choices, selected = [], ""
+    if not choices:
+        try:
+            raw, resolved = resolution_utils.resolve_resolution_choices(wanted or None, model_def)
+            choices = _resolution_choices(raw)
+            selected = str(resolved or "").strip().lower()
+        except Exception:
+            choices, selected = [], ""
+    values = [item["value"] for item in choices]
+    for candidate in (selected, wanted):
+        candidate = str(candidate or "").strip().lower()
+        if candidate in values:
+            selected = candidate
+            break
+    else:
+        selected = values[0] if values else ""
+    if not choices and selected:
+        choices = [{"label": selected, "value": selected}]
+    return choices, selected
+
+
+def selected_resolution(rt, request, model_def, defaults, preferred=None):
+    choices, default = resolution_options(rt, model_def, defaults, preferred)
+    value = request.get("resolution")
+    if value in (None, ""):
+        value = default
+    if not isinstance(value, str):
+        raise HTTPException(422, "Select a valid resolution")
+    value = value.strip().lower()
+    if not re.fullmatch(r"[1-9]\d*x[1-9]\d*", value):
+        raise HTTPException(422, "Select a valid resolution")
+    if choices and value not in {item["value"] for item in choices}:
+        raise HTTPException(422, "Select a supported resolution for this model")
+    return value
+
+
 def generic_profile(hw, settings):
     free = hw["vram_total"] - hw["vram_used"]
     ram = hw["ram_free"]
@@ -305,20 +410,25 @@ def h3_recipe(rt, request, session, model_id, model_def, profile, seed, prompt, 
     if attention not in modes:
         raise HTTPException(422, "Invalid H3 test settings")
     settings = dict(session.get_default_settings(model_id))
-    settings.update(model_type=model_id, prompt=prompt, negative_prompt="", resolution="832x480",
+    resolution = selected_resolution(rt, request, model_def, settings, preferred="832x480")
+    settings.update(model_type=model_id, prompt=prompt, negative_prompt="", resolution=resolution,
                     video_length=124, force_fps=24, seed=seed, num_inference_steps=8, sample_solver="euler",
                     flow_shift=12, guidance_scale=1.0, guidance_phases=1, image_prompt_type="", video_prompt_type="", audio_prompt_type="",
                     config="text_encoder=gguf_q2_k, video_vae=int8_convrot", activated_loras=[], loras_multipliers="",
                     overrides=f"memory_profile={profile}, attention_mode='{attention}'", image_mode=0,
                     repeat_generation=1, batch_size=1, prompt_enhancer="", skip_steps_cache_type="")
-    apply_mode(rt, settings, model_def, mode, defaults=settings)
+    start_image = validated_start_image(rt, request, model_def, mode)
+    apply_mode(rt, settings, model_def, mode, defaults=settings, start_image=start_image, resolution=resolution)
     plan = preview(rt, settings)
     if alias in MODELS and (plan["mode"], plan["checkpoint"]["quant"]) != (
             ("fast", "NVFP4") if alias == "fast" else ("turbo", "W4A8")):
         raise HTTPException(422, "Installed checkpoint does not match the test")
-    plan["notes"].insert(0, f"Test mode: {mode.upper()}.")
+    plan["notes"].insert(0, f"Test mode: {mode.upper()} · Resolution: {resolution}.")
+    if start_image:
+        plan["notes"].insert(1, f"Using selected start image: {Path(start_image).name}.")
     row = dict(model=model_id, model_name=plan["model"], mode=mode, profile=profile, attention=attention, seed=seed,
-               suggested=plan["profile"], reserve=plan["reserve"], source="Cockpit", prompt_digest=digest(prompt))
+               resolution=resolution, suggested=plan["profile"], reserve=plan["reserve"], source="Cockpit",
+               prompt_digest=digest(prompt))
     plan["approval"] = digest([plan["approval"], row])
     return settings, row, plan
 
@@ -339,18 +449,20 @@ def generic_recipe(rt, request, session, model_id, model_def):
         raise HTTPException(422, f"Model files for {model_name} are not installed in WanGP.")
     settings = dict(session.get_default_settings(model_id))
     defaults = dict(settings)
+    resolution = selected_resolution(rt, request, model_def, defaults)
     try:
         values = generation_overrides.parse_overrides(settings.get("overrides") or "")
     except ValueError:
         values = {}
     values.update(memory_profile=profile, attention_mode=attention)
     settings.update(
-        model_type=model_id, prompt=prompt, negative_prompt="", seed=seed,
+        model_type=model_id, prompt=prompt, negative_prompt="", resolution=resolution, seed=seed,
         repeat_generation=1, batch_size=1, prompt_enhancer="", skip_steps_cache_type="",
         activated_loras=[], loras_multipliers="",
         overrides=generation_overrides.format_overrides(values),
     )
-    apply_mode(rt, settings, model_def, mode, defaults=defaults)
+    start_image = validated_start_image(rt, request, model_def, mode)
+    apply_mode(rt, settings, model_def, mode, defaults=defaults, start_image=start_image, resolution=resolution)
     try:
         hw = hardware(rt.telemetry)
         if not hw.get("vram_total"):
@@ -376,12 +488,14 @@ def generic_recipe(rt, request, session, model_id, model_def):
     notes = [f"Using {model_name} default settings" + (f": {detail}." if detail else "."),
              f"Test mode: {mode.upper()}.",
              "Memory profile is a conservative heuristic; peak usage is unverified."]
+    if start_image:
+        notes.insert(1, f"Using selected start image: {Path(start_image).name}.")
     if status == "partial":
         notes.append("Some optional model files are missing; generation may be incomplete.")
     if profile in (4.5, 5) and chunker != "extreme":
         notes.append("Consider Extreme Chunker in host settings. No global setting will be changed.")
     row = dict(model=model_id, model_name=model_name, mode=mode, profile=profile, attention=attention, seed=seed,
-               suggested=suggested, reserve=reserve, source="Cockpit", prompt_digest=digest(prompt))
+               resolution=resolution, suggested=suggested, reserve=reserve, source="Cockpit", prompt_digest=digest(prompt))
     plan = dict(model=model_name, mode="video", hardware=hw, profile=profile, attention=attention,
                 suggested=suggested, reserve=reserve, basis=basis, patch={}, notes=notes, workload=workload,
                 approval=digest([digest([workload, {}, profile]), row]))
@@ -401,20 +515,22 @@ def recipe(rt, request):
     return generic_recipe(rt, request, session, model_id, model_def)
 
 
-def auto_recipe(rt, request):
+def auto_plan(rt, request):
     session = rt.session_or_503()
     model_id = model_id_for(request.get("model"))
     model_def = session.get_model_def(model_id)
     if not model_def:
         raise HTTPException(422, f"Register {model_id} in WanGP first.")
+    seed = request.get("seed", 507012)
+    if type(seed) is not int or not 0 <= seed <= 2147483647:
+        raise HTTPException(422, "Invalid benchmark seed")
     base = dict(request)
-    base.update(model=model_id, attention=attention_modes_for(model_def)[0], profile=5)
-    settings, row, plan = recipe(rt, base)
-    chosen = row.get("suggested")
-    if chosen in PROFILES and chosen != base["profile"]:
-        base["profile"] = chosen
-        settings, row, plan = recipe(rt, base)
-    return settings, row, plan
+    base.update(model=model_id, mode=mode_for(request, model_def), seed=seed, prompt=prompt_for(request))
+    attentions = attention_modes_for(model_def)
+    candidates = [dict(profile=profile, attention=attention)
+                  for profile in AUTO_PROFILE_ORDER for attention in attentions]
+    settings, row, plan = recipe(rt, {**base, **candidates[0]})
+    return base, candidates, (settings, row, plan)
 
 
 def read_json(path):
@@ -454,7 +570,8 @@ def imported(folder):
             if match:
                 phase, step, total = match.groups()
                 last = phase.replace("_", " ") + (f" · {step}/{total}" if total != "None" else "")
-    return dict(id="p3-" + folder.name, source="P3", model=model, mode="ti2v", profile=m["profile"], attention=m["attention"],
+    return dict(id="p3-" + folder.name, source="P3", model=model, mode="ti2v", resolution="832x480",
+                profile=m["profile"], attention=m["attention"],
                 latest=last, updated=samples.stat().st_mtime if points else m["started"],
                 seed=s["seed"], suggested=plan.get("profile"), reserve=plan.get("reserve"), stamp=m["started"],
                 status=status, seconds=seconds, preview=m.get("preview_s"), file=movie,
@@ -501,11 +618,13 @@ def movie_path(rt, row):
 
 
 class TestMonitor(Monitor):
-    def __init__(self, rt, row, plan):
+    def __init__(self, rt, row, plan, on_finish=None):
         super().__init__(rt, {**plan, "profile": row["profile"]})
         self.row = row
         self.points = []
         self.record = None
+        self.on_finish = on_finish
+        self.auto = None
 
     def bind(self, record):
         self.record = record
@@ -543,6 +662,128 @@ class TestMonitor(Monitor):
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.row), encoding="utf-8")
         tmp.replace(path)
+        if self.on_finish:
+            try:
+                self.on_finish(self, status, errors)
+            except Exception:
+                log.warning("Benchmark auto continuation failed", exc_info=True)
+
+
+class AutoRun:
+    def __init__(self, rt, base_request, candidates, set_active):
+        self.rt = rt
+        self.base_request = base_request
+        self.candidates = list(candidates)
+        self.set_active = set_active
+        self.index = 0
+        self.results = []
+        self.status = "running"
+        self.done = False
+        self.current = None
+        self.lock = threading.Lock()
+
+    def attach(self, monitor):
+        monitor.auto = self
+        with self.lock:
+            self.current = monitor
+
+    def snapshot(self):
+        with self.lock:
+            candidate = self.candidates[min(self.index, len(self.candidates) - 1)]
+            return {
+                "status": self.status,
+                "current": min(self.index + 1, len(self.candidates)),
+                "total": len(self.candidates),
+                "completed": len(self.results),
+                "candidate": dict(candidate),
+                "results": list(self.results[-12:]),
+            }
+
+    def finished(self, monitor, status, errors):
+        record = monitor.record
+        with self.lock:
+            if self.done:
+                return
+            candidate = dict(self.candidates[self.index])
+            self.results.append({
+                **candidate, "status": status,
+                "id": record.id if record else "",
+                "oom": any(k in str(errors).lower() for k in ("out of memory", "outofmemory", "bad_alloc")),
+            })
+            cancelled = status == "cancelled" or self.status == "cancelled"
+            submit_failed = status == "failed" and bool(getattr(record, "submit_failed", False))
+            if cancelled or submit_failed or self.index + 1 >= len(self.candidates):
+                self.done = True
+                self.status = "cancelled" if cancelled else ("failed" if submit_failed else "completed")
+                self.set_active(None)
+                return
+            self.index += 1
+        threading.Thread(target=self._launch, name="WanGP-Cockpit-BenchAuto", daemon=True).start()
+
+    def _launch(self):
+        with self.lock:
+            if self.done or self.status != "running":
+                return
+            index = self.index
+            candidate = dict(self.candidates[index])
+        try:
+            settings, row, plan = recipe(self.rt, {**self.base_request, **candidate})
+            monitor = TestMonitor(self.rt, row, plan, on_finish=self.finished)
+            with self.lock:
+                if self.done or self.status != "running":
+                    self.set_active(None)
+                    return
+                self.current = monitor
+            monitor.auto = self
+            self.set_active(monitor)
+            asyncio.run(self.rt.start_job(settings, monitor=monitor))
+            with self.lock:
+                cancelled = self.status == "cancelled"
+            if cancelled:
+                job = getattr(monitor.record, "session_job", None)
+                if job is not None:
+                    try:
+                        job.cancel()
+                    except Exception:
+                        log.warning("Benchmark auto cancel failed", exc_info=True)
+        except Exception:
+            log.warning("Benchmark auto run stopped", exc_info=True)
+            with self.lock:
+                self.done = True
+                self.status = "failed"
+            self.set_active(None)
+
+    def cancel(self):
+        with self.lock:
+            if self.done:
+                return
+            self.status = "cancelled"
+            current = self.current
+            record = current.record if current else None
+            session_job = getattr(record, "session_job", None) if record else None
+            active = False
+            if record:
+                try:
+                    active = record.snapshot(include_settings=False)["status"] not in ("completed", "failed", "cancelled")
+                except Exception:
+                    active = False
+            if session_job is None and not active:
+                self.done = True
+        if session_job is not None:
+            try:
+                session_job.cancel()
+            except Exception:
+                log.warning("Benchmark auto cancel failed", exc_info=True)
+            return
+        if self.done:
+            self.set_active(None)
+
+    def stop(self):
+        with self.lock:
+            self.done = True
+            if self.status == "running":
+                self.status = "failed"
+        self.set_active(None)
 
 
 def video_models(rt):
@@ -558,13 +799,19 @@ def video_models(rt):
         if not model_type:
             continue
         base = record.get("base_model_type") or ""
-        is_h3 = base == H3_ARCHITECTURE
-        fast = False
-        if is_h3:
-            try:
-                fast = bool((session.get_model_def(model_type) or {}).get("fasth3"))
-            except Exception:
-                fast = False
+        try:
+            model_def = session.get_model_def(model_type) or {}
+        except Exception:
+            model_def = {}
+        architecture = model_def.get("architecture") or base
+        is_h3 = architecture == H3_ARCHITECTURE
+        fast = bool(model_def.get("fasth3")) if is_h3 else False
+        try:
+            defaults = session.get_default_settings(model_type) or {}
+        except Exception:
+            defaults = {}
+        resolutions, default_resolution = resolution_options(
+            rt, model_def, defaults, preferred="832x480" if is_h3 else None)
         availability = record.get("availability")
         status = availability.get("status") if isinstance(availability, dict) else None
         capabilities = record.get("capabilities")
@@ -575,9 +822,12 @@ def video_models(rt):
             status=status or "unknown",
             available=status in ("available", "partial"),
             kind="h3" if is_h3 else "video",
-            attention=attention_modes_for({"architecture": base, "fasth3": fast}, host),
+            attention=attention_modes_for({"architecture": architecture, "fasth3": fast}, host),
             modes=modes_for_def(record),
+            start_image=supports_start_image(record),
             text_to_video=bool((capabilities or {}).get("text_to_video", True)) if isinstance(capabilities, dict) else True,
+            resolutions=resolutions,
+            default_resolution=default_resolution,
         ))
     items.sort(key=lambda item: (not item["available"], item["family"].lower(), item["name"].lower()))
     return dict(models=items, prompt=PROMPT, profiles=list(PROFILES), modes=list(MODES))
@@ -585,12 +835,23 @@ def video_models(rt):
 
 def register(app, rt):
     lock = threading.Lock()
+    state_lock = threading.Lock()
     active = None
+    auto_holder = {"run": None}
 
     def queue_busy():
         with rt.jobs_lock:
             return any(job.snapshot(include_settings=False)["status"] not in ("completed", "failed", "cancelled")
                        for job in rt.jobs.values())
+
+    def publish_active(monitor):
+        nonlocal active
+        with state_lock:
+            if monitor is None:
+                if active is not None and getattr(active, "auto", None) is auto_holder["run"]:
+                    active = None
+            else:
+                active = monitor
 
     @app.get("/api/h3/tests")
     def list_tests():
@@ -598,14 +859,26 @@ def register(app, rt):
         for row in rows:
             row["video"] = bool(movie_path(rt, row))
             row.pop("file", None)
-        current = active
+        with state_lock:
+            current = active
         progress = None
         if current and current.record:
             record = current.record.snapshot(include_settings=False)
+            controller = getattr(current, "auto", None)
+            auto = controller.snapshot() if controller else None
             if record["status"] not in ("completed", "failed", "cancelled"):
                 progress = dict(id=current.record.id, progress=record["progress"], status=record["status"],
                                 phase=record["phase"], profile=current.row["profile"], model=current.row["model"],
-                                model_name=current.row.get("model_name"), mode=current.row.get("mode", "ti2v"))
+                                model_name=current.row.get("model_name"), mode=current.row.get("mode", "ti2v"),
+                                resolution=current.row.get("resolution"), attention=current.row.get("attention"))
+                if auto:
+                    progress["auto"] = auto
+            elif auto and auto["status"] == "running":
+                candidate = auto["candidate"]
+                progress = dict(id=current.record.id, progress=0, status="queued", phase="Starting next combination",
+                                profile=candidate["profile"], attention=candidate["attention"],
+                                model=current.row["model"], model_name=current.row.get("model_name"),
+                                mode=current.row.get("mode", "ti2v"), resolution=current.row.get("resolution"), auto=auto)
         return dict(rows=rows, active=progress, prompt=PROMPT)
 
     @app.get("/api/h3/tests/models")
@@ -636,21 +909,42 @@ def register(app, rt):
             settings, row, plan = await run_in_threadpool(recipe, rt, request)
             if request.get("approval") != plan["approval"]:
                 raise HTTPException(409, "Review the updated test before running")
-            active = TestMonitor(rt, row, plan)
-            return await rt.start_job(settings, monitor=active)
+            monitor = TestMonitor(rt, row, plan)
+            with state_lock:
+                active = monitor
+            return await rt.start_job(settings, monitor=monitor)
         finally:
             lock.release()
 
     @app.post("/api/h3/tests/auto")
     async def auto(request: dict):
-        nonlocal active
         if not lock.acquire(False):
             raise HTTPException(409, "Test submission in progress")
         try:
             if await run_in_threadpool(queue_busy):
                 raise HTTPException(409, "Wait for the Cockpit queue to finish")
-            settings, row, plan = await run_in_threadpool(auto_recipe, rt, request)
-            active = TestMonitor(rt, row, plan)
-            return await rt.start_job(settings, monitor=active)
+            base, candidates, first = await run_in_threadpool(auto_plan, rt, request)
+            settings, row, plan = first
+            controller = AutoRun(rt, base, candidates, publish_active)
+            auto_holder["run"] = controller
+            monitor = TestMonitor(rt, row, plan, on_finish=controller.finished)
+            controller.attach(monitor)
+            publish_active(monitor)
+            try:
+                result = await rt.start_job(settings, monitor=monitor)
+            except Exception:
+                controller.stop()
+                raise
+            return {**result, "auto": controller.snapshot()}
         finally:
             lock.release()
+
+    @app.post("/api/h3/tests/auto/cancel")
+    def cancel_auto():
+        with state_lock:
+            current = active
+        controller = getattr(current, "auto", None)
+        if controller is None:
+            raise HTTPException(404, "No auto test is running")
+        controller.cancel()
+        return {"status": "cancellation_requested"}
