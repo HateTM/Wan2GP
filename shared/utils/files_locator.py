@@ -5,6 +5,7 @@ import ntpath
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable, List, Optional, Union
+from urllib.parse import parse_qs, unquote, urlsplit
 
 default_checkpoints_paths = ["ckpts", "."]
 
@@ -145,6 +146,15 @@ def _normalize_force_path(force_path):
     normalized = os.path.normpath(force_path)
     return None if normalized in ("", ".") else normalized
 
+def _url_download_basename(url):
+    parsed = urlsplit(url)
+    hinted_name = parse_qs(parsed.query).get("filename", [None])[-1]
+    if hinted_name:
+        hinted_name = os.path.basename(unquote(hinted_name).replace("\\", "/"))
+        if is_safe_filename(hinted_name):
+            return hinted_name
+    return os.path.basename(parsed.path) or os.path.basename(url.split("?", 1)[0].split("#", 1)[0])
+
 def extract_alternate_path(url, lora_dir = None):
     if not url.startswith("http"):
         if "|" in url:
@@ -152,7 +162,7 @@ def extract_alternate_path(url, lora_dir = None):
         return url
     
     path_parts = url.split("|")
-    new_url = os.path.basename(path_parts[0]) 
+    new_url = _url_download_basename(path_parts[0]) 
     if len(path_parts) == 1: return new_url
     if len(path_parts) != 2: raise f"Invalid path {url}"
     alternate_path = clean_relative_path(path_parts[1])
@@ -227,7 +237,7 @@ def installed_copies(relative_path):
 
 def locate_file(file_name, create_path_if_none = False, error_if_none = True, extra_paths = None):
     if file_name.startswith("http"):
-        file_name = os.path.basename(file_name)
+        file_name = _url_download_basename(file_name)
     searched_locations = []
     if os.path.isabs(file_name):
         if os.path.isfile(file_name): return file_name
