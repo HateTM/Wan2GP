@@ -17,6 +17,7 @@ import {
 import { ParameterForm, type UnsupportedItem } from "../parameters/ParameterForm";
 import { ModelPicker } from "./ModelPicker";
 import { PromptCard } from "./PromptCard";
+import { H3Planner } from "./H3Planner";
 import { MediaSlotsCard } from "./MediaSlotsCard";
 import { JsonEditor } from "./JsonEditor";
 import { PreviewPanel } from "./PreviewPanel";
@@ -299,12 +300,13 @@ export function GenerateView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPresetId, detail, schema, selectedModel, readyModel]);
 
-  const doSubmit = async () => {
+  const doSubmit = async (approval?: string) => {
     if (!selectedModel || !detail || readyModel !== selectedModel || submitting) return;
     setSubmitting(true);
     setSubmitError("");
     try {
       const payload = prepareJobSettings(settingsRef.current, selectedModel);
+      if (approval) payload._cockpit_h3 = approval;
       const result = await submitJob(payload);
       if (!result?.job_id) throw new Error("The server did not return a job id.");
       jobSubscriptions.startTracked(result.job_id, selectedModel);
@@ -410,6 +412,9 @@ export function GenerateView() {
 
           {detail ? (
             <>
+              {selectedModel && detail.model?.architecture === "minimax_h3_ref2va_pruned" &&
+                <H3Planner key={selectedModel} model={selectedModel} settings={settings} disabled={!canRun}
+                  run={(approval) => { void doSubmit(approval); }} />}
               <PromptCard
                   promptRef={promptRef}
                   prompt={String(settings.prompt ?? "")}

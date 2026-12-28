@@ -10,6 +10,11 @@ from ..runtime import StudioRuntime
 
 
 def register_model_routes(app: FastAPI, rt: StudioRuntime) -> None:
+    @app.post("/api/h3/preview")
+    def h3_preview(settings: dict):
+        from ..h3_optimizer import preview
+        return preview(rt, settings)
+
     @app.get("/api/models")
     def list_models(
         q: str = "",

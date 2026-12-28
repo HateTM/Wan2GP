@@ -42,6 +42,8 @@
 
 .model-section-wrap { display: grid; gap: 8px; }
 .prompt-card { display: grid; gap: 2px; }
+.h3-planner { display: grid; gap: 8px; padding: 14px; font-size: 13px; overflow-wrap: anywhere; }
+.h3-planner code { color: var(--accent-2); white-space: normal; }
 .queue-mini-panel { display: grid; gap: 2px; }
 .json-editor-card { display: grid; gap: 2px; }
 .job-pct { flex-shrink: 0; font-variant-numeric: tabular-nums; }

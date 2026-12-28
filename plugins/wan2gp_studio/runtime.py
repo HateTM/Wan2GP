@@ -469,6 +469,17 @@ class StudioRuntime:
         model_def = await run_in_threadpool(session.get_model_def, model_type)
         if model_def is None:
             raise HTTPException(status_code=400, detail=f"Unknown model_type: {model_type}")
+        monitor = None
+        if "_cockpit_h3" in settings:
+            from .h3_optimizer import preview
+            from .h3_metrics import Monitor
+            settings = settings.copy()
+            approval = settings.pop("_cockpit_h3")
+            plan = await run_in_threadpool(preview, self, settings)
+            if approval != plan["approval"]:
+                raise HTTPException(409, "H3 plan changed. Refresh the preview before submitting.")
+            settings.update(plan["patch"])
+            monitor = Monitor(self, plan)
         prompt = str(settings.get("prompt") or "")
         job_id = uuid.uuid4().hex
         record = JobRecord(job_id, model_type, prompt)
@@ -490,9 +501,11 @@ class StudioRuntime:
         record.message = "Waiting in WanGP queue"
         record.emit("queued", {"job_id": job_id, "model_type": model_type})
         try:
-            job = await run_in_threadpool(session.submit_task, settings, callbacks=StudioCallbacks(record))
+            job = await run_in_threadpool(session.submit_task, settings, callbacks=StudioCallbacks(record, monitor))
         except Exception as exc:
             self.history.finish_job(record, "failed", error=str(exc))
+            if monitor:
+                await run_in_threadpool(monitor.finish, "failed", str(exc))
             raise
         with record._lock:
             record.session_job = job
@@ -515,6 +528,9 @@ class StudioRuntime:
                 self.history.finish_job(record, "failed", error=str(exc))
             else:
                 self.history.finish_job(record, status)
+            finally:
+                if monitor:
+                    monitor.finish(record.status, record.errors)
 
         threading.Thread(target=collect_result, name=f"WanGP-Cockpit-{job_id[:8]}", daemon=True).start()
         return {"job_id": job_id, "status": record.snapshot(include_settings=False)["status"]}

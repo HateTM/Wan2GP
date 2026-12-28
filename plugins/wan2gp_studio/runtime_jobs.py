@@ -121,8 +121,9 @@ class StoredJob:
 class StudioCallbacks:
     """Bridge WanGP SessionJob callbacks into a bounded JobRecord."""
 
-    def __init__(self, record: JobRecord) -> None:
+    def __init__(self, record: JobRecord, monitor=None) -> None:
         self.record = record
+        self.monitor = monitor
 
     def on_status(self, status: str) -> None:
         message = str(status or "").strip()
@@ -133,6 +134,8 @@ class StudioCallbacks:
             self.record.emit("status", {"message": message})
 
     def on_progress(self, update: Any) -> None:
+        if self.monitor:
+            self.monitor.start()
         self.record.update_progress(update)
 
     def on_preview(self, preview: Any) -> None:
