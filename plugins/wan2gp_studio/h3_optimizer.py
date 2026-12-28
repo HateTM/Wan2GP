@@ -151,8 +151,8 @@ def plan(rt, settings, host):
     options.pop("memory_profile", None)
     effective = {**settings, **patch, "overrides": overrides.format_overrides(options)}
     fields = ("model_type", "config", "resolution", "video_length", "num_inference_steps", "sample_solver",
-              "flow_shift", "guidance_scale", "guidance_phases", "video_prompt_type", "activated_loras",
-              "loras_multipliers", "overrides", "force_fps", "batch_size")
+              "flow_shift", "guidance_scale", "guidance_phases", "image_prompt_type", "video_prompt_type",
+              "activated_loras", "loras_multipliers", "overrides", "force_fps", "batch_size")
     chunker = getattr(getattr(host, "attention_kit", None), "chunker", "unknown")
     if str(effective.get("video_length")).strip().lower().endswith("s"):
         host.apply_video_length_duration(effective, model)

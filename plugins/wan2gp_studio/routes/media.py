@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from ..media_index import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, thumbnail_bytes
-from ..runtime import MEDIA_MIME_TYPES, StudioRuntime, safe_upload_name, unique_destination
+from ..runtime import MEDIA_MIME_TYPES, StudioRuntime, reserve_destination, safe_upload_name
 
 _AUDIO_THUMBNAIL_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 0 512 384">'
@@ -109,10 +109,22 @@ def register_media_routes(app: FastAPI, rt: StudioRuntime) -> None:
             raise HTTPException(status_code=500, detail="WanGP output folder is not configured.")
         target_dir = os.path.abspath(os.path.expanduser(target_dir.strip()))
         os.makedirs(target_dir, exist_ok=True)
-        destination = unique_destination(target_dir, safe_upload_name(file.filename or "", extension))
+        destination = await run_in_threadpool(
+            reserve_destination, target_dir, safe_upload_name(file.filename or "", extension)
+        )
         temp_path = os.path.join(target_dir, f".upload-{uuid.uuid4().hex}.tmp")
         written = 0
         handle = None
+        replaced = False
+
+        async def cleanup() -> None:
+            if handle is not None:
+                await run_in_threadpool(handle.close)
+            if os.path.exists(temp_path):
+                await run_in_threadpool(os.remove, temp_path)
+            if not replaced and os.path.exists(destination):
+                await run_in_threadpool(os.remove, destination)
+
         try:
             handle = await run_in_threadpool(open, temp_path, "wb")
             while True:
@@ -126,17 +138,12 @@ def register_media_routes(app: FastAPI, rt: StudioRuntime) -> None:
             await run_in_threadpool(handle.close)
             handle = None
             await run_in_threadpool(os.replace, temp_path, destination)
+            replaced = True
         except HTTPException:
-            if handle is not None:
-                await run_in_threadpool(handle.close)
-            if os.path.exists(temp_path):
-                await run_in_threadpool(os.remove, temp_path)
+            await cleanup()
             raise
         except Exception as exc:
-            if handle is not None:
-                await run_in_threadpool(handle.close)
-            if os.path.exists(temp_path):
-                await run_in_threadpool(os.remove, temp_path)
+            await cleanup()
             raise HTTPException(status_code=500, detail=f"Could not store the uploaded file: {exc}") from exc
         entry = rt.media_index.index_file(destination)
         if entry is None:

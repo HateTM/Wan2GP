@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getPluginHealth, refreshPluginHealth, type PluginHealthSnapshot } from "../../api/system";
-import { isDocumentVisible } from "../../app/visiblePolling";
 import { jobsStore } from "../queue/jobsManager";
 import { formatApiError, formatCount } from "../../utils/format";
 import "../views.css";
@@ -64,7 +63,6 @@ export function PluginsView() {
     queryKey: ["plugins", "health"],
     queryFn: getPluginHealth,
     refetchInterval: () => {
-      if (!isDocumentVisible()) return false;
       if (pollUntil === null || gaveUp) return false;
       if (Date.now() >= pollUntil) return false;
       const cached = queryClient.getQueryData<PluginHealthSnapshot>(["plugins", "health"]);

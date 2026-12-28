@@ -73,13 +73,16 @@ def register_job_routes(app: FastAPI, rt: StudioRuntime) -> None:
             })
 
         terminal = {"completed", "failed", "cancelled"}
-        tasks.sort(key=lambda item: (item["status"] not in terminal, item.get("created_at", 0)), reverse=True)
-        for task in tasks[:50]:
+        tasks.sort(key=lambda item: item.get("created_at", 0), reverse=True)
+        active = [task for task in tasks if task["status"] not in terminal]
+        history = [task for task in tasks if task["status"] in terminal][:50]
+        visible = active + history
+        for task in visible:
             task["media"] = [
                 {"id": media_id_for(path), "name": os.path.basename(path)}
                 for path in task["outputs"] if isinstance(path, str) and path
             ]
-        return tasks[:50]
+        return visible
 
     @app.get("/api/tasks/{task_id}/graph")
     def task_graph(task_id: str):
@@ -102,7 +105,11 @@ def register_job_routes(app: FastAPI, rt: StudioRuntime) -> None:
                 if item.get("id") not in memory_ids:
                     records.append(StoredJob(item))
         records.sort(key=lambda item: item.created_at, reverse=True)
-        return [record.snapshot() for record in records[:50]]
+        snapshots = [record.snapshot() for record in records]
+        terminal = {"completed", "failed", "cancelled"}
+        active = [item for item in snapshots if item.get("status") not in terminal]
+        history = [item for item in snapshots if item.get("status") in terminal][:50]
+        return active + history
 
     @app.post("/api/jobs")
     async def submit_job(request: Request):

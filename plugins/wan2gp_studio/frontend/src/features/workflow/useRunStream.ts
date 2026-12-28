@@ -4,6 +4,43 @@ import { getGraphRun, graphRunEventsPath, type GraphRunSnapshot } from "../../ap
 import { graphStore } from "./graphStore";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "error"]);
+export const RUN_FALLBACK_POLL_MS = 3000;
+
+/** Keeps polling the run snapshot after SSE gives up, until the run reaches a terminal status. */
+export function pollRunUntilTerminal(
+  runId: string,
+  onSnapshot: (snapshot: GraphRunSnapshot) => void,
+  intervalMs = RUN_FALLBACK_POLL_MS,
+): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const poll = () => {
+    if (stopped) return;
+    void getGraphRun(runId)
+      .then((snapshot) => {
+        if (stopped) return;
+        onSnapshot(snapshot);
+        if (!TERMINAL_STATUSES.has(snapshot.status)) schedule();
+      })
+      .catch(() => schedule());
+  };
+
+  const schedule = () => {
+    if (stopped || timer !== null) return;
+    timer = setTimeout(() => {
+      timer = null;
+      poll();
+    }, intervalMs);
+  };
+
+  poll();
+  return () => {
+    stopped = true;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+}
 
 export function applyRunSnapshot(snapshot: GraphRunSnapshot): void {
   const store = graphStore.getState();
@@ -35,6 +72,7 @@ export function useRunStream(runId: string | null): void {
     let finalFetched = false;
     let finalRetries = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let stopFallback: (() => void) | null = null;
 
     const syncFinal = () => {
       if (disposed || finalFetched) return;
@@ -107,7 +145,9 @@ export function useRunStream(runId: string | null): void {
         if (!disposed) syncFinal();
       },
       onGiveUp: () => {
-        if (!disposed) syncFinal();
+        if (disposed) return;
+        stopFallback?.();
+        stopFallback = pollRunUntilTerminal(runId as string, applyRunSnapshot);
       },
       });
     }
@@ -116,6 +156,7 @@ export function useRunStream(runId: string | null): void {
       disposed = true;
       closedByUs = true;
       if (retryTimer !== null) clearTimeout(retryTimer);
+      stopFallback?.();
       closeStream?.();
     };
   }, [runId]);

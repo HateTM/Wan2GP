@@ -244,14 +244,26 @@ def test_full_scan_reconciles_overwritten_files(index, media_root):
     assert (refreshed["width"], refreshed["height"]) == (96, 72)
 
 
-def test_index_file_updates_directory_cache_for_upload(index, media_root):
+def test_index_file_invalidates_directory_cache(index, media_root):
     index.refresh(force=True)
     path = media_root / "upload.png"
     _make_png(path)
     entry = index.index_file(str(path))
+    assert entry is not None
     with index._lock:
-        cached = index._dir_cache[os.path.normcase(os.path.abspath(str(media_root)))]
-        assert any(item["id"] == entry["id"] for item in cached["entries"])
+        assert os.path.normcase(os.path.abspath(str(media_root))) not in index._dir_cache
+
+
+def test_external_file_is_not_hidden_by_index_file(index, media_root):
+    index.refresh(force=True)
+    time.sleep(0.05)
+    _make_png(media_root / "external.png")
+    upload = media_root / "upload.png"
+    _make_png(upload)
+    assert index.index_file(str(upload)) is not None
+    index.refresh(wait=True)
+    assert index.query(q="external.png")["total"] == 1
+    assert index.query(q="upload.png")["total"] == 1
 
 
 def test_delete_requires_known_id_and_respects_roots(index, media_root):

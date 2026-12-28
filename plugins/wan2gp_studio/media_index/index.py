@@ -262,14 +262,9 @@ class MediaIndex:
             entry["generation"] = self._generation
             self._entries[entry_id] = entry
             self._fact_cache.pop(entry_id, None)
-            cached = self._dir_cache.get(os.path.normcase(parent))
-            if cached is not None:
-                cached["entries"] = [item for item in cached["entries"] if item["id"] != entry_id]
-                cached["entries"].append(entry)
-                try:
-                    cached["mtime_ns"] = int(os.stat(parent).st_mtime_ns)
-                except OSError:
-                    cached["mtime_ns"] = -1
+            # Drop the directory cache entry: its mtime snapshot predates this write and any
+            # external change, so a stale cache must not hide files added by other processes.
+            self._dir_cache.pop(os.path.normcase(parent), None)
         return entry
 
     def stats(self) -> dict[str, Any]:

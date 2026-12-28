@@ -526,8 +526,17 @@ class GraphRunner:
             return self.compact_run(record) if record else None
 
     def all_runs(self, limit: int = 50) -> list[dict[str, Any]]:
+        """The most recent runs plus every active run that falls outside that window."""
         with self._lock:
-            ids = self._run_order[-max(1, int(limit)):]
+            recent = self._run_order[-max(1, int(limit)):]
+            recent_ids = set(recent)
+            active_older = [
+                run_id for run_id in self._run_order
+                if run_id not in recent_ids
+                and run_id in self._runs
+                and self._runs[run_id].get("status") not in TERMINAL_STATUSES
+            ]
+            ids = recent + active_older
             return [
                 self.compact_run(self._runs[rid])
                 for rid in reversed(ids)

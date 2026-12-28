@@ -128,6 +128,79 @@ def test_dedupe_messages_keeps_order():
     assert _dedupe_messages([]) == []
 
 
+def test_task_lists_keep_all_active_items_beyond_history_cap():
+    from fastapi import FastAPI
+    from wan2gp_studio.routes.jobs import register_job_routes
+
+    class FakeJob:
+        def __init__(self, job_id, status, created_at):
+            self.id = job_id
+            self.created_at = created_at
+            self._status = status
+
+        def snapshot(self, include_settings=True):
+            return {
+                "id": self.id,
+                "status": self._status,
+                "model_type": "demo",
+                "progress": 0,
+                "message": "",
+                "phase": "queued",
+                "generated_files": [],
+                "errors": [],
+                "created_at": self.created_at,
+            }
+
+    def terminal(job_id, created_at):
+        return {
+            "id": job_id,
+            "status": "completed",
+            "model_type": "demo",
+            "progress": 100,
+            "message": "Completed",
+            "phase": "completed",
+            "generated_files": [],
+            "errors": [],
+            "created_at": created_at,
+        }
+
+    active_jobs = {f"job-{i}": FakeJob(f"job-{i}", "running", 1000 + i) for i in range(50)}
+    active_runs = [
+        {
+            "id": f"wf-{i}", "status": "running", "name": "Workflow", "progress": 10,
+            "message": "", "phase": "", "outputs": [], "errors": [], "graph": {}, "created_at": 500 + i,
+        }
+        for i in range(3)
+    ]
+    disk_jobs = [terminal(f"done-{i}", i) for i in range(60)]
+    rt = SimpleNamespace(
+        jobs=active_jobs,
+        jobs_lock=threading.Lock(),
+        jobs_history_lock=threading.Lock(),
+        history=SimpleNamespace(
+            jobs_history_lock=threading.Lock(),
+            read_disk_jobs_unlocked=lambda: [dict(item) for item in disk_jobs],
+            read_disk_runs=lambda: [],
+        ),
+        graph_runner=SimpleNamespace(all_runs=lambda limit=50: list(active_runs)),
+    )
+    app = FastAPI()
+    register_job_routes(app, rt)
+    client = TestClient(app)
+
+    tasks = client.get("/api/tasks?summary=true").json()
+    task_ids = {task["id"] for task in tasks}
+    assert {f"job-{i}" for i in range(50)} <= task_ids
+    assert {f"wf-{i}" for i in range(3)} <= task_ids
+    assert sum(1 for task in tasks if task["status"] == "completed") == 50
+    assert len(tasks) == 53 + 50
+
+    jobs = client.get("/api/jobs").json()
+    assert {job["id"] for job in jobs} >= {f"job-{i}" for i in range(50)}
+    assert sum(1 for job in jobs if job["status"] == "completed") == 50
+    assert len(jobs) == 100
+
+
 def test_job_sse_supports_cursor(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     response = client.post("/api/jobs", json={"settings": {"model_type": "demo", "prompt": "x"}})

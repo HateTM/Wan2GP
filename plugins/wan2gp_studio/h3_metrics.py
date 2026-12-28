@@ -105,6 +105,7 @@ class Monitor:
         try:
             while True:
                 data = memory(self.rt.telemetry)
+                self.observe(data)
                 if self.samples == 0:
                     self.initial_swap = data["swap"]
                 values = (data["ram_total"] - data["ram_free"], data["vram_used"],
@@ -115,6 +116,9 @@ class Monitor:
                     break
         except Exception:
             log.warning("H3 sampling unavailable", exc_info=True)
+
+    def observe(self, data):
+        pass
 
     def finish(self, status, errors):
         try:

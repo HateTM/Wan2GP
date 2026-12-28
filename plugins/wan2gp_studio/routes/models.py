@@ -10,6 +10,9 @@ from ..runtime import StudioRuntime
 
 
 def register_model_routes(app: FastAPI, rt: StudioRuntime) -> None:
+    from ..bench import register
+    register(app, rt)
+
     @app.post("/api/h3/preview")
     def h3_preview(settings: dict):
         from ..h3_optimizer import preview

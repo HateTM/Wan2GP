@@ -139,6 +139,9 @@ class StudioCallbacks:
         self.record.update_progress(update)
 
     def on_preview(self, preview: Any) -> None:
+        if (self.monitor and hasattr(self.monitor, "preview") and
+                (getattr(preview, "image", None) is not None or getattr(preview, "video", None) is not None)):
+            self.monitor.preview()
         # Never retain PIL images or MP4 preview bytes in backend memory.
         self.record.emit("preview", {
             "phase": str(getattr(preview, "phase", "") or ""),

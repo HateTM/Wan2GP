@@ -202,17 +202,20 @@ def safe_upload_name(filename: str, extension: str) -> str:
     return stem[:120] + extension
 
 
-def unique_destination(directory: str, name: str) -> str:
-    candidate = os.path.join(directory, name)
-    if not os.path.exists(candidate):
-        return candidate
+def reserve_destination(directory: str, name: str) -> str:
+    """Atomically claim the first free file name so parallel uploads never overwrite each other."""
     stem, extension = os.path.splitext(name)
-    counter = 1
+    counter = 0
     while True:
-        candidate = os.path.join(directory, f"{stem} ({counter}){extension}")
-        if not os.path.exists(candidate):
-            return candidate
-        counter += 1
+        filename = name if counter == 0 else f"{stem} ({counter}){extension}"
+        candidate = os.path.join(directory, filename)
+        try:
+            handle = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            counter += 1
+            continue
+        os.close(handle)
+        return candidate
 
 
 def merge_model_meta(model_def: dict[str, Any] | None, meta: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -459,7 +462,7 @@ class StudioRuntime:
             raise HTTPException(status_code=404, detail="Workflow snapshot is unavailable.")
         return run
 
-    async def start_job(self, settings: dict[str, Any]) -> dict[str, Any]:
+    async def start_job(self, settings: dict[str, Any], *, monitor=None) -> dict[str, Any]:
         """Validate and submit one generation settings payload to WanGP's active queue."""
         model_type = str(settings.get("model_type") or "").strip()
         if not model_type:
@@ -469,7 +472,6 @@ class StudioRuntime:
         model_def = await run_in_threadpool(session.get_model_def, model_type)
         if model_def is None:
             raise HTTPException(status_code=400, detail=f"Unknown model_type: {model_type}")
-        monitor = None
         if "_cockpit_h3" in settings:
             from .h3_optimizer import preview
             from .h3_metrics import Monitor
@@ -498,6 +500,8 @@ class StudioRuntime:
             self.jobs[job_id] = record
 
         record.status = "queued"
+        if monitor and hasattr(monitor, "bind"):
+            monitor.bind(record)
         record.message = "Waiting in WanGP queue"
         record.emit("queued", {"job_id": job_id, "model_type": model_type})
         try:

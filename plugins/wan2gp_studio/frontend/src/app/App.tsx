@@ -13,7 +13,6 @@ import { TelemetryLivePoller } from "../features/system/telemetryLive";
 import { SystemPopover } from "../features/system/SystemPopover";
 import { HelpDialog } from "../components/HelpDialog";
 import { CommandPalette } from "../components/CommandPalette";
-import { visibleIntervalMs } from "./visiblePolling";
 import { ROUTES, useHashRoute, type RouteDef } from "./routes";
 
 const WorkflowView = lazy(() =>
@@ -34,13 +33,14 @@ const PluginsView = lazy(() =>
 const SettingsView = lazy(() =>
   import("../features/settings/SettingsView").then((module) => ({ default: module.SettingsView })),
 );
+const BenchmarkView = lazy(() => import("../features/benchmark/BenchmarkView"));
 
 const DOCK_HIDDEN_ROUTES = new Set(["generate", "gallery", "workflow"]);
 const DOCK_DISMISSED_KEY = "studio.mediaDock.dismissed";
 
 function useVisiblePolling(intervalMs: number, enabled = true) {
   return {
-    refetchInterval: visibleIntervalMs(intervalMs),
+    refetchInterval: intervalMs,
     refetchIntervalInBackground: false,
     enabled,
   } as const;
@@ -344,7 +344,7 @@ export function App() {
         style={showDock ? { paddingBottom: 48 } : undefined}
       >
         <Suspense fallback={<section className="card"><p className="muted">Loading…</p></section>}>
-          {current.key === "dashboard"
+          {current.key === "benchmark" ? <BenchmarkView /> : current.key === "dashboard"
             ? <DashboardView enabled={current.key === "dashboard"} />
             : current.key === "generate"
               ? <GenerateView />

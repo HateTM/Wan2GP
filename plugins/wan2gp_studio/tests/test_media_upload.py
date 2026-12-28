@@ -1,7 +1,9 @@
 import io
 import os
 import sys
+import threading
 import wave
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from PIL import Image
@@ -17,11 +19,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import wan2gp_studio.plugin as studio_plugin  # noqa: E402
 from wan2gp_studio.plugin import WanGPStudioPlugin  # noqa: E402
+from wan2gp_studio.runtime import reserve_destination  # noqa: E402
 
 
-def _png_bytes(size=(32, 24)) -> bytes:
+def _png_bytes(size=(32, 24), color=(12, 200, 120)) -> bytes:
     buffer = io.BytesIO()
-    Image.new("RGB", size, (12, 200, 120)).save(buffer, format="PNG")
+    Image.new("RGB", size, color).save(buffer, format="PNG")
     return buffer.getvalue()
 
 
@@ -84,10 +87,43 @@ def test_upload_rejects_unsupported_extension(studio):
 
 
 def test_upload_enforces_size_limit(studio, monkeypatch):
-    client, _ = studio
+    client, tmp_path = studio
     monkeypatch.setattr(studio_plugin, "MEDIA_UPLOAD_MAX_BYTES", 10)
     response = client.post("/api/media/upload", files={"file": ("big.png", b"x" * 4096, "image/png")})
     assert response.status_code == 413
+    assert list((tmp_path / "images").iterdir()) == []
+
+
+def test_reserve_destination_is_atomic_under_concurrency(tmp_path):
+    barrier = threading.Barrier(8)
+
+    def reserve(_index: int) -> str:
+        barrier.wait()
+        return reserve_destination(str(tmp_path), "same.png")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        paths = list(pool.map(reserve, range(8)))
+    assert len(set(paths)) == 8
+    names = sorted(os.path.basename(path) for path in paths)
+    assert names == sorted(["same.png"] + [f"same ({i}).png" for i in range(1, 8)])
+    assert all(os.path.getsize(path) == 0 for path in paths)
+
+
+def test_parallel_uploads_with_same_name_keep_distinct_files(studio):
+    client, tmp_path = studio
+    payloads = [_png_bytes((32, 24), (12, 200, 120)), _png_bytes((16, 16), (220, 40, 40))]
+
+    def upload(data: bytes):
+        return client.post("/api/media/upload", files={"file": ("same.png", data, "image/png")})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = list(pool.map(upload, payloads))
+    assert all(response.status_code == 200 for response in responses), [response.text for response in responses]
+    names = {response.json()["item"]["name"] for response in responses}
+    assert len(names) == 2
+    stored = {path.name: path.read_bytes() for path in (tmp_path / "images").iterdir() if not path.name.startswith(".")}
+    assert set(names) <= set(stored)
+    assert {stored[name] for name in names} == set(payloads)
 
 
 def test_upload_resolves_name_collisions(studio):

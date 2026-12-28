@@ -4,7 +4,6 @@ import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
 import { getTelemetry } from "../../api/system";
 import type { TelemetrySnapshot } from "../../api/types";
-import { visibleIntervalMs } from "../../app/visiblePolling";
 
 export const LIVE_TELEMETRY_KEY = ["system", "telemetry-live"] as const;
 
@@ -48,7 +47,7 @@ export function TelemetryLivePoller({ active }: { active: boolean }) {
     queryKey: LIVE_TELEMETRY_KEY,
     queryFn: getTelemetry,
     enabled: active,
-    refetchInterval: visibleIntervalMs(2000),
+    refetchInterval: 2000,
     refetchIntervalInBackground: false,
     staleTime: 500,
   });

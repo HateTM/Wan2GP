@@ -18,6 +18,7 @@ export const ROUTES: RouteDef[] = [
   { key: "models", hash: "#/models", label: "Models", group: "manage", stage: 6 },
   { key: "dashboard", hash: "#/dashboard", label: "Dashboard", group: "system", stage: 1 },
   { key: "resources", hash: "#/resources", label: "Resource Center", group: "system", stage: 6 },
+  { key: "benchmark", hash: "#/benchmark", label: "Benchmark", group: "system", stage: 6 },
   { key: "plugins", hash: "#/plugins", label: "Plugins", group: "system", stage: 6 },
   { key: "settings", hash: "#/settings", label: "Settings", group: "system", stage: 6 },
 ];
@@ -33,7 +34,8 @@ export const DEFAULT_ROUTE = ROUTES[0];
 
 export function resolveHashRoute(hash: string): RouteDef {
   const clean = (hash || "").trim().split("?")[0];
-  return ROUTES.find((r) => r.hash === clean) ?? DEFAULT_ROUTE;
+  const target = clean === "#/h3-tests" ? "#/benchmark" : clean;
+  return ROUTES.find((r) => r.hash === target) ?? DEFAULT_ROUTE;
 }
 
 export function useHashRoute(): [RouteDef, (route: RouteDef) => void] {

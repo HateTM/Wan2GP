@@ -355,6 +355,7 @@ def test_generate_stage2_end_to_end(spa_server_url, spa_browser, tmp_path):
         page.get_by_test_id("model-search").fill("wan_fake")
         page.locator(f'[data-model="{MODEL_VIDEO}"]').click()
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_VIDEO, timeout=10000)
+        expect(page.locator('[data-field="video_length"]')).to_be_attached(timeout=10000)
         expand_groups = page.get_by_role("button", name="Expand groups")
         if expand_groups.count():
             expand_groups.click()

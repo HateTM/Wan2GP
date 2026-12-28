@@ -1,5 +1,6 @@
 // Visibility-gated polling helpers shared by TanStack Query refetchInterval callbacks.
-// TanStack re-evaluates functional refetchInterval on every tick and on visibilitychange.
+// Pausing is owned by TanStack's focusManager (`refetchIntervalInBackground: false`), so polls keep a numeric
+// interval and resume on the next tick after visibility returns.
 import { focusManager } from "@tanstack/react-query";
 
 // In a WanGP tab this page is a same-origin iframe: hiding that tab leaves document.visibilityState "visible", so
@@ -11,10 +12,6 @@ export function isDocumentVisible(visibility?: string): boolean {
   if (typeof visibility === "string") return visibility === "visible";
   if (typeof document === "undefined") return true;
   return document.visibilityState !== "hidden";
-}
-
-export function visibleIntervalMs(intervalMs: number): () => number | false {
-  return () => (isDocumentVisible() ? intervalMs : false);
 }
 
 interface HostBridgeTarget {

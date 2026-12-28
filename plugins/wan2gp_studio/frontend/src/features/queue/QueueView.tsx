@@ -45,10 +45,9 @@ export function QueueTasksPoller({ activeOnScreen }: { activeOnScreen: boolean }
     queryFn: () => listTasks(true),
     staleTime: 1000,
     gcTime: 60_000,
-    refetchInterval: () => {
-      if (!isDocumentVisible()) return false;
-      return activeOnScreen || selectActiveCount(jobsStore.getState()) > 0 ? 5000 : false;
-    },
+    refetchInterval: () => (
+      activeOnScreen || selectActiveCount(jobsStore.getState()) > 0 ? 5000 : false
+    ),
     refetchIntervalInBackground: false,
   });
 

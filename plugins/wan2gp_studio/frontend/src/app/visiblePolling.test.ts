@@ -1,29 +1,69 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { focusManager } from "@tanstack/react-query";
-import { followHostVisibility, isDocumentVisible, visibleIntervalMs } from "./visiblePolling";
+import { QueryClient, QueryObserver, environmentManager, focusManager } from "@tanstack/react-query";
+import { followHostVisibility, isDocumentVisible } from "./visiblePolling";
 
 afterEach(() => {
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("visiblePolling helpers", () => {
-  it("returns the interval only when the tab is visible", () => {
-    const twoSeconds = visibleIntervalMs(2000);
-    const chip = visibleIntervalMs(15000);
-    vi.stubGlobal("document", { visibilityState: "visible" });
-    expect(twoSeconds()).toBe(2000);
-    expect(chip()).toBe(15000);
-
-    vi.stubGlobal("document", { visibilityState: "hidden" });
-    expect(twoSeconds()).toBe(false);
-    expect(chip()).toBe(false);
-  });
-
   it("accepts explicit visibility argument for unit checks", () => {
     expect(isDocumentVisible("hidden")).toBe(false);
     expect(isDocumentVisible("visible")).toBe(true);
     expect(isDocumentVisible("prerender")).toBe(false);
+  });
+});
+
+describe("focusManager polling", () => {
+  it("resumes polling after a request finishes while the page is hidden", async () => {
+    vi.useFakeTimers();
+    environmentManager.setIsServer(() => false);
+    let calls = 0;
+    let release: () => void = () => undefined;
+    const queryFn = vi.fn(async () => {
+      calls += 1;
+      if (calls === 2) {
+        await new Promise<void>((resolve) => {
+          release = () => resolve();
+        });
+      }
+      return calls;
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } });
+    focusManager.setFocused(false);
+    const observer = new QueryObserver(client, {
+      queryKey: ["focus-polling"],
+      queryFn,
+      refetchInterval: 1000,
+      refetchIntervalInBackground: false,
+      staleTime: 0,
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(queryFn).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(queryFn).toHaveBeenCalledTimes(1);
+
+      const inFlight = observer.refetch();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      release();
+      await inFlight;
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(queryFn).toHaveBeenCalledTimes(2);
+
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(queryFn).toHaveBeenCalledTimes(3);
+    } finally {
+      unsubscribe();
+      client.clear();
+      environmentManager.setIsServer(() => typeof window === "undefined" || "Deno" in globalThis);
+    }
   });
 });
 
@@ -55,17 +95,14 @@ describe("followHostVisibility", () => {
   it("pauses polling while the WanGP tab holding the page is hidden, although the document stays visible", () => {
     const { target, post, document } = hostPage();
     const stop = followHostVisibility(target);
-    const liveTelemetry = visibleIntervalMs(2000);
 
     post({ wangpWebView: "hidden" });
     expect(isDocumentVisible()).toBe(false);
-    expect(liveTelemetry()).toBe(false);
     expect(focusManager.isFocused()).toBe(false);
     expect(document.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "visibilitychange" }));
 
     post({ wangpWebView: "shown" });
     expect(isDocumentVisible()).toBe(true);
-    expect(liveTelemetry()).toBe(2000);
     expect(focusManager.isFocused()).toBe(true);
     stop();
   });
