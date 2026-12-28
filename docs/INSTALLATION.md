@@ -23,6 +23,12 @@ Under **Saved versions and rollback**, use **Preview restore** to return to a sa
 
 **Pin** protects the current or a saved version from removal. A pin on the current version follows it into the rollback history when you update. Choose **Unpin** to allow removal. By default, Manager keeps all rollback points. To limit them for one installation, open **Update WanGP → Saved versions and rollback**, enable automatic removal, choose how many unpinned versions to keep (at least one) and choose **Save rule**. The rule takes effect after the next successful update. Pinned versions are kept in addition to that number. Restoring a version or saving a rule never triggers cleanup.
 
+Open **Storage → Scan disk usage** to check Manager's folders and the selected installation. Manager prepares plans under `.manager/previews` and uses `.manager/cache/uv` on the installation drive for dependency resolution and package installation. Preferences, small plan references, logs and shared Python runtimes remain in Manager's data folder. **Preferences → Manager information** shows its location.
+
+Manager removes a successfully applied plan immediately. When you prepare another plan, it also removes unused previews older than seven days for that installation and from earlier Manager versions. **Remove old previews** runs this cleanup for the selected folder. **Prune cache** asks uv to remove dangling cache entries and cached build environments. The size of a folder can exceed the space cleanup frees. For temporary media, open WanGP and choose **Configuration → Outputs → Gradio Media Cache → Check Cache Size**.
+
+If you permanently removed an installation, open **Storage → Registered installations**, check its full path and confirm **Forget installation**. This only changes Manager's list. Future cleanup will no longer check that installation for shared environments. Reconnect temporarily offline drives before cleanup. To restore a registration, use **Install / Add → Use existing installation**.
+
 Open **Update WanGP → Manage environments → Show environments** to see which registered WanGP installations share each environment. Each installation has its own row with its folder, active release, saved releases and named command-line environments. **Scan disk usage** measures environments and saved kernel packages on demand. Each version shows its footprint including shared files. The reclaimable amount estimates what removing that version alone would free. It can be zero when other versions still need the same files. Models, outputs and source caches are excluded.
 
 Select saved releases under the current installation and choose **Remove selected versions**, or use **Remove unused environments** for unreferenced folders that Manager can verify it created. This can include partial builds left by failed updates. Review the folders Manager will keep or delete and the estimated space recovered before confirming. The estimate includes unused kernel backups and excludes files still linked elsewhere. Removing a saved release permanently discards its rollback point. Register any other copies of WanGP using these environments first so Manager can check them.
@@ -101,7 +107,11 @@ This version also shortens the pauses between the small INT8 operations of a lan
 
 WGPKernels tunes silently at WanGP's default verbosity. Start WanGP with `--verbose 2` to see each tuning search and its selected configuration. Cache-write warnings appear at every level.
 
-WGPKernels 1.8.0 added accelerated W4A8 operations for 4-bit model weights. On CUDA 13, **WGPKernels 1.8.1** reduces temporary VRAM use when processing long prompts with NVFP4 or MXFP8 routed experts on GPUs with compute capability 12.0 or 12.1. CUDA 12.8 and ROCm 10 continue to use **1.8.0**.
+**WGPKernels 1.9.0** adds W4A4 ConvRot acceleration to the Windows and Linux wheels for CUDA 12.8 and 13.0. Turing GPUs with Tensor Cores, Ampere and Ada use signed INT4 instructions. On newer GPUs, including Blackwell, the kernel expands packed values in registers for INT8 Tensor Core operations. WanGP still prefers NVFP4 on Blackwell when available.
+
+Both CUDA wheels keep W4A8 acceleration. The CUDA 13 wheel also keeps the reduced temporary VRAM use for long prompts with NVFP4 or MXFP8 routed experts on GPUs with compute capability 12.0 or 12.1. ROCm 10 stays on **1.8.0**.
+
+If you installed the separate INT4 preview, run `python -m pip uninstall wgpkernels-int4-preview` in your WanGP environment before upgrading WGPKernels. The preview and the new wheels share files.
 
 Choose the wheel that matches your PyTorch build. WanGP checks which kernels your GPU supports before using them.
 
@@ -109,18 +119,18 @@ For **PyTorch 2.10 / CUDA 13** (NVIDIA R580+ driver):
 
 ```bash
 # Windows
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.1/wgpkernels-1.8.1%2Bcu130-py3-none-win_amd64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.9.0/wgpkernels-1.9.0%2Bcu130-py3-none-win_amd64.whl
 # Linux (glibc 2.34+)
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.1/wgpkernels-1.8.1%2Bcu130-py3-none-linux_x86_64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.9.0/wgpkernels-1.9.0%2Bcu130-py3-none-linux_x86_64.whl
 ```
 
 For **PyTorch 2.7.1 / CUDA 12.8** (NVIDIA R570+ driver):
 
 ```bash
 # Windows
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu128-py3-none-win_amd64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.9.0/wgpkernels-1.9.0%2Bcu128-py3-none-win_amd64.whl
 # Linux (glibc 2.34+)
-pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.8.0/wgpkernels-1.8.0%2Bcu128-py3-none-linux_x86_64.whl
+pip install https://github.com/deepbeepmeep/WGPKernels/releases/download/v1.9.0/wgpkernels-1.9.0%2Bcu128-py3-none-linux_x86_64.whl
 ```
 
 For **AMD RDNA4 (`gfx1200`, `gfx1201`) with PyTorch 2.13.0 / ROCm 10.0** (experimental):
