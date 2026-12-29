@@ -665,3 +665,57 @@ def test_scene_studio_templates(scene_server_url, scene_browser):
         assert not page_errors
     finally:
         context.close()
+
+
+def test_scene_library_timeline(scene_server_url, scene_browser):
+    import json
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.locator("summary").filter(has_text="Pose Library").click()
+        gallery = page.locator(".scene-gallery")
+        expect(gallery.locator("svg").first).to_be_visible()
+        assert gallery.locator("canvas").count() == 0
+        record = {"version": 1, "joints": {"shoulderL": {"x": 0, "y": 0, "z": 80}}}
+        page.locator('.scene-library-tools input[type=file]').set_input_files({
+            "name": "E2E-Rig.json", "mimeType": "application/json", "buffer": json.dumps(record).encode()
+        })
+        page.get_by_role("button", name="Import (1)").click(timeout=10000)
+        page.get_by_placeholder("Search poses").fill("E2E-Rig")
+        gallery.get_by_role("button", name="E2E-Rig", exact=True).click(timeout=10000)
+        expect(page.get_by_test_id("pose-modal")).to_be_visible(timeout=20000)
+        expect(page.locator('[data-testid="pose-viewport"] canvas')).to_have_count(1)
+        page.keyboard.press("Escape")
+        expect(page.get_by_test_id("pose-modal")).not_to_be_visible()
+        page.locator("summary").filter(has_text="Timeline").click()
+        expect(page.get_by_label("Stage secIntro", exact=True)).to_be_visible()
+        assert not errors
+    finally:
+        context.close()
+
+
+def test_scene_library_windowing(scene_server_url, scene_browser):
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    poses = [{"id": f"{i:064x}", "name": f"Rig {i}", "joints": {"neck": {"x": 1, "y": 2, "z": 3}}}
+             for i in range(4096)]
+    page.route("**/api/scene-studio/pose-libs", lambda route: route.fulfill(json={"revision": 1, "poses": poses}))
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.locator("summary").filter(has_text="Pose Library").click()
+        gallery = page.locator(".scene-gallery")
+        expect(gallery.locator("svg")).to_have_count(12)
+        gallery.evaluate("element => element.scrollTop = element.scrollHeight")
+        expect(gallery.get_by_role("button", name="Rig 4095", exact=True)).to_be_visible()
+        assert gallery.locator("svg").count() <= 12
+        assert gallery.locator("canvas").count() == 0
+        page.get_by_placeholder("Search poses").fill("Rig 3123")
+        expect(gallery.locator("svg")).to_have_count(1)
+        expect(gallery.get_by_role("button", name="Rig 3123", exact=True)).to_be_visible()
+    finally:
+        context.close()

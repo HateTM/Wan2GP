@@ -1,0 +1,87 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`scene generation helpers > builds a job payload with ordered refs and the pose control map 1`] = `
+{
+  "image_refs": [
+    "/assets/ref-a.png",
+    "/assets/ref-b.png",
+    "/assets/pose.png",
+  ],
+  "model_type": "fake_h3",
+  "prompt": "subject_definitions: test",
+  "resolution": "768x1280",
+  "seed": -1,
+  "studio_pose_camera": {
+    "applyMode": "image_refs",
+    "camera": {
+      "fov": 40,
+      "position": [
+        0,
+        1,
+        3,
+      ],
+      "target": [
+        0,
+        1,
+        0,
+      ],
+    },
+    "joints": {},
+    "mapKind": "pose",
+    "palette": "openpose-coco",
+    "rendered": {
+      "at": 1,
+      "mediaId": "m1",
+      "path": "/assets/pose.png",
+    },
+    "resolution": "1024x1024",
+    "targetKey": "image_refs",
+    "version": 1,
+    "videoPromptTypePatch": "I",
+  },
+  "video_prompt_type": "I",
+}
+`;
+
+exports[`scene generation helpers > uses native settings to detect VACE control weights and ignore unsupported strength 1`] = `
+{
+  "control_net_weight": 0.7,
+  "control_net_weight2": 0.4,
+  "denoising_strength": 1,
+  "image_refs": [
+    "/assets/pose.png",
+  ],
+  "model_type": "fake_h3",
+  "prompt": "a prompt",
+  "resolution": "832x480",
+  "studio_pose_camera": {
+    "applyMode": "image_refs",
+    "camera": {
+      "fov": 40,
+      "position": [
+        0,
+        1,
+        3,
+      ],
+      "target": [
+        0,
+        1,
+        0,
+      ],
+    },
+    "joints": {},
+    "mapKind": "pose",
+    "palette": "openpose-coco",
+    "rendered": {
+      "at": 1,
+      "mediaId": "m1",
+      "path": "/assets/pose.png",
+    },
+    "resolution": "1024x1024",
+    "targetKey": "image_refs",
+    "version": 1,
+    "videoPromptTypePatch": "I",
+  },
+  "video_prompt_type": "I",
+}
+`;

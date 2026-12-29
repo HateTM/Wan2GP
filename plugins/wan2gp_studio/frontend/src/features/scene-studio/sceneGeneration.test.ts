@@ -1,3 +1,4 @@
+import { projectScene, readMeta } from "./sceneMeta";
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
@@ -65,13 +66,20 @@ describe("scene generation helpers", () => {
   });
 
   it("builds a job payload with ordered refs and the pose control map", () => {
-    const result = buildSceneGenerationPayload({
+    const inputs = {
       detail: detail(),
       modelType: "fake_h3",
       prompt: "  subject_definitions: test  ",
       refs: [{ path: "/assets/ref-a.png", name: "a.png" }, { path: "/assets/ref-b.png", name: "b.png" }],
       pose: poseState(),
-    });
+    };
+    const editor = readMeta(undefined, inputs.refs, inputs.pose, []);
+    editor.poses[0].stageId = "secIntro";
+    editor.poses[0].source = "library";
+    const projected = projectScene(editor, inputs.refs, inputs.pose, []);
+    const result = buildSceneGenerationPayload(inputs);
+    expect(buildSceneGenerationPayload({...inputs,...projected})).toEqual(result);
+    expect(result!.payload).toMatchSnapshot();
     expect(result).not.toBeNull();
     expect(result!.droppedRefs).toBe(false);
     expect(result!.droppedPose).toBe(false);
@@ -254,14 +262,21 @@ describe("scene generation helpers", () => {
     expect(controls.map((control) => control.key)).toEqual(["control_net_weight", "control_net_weight2"]);
     expect(controls[0]).toMatchObject({ label: "Vace Weight #1", min: 0, max: 2, defaultValue: 1 });
     expect(controls[1]).toMatchObject({ label: "Vace Weight #2", min: 0, max: 2, defaultValue: 1 });
-    const vacePayload = buildSceneGenerationPayload({
+    const inputs = {
       detail: vaceDetail,
       modelType: "fake_h3",
       prompt: "a prompt",
       refs: [],
       pose: poseState(),
       strengthValues: { control_net_weight: 0.7, control_net_weight2: 0.4 },
-    });
+    };
+    const editor = readMeta(undefined, inputs.refs, inputs.pose, []);
+    editor.poses[0].stageId = "secIntro";
+    editor.poses[0].source = "library";
+    const projected = projectScene(editor, inputs.refs, inputs.pose, []);
+    const vacePayload = buildSceneGenerationPayload(inputs);
+    expect(buildSceneGenerationPayload({...inputs,...projected})).toEqual(vacePayload);
+    expect(vacePayload!.payload).toMatchSnapshot();
     expect(vacePayload!.payload.control_net_weight).toBe(0.7);
     expect(vacePayload!.payload.control_net_weight2).toBe(0.4);
     expect(vacePayload!.payload.denoising_strength).toBe(1);
