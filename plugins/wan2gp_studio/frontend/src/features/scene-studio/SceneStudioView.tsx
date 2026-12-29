@@ -1,3 +1,10 @@
+import { PoseLibraryPanel, ReferenceRoles } from "./PoseLibraryPanel";
+import type { QuickPose } from "./poseQuick";
+import { uploadMediaFile } from "../../api/media";
+import { apiUrl } from "../../api/client";
+import { buildStudioPoseCameraRecord, mapKindsForTarget } from "../pose-camera/poseTargets";
+import { DEFAULT_CAMERA } from "../pose-camera/presets";
+import { DEFAULT_JOINTS } from "../pose-camera/rig";
 import { projectScene, readMeta, type StudioSceneMetaV2 } from "./sceneMeta";
 import {
   Fragment,
@@ -380,6 +387,7 @@ function SceneStudioEditor({
   poseCanOpen,
   poseNeedsModel,
   posePending,
+  applyQuick,
   onOpenPose,
   targetModel,
   enhanceStatus,
@@ -403,6 +411,7 @@ function SceneStudioEditor({
   poseCanOpen: boolean;
   poseNeedsModel: boolean;
   posePending: boolean;
+  applyQuick: (p: QuickPose, extra: boolean) => Promise<void>;
   onOpenPose: (target: ScenePoseOpenTarget) => void;
   targetModel: ModelMetadataRecord | null;
   enhanceStatus: SceneEnhanceStatus;
@@ -1392,6 +1401,7 @@ function SceneStudioEditor({
               ))}
             </div>
           </section>
+          <PoseLibraryPanel apply={applyQuick} disabled={!poseCanOpen}/>
           <ScenePoseCard
             lang={lang}
             pose={pose}
@@ -1423,6 +1433,7 @@ function SceneStudioEditor({
               )));
             }}
           />
+          <ReferenceRoles meta={sceneMeta} change={onMetaChange} names={refs.map(r=>r.name)} subjects={sceneSubjectOptions(form,refs).map(s=>s.value)}/>
           <SceneReferences
             refs={refs}
             lang={lang}
@@ -1765,6 +1776,30 @@ export function SceneStudioView() {
     setRefs(next);
   }, []);
 
+  const [quickRig,setQuickRig] = useState<QuickPose>();
+  const applyQuick = async (quick: QuickPose, extra: boolean) => {
+    if (extra && extraPoses.length >= MAX_EXTRA_POSES) throw new Error(t("poseExtraLimit",{max:MAX_EXTRA_POSES}));
+    if (quick.joints) {
+      setQuickRig(quick);
+      setPoseEditTarget({kind:extra?"add":"primary"});
+      return;
+    }
+    const mapKind = quick.maps?.depth ? "depth" : "pose";
+    const target = poseTargets.find(v=>mapKindsForTarget(v).includes(mapKind));
+    if (!target || !quick.preview) throw new Error("Unsupported control map");
+    const response = await fetch(apiUrl("scene-studio/assets/"+quick.preview));
+    if (!response.ok) throw new Error("Cannot load pose");
+    const blob = await response.blob();
+    const {item} = await uploadMediaFile(new File([blob],quick.id+"."+blob.type.split("/")[1],{type:blob.type}),()=>{});
+    if (!item.path) throw new Error("No pose path");
+    const path = String(item.path);
+    const record = buildStudioPoseCameraRecord({mapKind,applyMode:target.applyMode,targetKey:target.target_key,
+      videoPromptTypePatch:target.video_prompt_type_patch,resolution:String(poseDetail?.defaults?.resolution || "1024x1024"),
+      camera:DEFAULT_CAMERA,joints:DEFAULT_JOINTS,path,mediaId:item.id?String(item.id):null});
+    const next = {modelType:poseModelType, name:quick.name, targetKey:target.target_key, applyMode:target.applyMode,mapKind,path,record};
+    if (extra && pose) setExtraPoses([...extraPoses,next]); else setPose(next);
+  };
+
   const activeModalPose = poseEditTarget?.kind === "primary"
     ? pose
     : poseEditTarget?.kind === "extra"
@@ -1867,7 +1902,8 @@ export function SceneStudioView() {
           poseCanOpen={poseCanOpen}
           poseNeedsModel={poseNeedsModel}
           posePending={poseDetailQuery.isLoading}
-          onOpenPose={setPoseEditTarget}
+          applyQuick={applyQuick}
+          onOpenPose={target=>{setQuickRig(undefined);setPoseEditTarget(target);}}
           targetModel={targetModel}
           enhanceStatus={enhanceStatus}
         />
@@ -1877,7 +1913,7 @@ export function SceneStudioView() {
           <PoseCameraModal
             modelType={poseModelType}
             detail={poseDetail}
-            settings={activeModalPose ? { studio_pose_camera: activeModalPose.record } : {}}
+            settings={quickRig ? {studio_pose_camera:{version:1,joints:quickRig.joints}} : activeModalPose ? { studio_pose_camera: activeModalPose.record } : {}}
             resolution={activeModalPose?.record.resolution || String(poseDetail.defaults?.resolution || "1024x1024")}
             initialTargetKey={activeModalPose?.targetKey || preferredPoseTargetKey(poseTargets)}
             mode="settings"
@@ -1919,7 +1955,7 @@ export function SceneStudioView() {
               }
               jobsStore.getState().pushToast("success", t("poseApplied"));
             }}
-            onClose={() => setPoseEditTarget(null)}
+            onClose={() => {setQuickRig(undefined);setPoseEditTarget(null);}}
             onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
           />
         </Suspense>

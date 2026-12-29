@@ -205,6 +205,8 @@ describe("scene history", () => {
   it("merges remote and local history by id and reports unsynced local entries", () => {
     const localFirst = pushSceneHistory([], snapshot({ prompt: "Local older" }), "Local older");
     const localSecond = pushSceneHistory(localFirst, snapshot({ prompt: "Local newer" }), "Local newer");
+    // Exercise stable tie ordering independent of the wall clock.
+    localSecond[0].at = localFirst[0].at;
     const remoteEntry = {
       ...localFirst[0],
       id: "remote-only",
