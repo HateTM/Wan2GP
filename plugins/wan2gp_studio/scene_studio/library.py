@@ -82,11 +82,16 @@ def parse_json(raw):
         elif isinstance(obj, float):
             require(math.isfinite(obj))
     check(value, 0)
+    if isinstance(value, list) and len(value) == 1:
+        value = value[0]
     require(isinstance(value, dict))
     return value
 
 
 def parse_pose(obj):
+    if "joints" not in obj:
+        from .adapters import foreign
+        return foreign(obj)
     require(obj.get("version") == 1 and isinstance(obj.get("joints"), dict), "Unsupported rig version")
     joints = obj["joints"]
     require(0 < len(joints) <= 128)
@@ -142,8 +147,16 @@ class Library:
             folder.mkdir(parents=True)
         try:
             rows = {}
-            for filename, payload in unpack(name, raw):
+            entries = list(unpack(name, raw))
+            gallery = {PurePosixPath(n).stem for n, _ in entries if "img" in PurePosixPath(n).parts[:-1]}
+            for filename, payload in entries:
                 info, mime = inspect_entry(filename, payload)
+                source = PurePosixPath(filename)
+                if source.stem in gallery and mime.startswith("image/"):
+                    if {"thumbs", "preview"}.intersection(source.parts[:-1]):
+                        continue
+                    if "img" in source.parts[:-1]:
+                        info["format"] = "pose-gallery-img"
                 key = digest(payload)
                 title = PurePosixPath(filename).stem[:100]
                 row = dict(info, id=key, name=title, assetId=key, mime=mime, tags=[], favorite=False,
@@ -153,6 +166,7 @@ class Library:
                 if mime.startswith("image/"):
                     kind = "depth" if "depth" in title.lower() else "pose"
                     row.update(preview=key, maps={kind: key})
+                row["provenance"]["format"] = info.get("format", "image" if mime.startswith("image/") else "rig-v1")
                 rows[key] = row
                 write(folder / key, payload)
             require(rows, "Empty library")

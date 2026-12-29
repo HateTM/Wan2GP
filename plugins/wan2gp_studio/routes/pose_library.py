@@ -14,7 +14,12 @@ def register_pose_library(app, rt):
         try:
             return fn(*args)
         except Exception as exc:
-            raise HTTPException(400, "Invalid pose library data or expired import") from exc
+            reason = str(exc)
+            if reason not in {"Unsupported pose format or version", "Unsupported rig version",
+                              "Archive entry limit", "Unsupported file type", "Pending import limit",
+                              "Expired import or changed revision", "Changed revision", "Unknown import"}:
+                reason = "Invalid pose library data"
+            raise HTTPException(400, reason) from exc
 
     @router.get("/pose-libs")
     @router.post("/pose-libs/reload")

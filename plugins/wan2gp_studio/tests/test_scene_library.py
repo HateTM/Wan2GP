@@ -58,3 +58,10 @@ def test_formats_and_integrity(tmp_path):
     with pytest.raises(ValueError):
         lib.commit(batch["token"])
     assert not lib.manifest.exists()
+
+
+def test_gallery_thumbnails_are_not_poses(tmp_path):
+    result = Library(tmp_path).inspect("poses.zip", bundle([
+        ("img/01.png", image()), ("thumbs/01.jpg", image("JPEG")), ("preview/01.webp", image("WEBP"))
+    ]))
+    assert [row["format"] for row in result["poses"]] == ["pose-gallery-img"]
