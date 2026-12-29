@@ -33,6 +33,9 @@ async def _json_object(request: Request) -> dict:
 
 
 def register_scene_studio_routes(app: FastAPI, rt: StudioRuntime) -> None:
+    from .pose_library import register_pose_library
+    register_pose_library(app, rt)
+
     @app.get("/api/scene-studio/schema")
     def scene_studio_schema(lang: str = "ru"):
         normalized = str(lang or "ru").lower()
