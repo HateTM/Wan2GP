@@ -481,6 +481,12 @@ def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
         model_select = page.get_by_test_id("scene-studio-gen-model")
         expect(model_select).to_have_value(MODEL_H3, timeout=15000)
         expect(page.get_by_test_id("scene-studio-gen-media")).to_have_attribute("href", "#/gallery")
+        draft_toggle = page.get_by_test_id("scene-studio-gen-draft")
+        expect(draft_toggle).not_to_be_checked()
+        draft_toggle.check()
+        expect(draft_toggle).to_be_checked()
+        draft_toggle.uncheck()
+        expect(draft_toggle).not_to_be_checked()
 
         page.get_by_test_id("scene-studio-gen-kind-image").click()
         expect(model_select).not_to_have_value(MODEL_H3, timeout=10000)

@@ -12,7 +12,9 @@ import {
   buildSceneGenerationPayload,
   detailAcceptsReferenceImages,
   detailSupportsScenePoses,
+  lowestSceneResolution,
   modelOutputKind,
+  pickLightSceneModel,
   sceneResolutionChoices,
   sceneStrengthControls,
   type SceneOutputKind,
@@ -50,6 +52,7 @@ export function SceneGenerateCard({
   const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
   const [kind, setKind] = useState<SceneOutputKind>("video");
   const [kindTouched, setKindTouched] = useState(false);
+  const [draftMode, setDraftMode] = useState(false);
   const [selectedModel, setSelectedModel] = useState("");
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
@@ -86,6 +89,12 @@ export function SceneGenerateCard({
       : String(kindModels[0]?.model_type || "");
     setSelectedModel(preferred);
   }, [kindModels, selectedModel, defaultModelType]);
+
+  useEffect(() => {
+    if (!draftMode || kindModels.length === 0) return;
+    const light = pickLightSceneModel(kindModels);
+    if (light) setSelectedModel(light);
+  }, [draftMode, kindModels]);
 
   const detailQuery = useQuery({
     queryKey: ["models", "detail", selectedModel],
@@ -129,11 +138,15 @@ export function SceneGenerateCard({
       return;
     }
     setResolution((current) => {
+      if (draftMode) {
+        const lowest = lowestSceneResolution(choices);
+        if (lowest) return lowest;
+      }
       if (current && choices.includes(current)) return current;
       const fallback = String((detail.defaults as Record<string, unknown> | undefined)?.resolution || "");
       return choices.includes(fallback) ? fallback : choices[0];
     });
-  }, [selectedModel, detail]);
+  }, [selectedModel, detail, draftMode]);
   const hasPrompt = Boolean(normalizeScenePrompt(prompt));
   const hasRefs = refs.some((item) => item.path.trim());
   const refsAccepted = !detail || !hasRefs || detailAcceptsReferenceImages(detail);
@@ -242,6 +255,19 @@ export function SceneGenerateCard({
             {option === "image" ? t("generateNowImage") : t("generateNowVideo")}
           </button>
         ))}
+      </div>
+      <div className="scene-generate-draft">
+        <label className="flag">
+          <input
+            type="checkbox"
+            data-testid="scene-studio-gen-draft"
+            checked={draftMode}
+            disabled={starting || disabled}
+            onChange={(event) => setDraftMode(event.target.checked)}
+          />
+          {" "}{t("generateNowDraft")}
+        </label>
+        <span className="muted scene-refs-hint">{t("generateNowDraftHint")}</span>
       </div>
       {kindModels.length === 0 ? (
         <p className="muted scene-refs-warning" data-testid="scene-studio-gen-empty">

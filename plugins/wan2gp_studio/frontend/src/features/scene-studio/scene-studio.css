@@ -739,6 +739,12 @@
   gap: 6px;
 }
 
+.scene-generate-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .scene-generate-field {
   display: flex;
   flex-direction: column;

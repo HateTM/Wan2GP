@@ -73,6 +73,74 @@ export function sceneResolutionChoices(detail: ModelDetailResponse | null | unde
   return result;
 }
 
+function resolutionArea(value: string): number | null {
+  const match = value.trim().match(/^(\d+)\s*[x×]\s*(\d+)$/i);
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+  return width * height;
+}
+
+export function lowestSceneResolution(choices: string[]): string | null {
+  let best: string | null = null;
+  let bestArea = Number.POSITIVE_INFINITY;
+  for (const choice of choices) {
+    const area = resolutionArea(choice);
+    if (area === null || area >= bestArea) continue;
+    best = choice;
+    bestArea = area;
+  }
+  return best;
+}
+
+function modelAvailable(model: ModelMetadataRecord): boolean {
+  const availability = model.availability;
+  if (typeof availability === "boolean") return availability;
+  if (typeof availability === "string") {
+    return !/unavail|missing|disabled|error/i.test(availability);
+  }
+  if (availability && typeof availability === "object") {
+    const record = availability as Record<string, unknown>;
+    if (typeof record.available === "boolean") return record.available;
+    if (typeof record.ready === "boolean") return record.ready;
+    if (typeof record.status === "string") {
+      return !/unavail|missing|disabled|error/i.test(record.status);
+    }
+  }
+  return true;
+}
+
+function lightModelScore(model: ModelMetadataRecord, index: number): [number, number, number, number] {
+  const text = `${model.model_type || ""} ${model.name || ""}`.toLowerCase();
+  const params = Array.from(text.matchAll(/(\d+(?:\.\d+)?)b(?![a-z])/g))
+    .map((match) => Number(match[1]))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  const paramsCount = params.length > 0 ? Math.min(...params) : null;
+  const lightKeyword = /(?:^|[^a-z])(?:lite|light|small|mini|tiny|fast|flash|turbo|nano|distill(?:ed)?)(?=[^a-z]|$)/.test(text);
+  const light = lightKeyword || paramsCount !== null;
+  return [
+    modelAvailable(model) ? 0 : 1,
+    light ? 0 : 1,
+    paramsCount ?? Number.POSITIVE_INFINITY,
+    index,
+  ];
+}
+
+export function pickLightSceneModel(models: ModelMetadataRecord[]): string | null {
+  const candidates = models.filter((model) => Boolean(String(model.model_type || "").trim()));
+  if (candidates.length === 0) return null;
+  const ranked = candidates
+    .map((model, index) => ({ model, score: lightModelScore(model, index) }))
+    .sort((left, right) => {
+      for (let position = 0; position < left.score.length; position += 1) {
+        if (left.score[position] !== right.score[position]) return left.score[position] - right.score[position];
+      }
+      return 0;
+    });
+  return String(ranked[0].model.model_type || "");
+}
+
 export type SceneStrengthSetting = "control_net_weight" | "control_net_weight2" | "denoising_strength";
 
 export interface SceneStrengthControl {

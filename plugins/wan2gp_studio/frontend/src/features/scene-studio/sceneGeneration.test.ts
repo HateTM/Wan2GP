@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneResolutionChoices, sceneStrengthControls, sceneStrengthSetting } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, lowestSceneResolution, modelOutputKind, pickLightSceneModel, poseEnhanceContext, sceneResolutionChoices, sceneStrengthControls, sceneStrengthSetting } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -262,6 +262,26 @@ describe("scene generation helpers", () => {
       resolution: "512x512",
     });
     expect(free!.payload.resolution).toBe("512x512");
+  });
+
+  it("picks the lightest available model and smallest resolution for draft mode", () => {
+    expect(lowestSceneResolution([])).toBeNull();
+    expect(lowestSceneResolution(["768x1280", "480x832", "832x480", "bad"])).toBe("480x832");
+    expect(lowestSceneResolution(["512x512", "768x1280"])).toBe("512x512");
+
+    const models = [
+      { model_type: "wan_14b", name: "Wan 14B", outputs: ["video"] },
+      { model_type: "flux2_klein_12b", name: "Flux 12B", outputs: ["image"] },
+      { model_type: "flux2_klein_4b", name: "Flux 4B", outputs: ["image"], availability: true },
+      { model_type: "qwen_image_lite", name: "Qwen Lite", outputs: ["image"] },
+      { model_type: "small_video_2b", name: "Small 2B", outputs: ["video"], availability: { available: false } },
+    ] as ModelMetadataRecord[];
+    expect(pickLightSceneModel([])).toBeNull();
+    expect(pickLightSceneModel(models.slice(0, 2))).toBe("flux2_klein_12b");
+    expect(pickLightSceneModel(models.slice(1, 3))).toBe("flux2_klein_4b");
+    expect(pickLightSceneModel(models.slice(1, 4))).toBe("flux2_klein_4b");
+    expect(pickLightSceneModel(models.slice(3, 5))).toBe("qwen_image_lite");
+    expect(pickLightSceneModel(models.slice(3, 4))).toBe("qwen_image_lite");
   });
 
   it("returns null for an empty placeholder prompt", () => {
