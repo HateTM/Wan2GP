@@ -23,6 +23,14 @@ import { SceneReferences } from "./SceneReferences";
 import { ScenePoseCard } from "./ScenePoseCard";
 import { SceneGenerateCard } from "./SceneGenerateCard";
 import { SCENE_TEMPLATES, applySceneTemplate } from "./sceneTemplates";
+import {
+  clearSceneHistory,
+  deleteSceneHistoryEntry,
+  loadSceneHistory,
+  pushSceneHistory,
+  type SceneHistoryEntry,
+  type SceneSnapshot,
+} from "./sceneHistory";
 import { poseEnhanceContext } from "./sceneGeneration";
 import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -401,6 +409,29 @@ function SceneStudioEditor({
   const [enhancing, setEnhancing] = useState(false);
   const [enhanceMode, setEnhanceMode] = useState<"enhance" | "variation">("enhance");
   const [enhanceError, setEnhanceError] = useState("");
+  const [history, setHistory] = useState<SceneHistoryEntry[]>(() => loadSceneHistory());
+  const historyRef = useRef<SceneHistoryEntry[]>(history);
+  const updateHistory = useCallback((next: SceneHistoryEntry[]) => {
+    historyRef.current = next;
+    setHistory(next);
+  }, []);
+  const recordHistory = useCallback((label: string, overrides?: Partial<SceneSnapshot>) => {
+    const snapshot: SceneSnapshot = {
+      form: formRef.current,
+      prompt,
+      refs,
+      pose,
+      extraPoses,
+      result,
+      ...overrides,
+    };
+    const next = pushSceneHistory(historyRef.current, snapshot, label);
+    if (next !== historyRef.current) updateHistory(next);
+  }, [prompt, refs, pose, extraPoses, result, updateHistory]);
+  const handleGenerationResult = useCallback((next: SceneGenerationResult) => {
+    setResult(next);
+    recordHistory(t("historyGenerated"), { result: next });
+  }, [recordHistory, t]);
   const refsCompatible = supportsReferenceImages(targetModel);
   const outRef = useRef<HTMLTextAreaElement>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -453,6 +484,7 @@ function SceneStudioEditor({
     action: string,
     params?: Record<string, unknown>,
     expandSectionId?: string,
+    historyLabel?: string,
   ) => {
     if (inFlightRef.current) return false;
     inFlightRef.current = true;
@@ -477,7 +509,11 @@ function SceneStudioEditor({
       onPromptChange(response.prompt);
       setMeta(response.meta);
       setStages(response.stages);
-      if (response.error) jobsStore.getState().pushToast("error", response.error);
+      if (response.error) {
+        jobsStore.getState().pushToast("error", response.error);
+      } else if (action !== "refresh") {
+        recordHistory(historyLabel || t("historyScene"), { form: response.form, prompt: response.prompt });
+      }
       return true;
     } catch (error) {
       jobsStore.getState().pushToast("error", errorMessage(error, t("actionFailed")));
@@ -486,7 +522,7 @@ function SceneStudioEditor({
       inFlightRef.current = false;
       setBusy(false);
     }
-  }, [onPromptChange, t]);
+  }, [onPromptChange, recordHistory, t]);
 
   const scheduleRefresh = useCallback((immediate: boolean) => {
     if (!hasSceneRef.current) return;
@@ -593,6 +629,7 @@ function SceneStudioEditor({
         { text: prompt, stages, refs: refs.map((item) => item.path), pose, extraPoses },
       );
       applySaves(response.saves);
+      recordHistory(t("historySaved"));
       jobsStore.getState().pushToast("success", t("saved"));
     } catch (error) {
       jobsStore.getState().pushToast("error", errorMessage(error, t("saveFailed")));
@@ -615,6 +652,12 @@ function SceneStudioEditor({
     const posePair = normalizeScenePosePair(parseScenePose(item.pose), parseScenePoseList(item.extraPoses));
     onPoseChange(posePair.pose);
     onExtraPosesChange(posePair.extraPoses);
+    recordHistory(t("historyLoaded"), {
+      prompt: item.text,
+      refs: loadedRefs,
+      pose: posePair.pose,
+      extraPoses: posePair.extraPoses,
+    });
   };
 
   const deleteSave = async (saveId: string) => {
@@ -701,6 +744,7 @@ function SceneStudioEditor({
       setPreviousPrompt(prompt);
       setPrompt(response.prompt);
       onPromptChange(response.prompt);
+      recordHistory(t(mode === "variation" ? "historyVariation" : "historyEnhanced"), { prompt: response.prompt });
       jobsStore.getState().pushToast("success", t(mode === "variation" ? "variationReady" : "enhanced"));
     } catch (error) {
       const message = errorMessage(error, t("enhanceFailed"));
@@ -716,11 +760,43 @@ function SceneStudioEditor({
 
   const restorePreviousPrompt = () => {
     if (previousPrompt === null) return;
+    recordHistory(t("historyPromptRestored"), { prompt: previousPrompt });
     setPrompt(previousPrompt);
     onPromptChange(previousPrompt);
     setPreviousPrompt(null);
     setEnhanceError("");
     jobsStore.getState().pushToast("info", t("promptRestored"));
+  };
+
+  const formatHistoryTime = (at: number) => new Date(at).toLocaleString(
+    lang === "ru" ? "ru-RU" : "en-US",
+    { dateStyle: "short", timeStyle: "short" },
+  );
+
+  const removeHistoryEntry = (id: string) => {
+    updateHistory(deleteSceneHistoryEntry(historyRef.current, id));
+  };
+
+  const clearHistory = () => {
+    updateHistory(clearSceneHistory());
+    jobsStore.getState().pushToast("success", t("historyCleared"));
+  };
+
+  const restoreHistory = (item: SceneHistoryEntry) => {
+    const nextForm = { ...item.form };
+    formRef.current = nextForm;
+    setForm(nextForm);
+    setPrompt(item.prompt);
+    onPromptChange(item.prompt);
+    onRefsChange(item.refs.map((entry) => ({ ...entry })));
+    onPoseChange(item.pose);
+    onExtraPosesChange(item.extraPoses.map((entry) => ({ ...entry })));
+    setResult(item.result);
+    stateRef.current = null;
+    hasSceneRef.current = false;
+    setPreviousPrompt(null);
+    setEnhanceError("");
+    jobsStore.getState().pushToast("success", t("historyRestored"));
   };
 
   const onToolbarClick = (button: ToolbarButton) => {
@@ -738,7 +814,7 @@ function SceneStudioEditor({
     const nextForm = applySceneTemplate(formRef.current, template);
     formRef.current = nextForm;
     setForm(nextForm);
-    void runAction("new_scene").then((ok) => {
+    void runAction("new_scene", undefined, undefined, t(template.labelKey)).then((ok) => {
       if (ok) jobsStore.getState().pushToast("success", t("templateApplied"));
     });
   };
@@ -1318,7 +1394,7 @@ function SceneStudioEditor({
             defaultModelType={targetModel ? String(targetModel.model_type || "") : undefined}
             disabled={busy}
             result={result}
-            onResultChange={setResult}
+            onResultChange={handleGenerationResult}
             onUseAsReference={addResultAsReference}
           />
           <p className="dock-label" style={{ marginTop: 12 }}>{schema.texts.savedPrompts}</p>
@@ -1364,6 +1440,45 @@ function SceneStudioEditor({
                     className="btn btn-xs btn-quiet"
                     data-testid="scene-studio-save-delete"
                     onClick={() => setConfirmDelete(item)}
+                  >
+                    {t("deleteBtn")}
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+          <p className="dock-label" style={{ marginTop: 12 }}>{t("historyTitle")}</p>
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              data-testid="scene-studio-history-clear"
+              disabled={busy || history.length === 0}
+              onClick={clearHistory}
+            >
+              {t("clearHistoryBtn")}
+            </button>
+          </div>
+          <div className="recap" style={{ marginTop: 8 }} data-testid="scene-studio-history-list">
+            {history.length === 0 ? (
+              <div className="shotline">{t("historyEmpty")}</div>
+            ) : (
+              history.map((item) => (
+                <div className="shotline" key={item.id} data-testid="scene-studio-history-row">
+                  <b>{formatHistoryTime(item.at)}</b> {item.label}{" "}
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-secondary"
+                    data-testid="scene-studio-history-restore"
+                    onClick={() => restoreHistory(item)}
+                  >
+                    {t("loadBtn")}
+                  </button>{" "}
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-quiet"
+                    data-testid="scene-studio-history-delete"
+                    onClick={() => removeHistoryEntry(item.id)}
                   >
                     {t("deleteBtn")}
                   </button>

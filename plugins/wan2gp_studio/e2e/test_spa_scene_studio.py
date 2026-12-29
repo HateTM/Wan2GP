@@ -501,12 +501,27 @@ def test_scene_studio_templates(scene_server_url, scene_browser):
         page.get_by_test_id("scene-studio-template-quick").click()
         expect(page.get_by_test_id("scene-studio-field-useBj")).to_be_checked(timeout=15000)
         expect(page.get_by_test_id("scene-studio-field-useSex")).not_to_be_checked()
-        expect(page.get_by_test_id("scene-studio-prompt")).not_to_have_value("Hit New scene.", timeout=15000)
+        prompt_box = page.get_by_test_id("scene-studio-prompt")
+        expect(prompt_box).not_to_have_value("Hit New scene.", timeout=15000)
+        quick_prompt = prompt_box.input_value()
+        expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(1, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-history-row").first).to_contain_text("Быстрая сцена")
 
         page.get_by_test_id("scene-studio-template-date").click()
         expect(page.get_by_test_id("scene-studio-field-useIntro")).to_be_checked(timeout=15000)
         expect(page.get_by_test_id("scene-studio-field-useSex")).to_be_checked()
         expect(page.get_by_test_id("scene-studio-field-useBj")).not_to_be_checked()
+        expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(2, timeout=10000)
+
+        # Restore the older template snapshot, then delete and clear history.
+        page.get_by_test_id("scene-studio-history-row").nth(1).get_by_test_id("scene-studio-history-restore").click()
+        expect(prompt_box).to_have_value(quick_prompt, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-field-useBj")).to_be_checked(timeout=10000)
+        page.get_by_test_id("scene-studio-history-row").first.get_by_test_id("scene-studio-history-delete").click()
+        expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(1, timeout=10000)
+        page.get_by_test_id("scene-studio-history-clear").click()
+        expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(0, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-history-clear")).to_be_disabled()
         assert not page_errors
     finally:
         context.close()
