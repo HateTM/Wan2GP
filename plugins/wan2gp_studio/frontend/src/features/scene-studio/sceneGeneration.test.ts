@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneStrengthSetting } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneResolutionChoices, sceneStrengthSetting } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -169,6 +169,47 @@ describe("scene generation helpers", () => {
     });
     expect(withoutSupport!.payload.control_net_weight).toBeUndefined();
     expect(withoutSupport!.payload.denoising_strength).toBeUndefined();
+  });
+
+  it("extracts resolution choices and applies a valid quick resolution", () => {
+    const withChoices = detail({
+      resolution_choices: [
+        { label: "768x1280", value: "768x1280" },
+        { label: "480x832", value: "480x832" },
+        { label: "480x832", value: "480x832" },
+        { label: "bad", value: "" },
+      ],
+    });
+    expect(sceneResolutionChoices(withChoices)).toEqual(["768x1280", "480x832"]);
+    const low = buildSceneGenerationPayload({
+      detail: withChoices,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: null,
+      resolution: "480x832",
+    });
+    expect(low!.payload.resolution).toBe("480x832");
+    const invalid = buildSceneGenerationPayload({
+      detail: withChoices,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: null,
+      resolution: "2048x2048",
+    });
+    expect(invalid!.payload.resolution).toBe("768x1280");
+    const withoutChoices = detail({ resolution_choices: [] });
+    expect(sceneResolutionChoices(withoutChoices)).toEqual([]);
+    const free = buildSceneGenerationPayload({
+      detail: withoutChoices,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: null,
+      resolution: "512x512",
+    });
+    expect(free!.payload.resolution).toBe("512x512");
   });
 
   it("returns null for an empty placeholder prompt", () => {

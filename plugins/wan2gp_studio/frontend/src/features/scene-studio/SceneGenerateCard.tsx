@@ -13,6 +13,7 @@ import {
   detailAcceptsReferenceImages,
   detailSupportsScenePoses,
   modelOutputKind,
+  sceneResolutionChoices,
   sceneStrengthSetting,
   type SceneOutputKind,
 } from "./sceneGeneration";
@@ -108,6 +109,21 @@ export function SceneGenerateCard({
     const parsedDefault = Number(rawDefault);
     setControlStrength(Number.isFinite(parsedDefault) ? String(parsedDefault) : "1");
   }, [selectedModel, strengthSetting, detail]);
+  const resolutionChoices = useMemo(() => sceneResolutionChoices(detail), [detail]);
+  const [resolution, setResolution] = useState("");
+  useEffect(() => {
+    if (!detail) return;
+    const choices = sceneResolutionChoices(detail);
+    if (choices.length === 0) {
+      setResolution("");
+      return;
+    }
+    setResolution((current) => {
+      if (current && choices.includes(current)) return current;
+      const fallback = String((detail.defaults as Record<string, unknown> | undefined)?.resolution || "");
+      return choices.includes(fallback) ? fallback : choices[0];
+    });
+  }, [selectedModel, detail]);
   const hasPrompt = Boolean(normalizeScenePrompt(prompt));
   const hasRefs = refs.some((item) => item.path.trim());
   const refsAccepted = !detail || !hasRefs || detailAcceptsReferenceImages(detail);
@@ -159,6 +175,7 @@ export function SceneGenerateCard({
       pose,
       extraPoses,
       controlStrength: parsedStrength != null && Number.isFinite(parsedStrength) ? parsedStrength : null,
+      resolution: resolution || null,
     });
     if (!built) {
       jobsStore.getState().pushToast("error", t("generateNowEmptyPrompt"));
@@ -264,6 +281,26 @@ export function SceneGenerateCard({
             }}
           />
           <span className="muted scene-refs-hint">{t("generateNowStrengthHint")}</span>
+        </div>
+      )}
+      {detail && resolutionChoices.length > 1 && (
+        <div className="scene-generate-field" data-testid="scene-studio-gen-resolution">
+          <label className="cap" htmlFor="scene-gen-resolution">{t("generateNowResolution")}</label>
+          <select
+            id="scene-gen-resolution"
+            data-testid="scene-studio-gen-resolution-select"
+            value={resolution}
+            disabled={starting || disabled}
+            onChange={(event) => {
+              setResolution(event.target.value);
+              setError("");
+            }}
+          >
+            {resolutionChoices.map((choice) => (
+              <option key={choice} value={choice}>{choice}</option>
+            ))}
+          </select>
+          <span className="muted scene-refs-hint">{t("generateNowResolutionHint")}</span>
         </div>
       )}
       {detail && !refsAccepted && (

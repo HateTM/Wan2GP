@@ -60,6 +60,19 @@ export function detailSupportsScenePoses(
   return active.every((pose) => detailSupportsScenePose(detail, pose));
 }
 
+export function sceneResolutionChoices(detail: ModelDetailResponse | null | undefined): string[] {
+  if (!detail || !Array.isArray(detail.resolution_choices)) return [];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const choice of detail.resolution_choices) {
+    const value = typeof choice?.value === "string" ? choice.value.trim() : "";
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+}
+
 export type SceneStrengthSetting = "control_net_weight" | "denoising_strength";
 
 export function sceneStrengthSetting(detail: ModelDetailResponse | null | undefined): SceneStrengthSetting | null {
@@ -86,6 +99,7 @@ export function buildSceneGenerationPayload(args: {
   pose: ScenePoseState | null;
   extraPoses?: ScenePoseState[];
   controlStrength?: number | null;
+  resolution?: string | null;
 }): SceneGenerationPayloadResult | null {
   const prompt = normalizeScenePrompt(args.prompt);
   if (!prompt || !args.modelType) return null;
@@ -118,6 +132,11 @@ export function buildSceneGenerationPayload(args: {
   const controlStrength = Number(args.controlStrength);
   if (strengthSetting && args.controlStrength != null && Number.isFinite(controlStrength)) {
     settings = { ...settings, [strengthSetting]: controlStrength };
+  }
+  const resolution = typeof args.resolution === "string" ? args.resolution.trim() : "";
+  const resolutionChoices = sceneResolutionChoices(args.detail);
+  if (resolution && (resolutionChoices.length === 0 || resolutionChoices.includes(resolution))) {
+    settings = { ...settings, resolution };
   }
 
   return {
