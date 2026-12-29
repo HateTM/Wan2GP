@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneStrengthSetting } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -87,6 +87,31 @@ describe("scene generation helpers", () => {
     expect(result!.payload.studio_pose_camera).toEqual(poseState().record);
   });
 
+  it("appends extra pose maps to references in order", () => {
+    const extra = poseState({
+      path: "/assets/pose-2.png",
+      mediaId: "m2",
+      name: "pose-2.png",
+      record: { ...poseState().record, rendered: { mediaId: "m2", path: "/assets/pose-2.png", at: 2 } },
+    });
+    const result = buildSceneGenerationPayload({
+      detail: detail(),
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [{ path: "/assets/ref-a.png", name: "a.png" }],
+      pose: poseState(),
+      extraPoses: [extra],
+    });
+    expect(result).not.toBeNull();
+    expect(result!.droppedPose).toBe(false);
+    expect(result!.payload.image_refs).toEqual([
+      "/assets/ref-a.png",
+      "/assets/pose.png",
+      "/assets/pose-2.png",
+    ]);
+    expect(result!.payload.studio_pose_camera).toEqual(poseState().record);
+  });
+
   it("drops refs and pose when the target model cannot accept them", () => {
     const noRefDetail = detail({
       metadata: { model_type: "img", media_inputs: { image: { start: true } } },
@@ -107,6 +132,45 @@ describe("scene generation helpers", () => {
     expect(result!.payload.studio_pose_camera).toBeUndefined();
   });
 
+  it("applies the model's control or denoise strength when requested", () => {
+    const controlDetail = detail({ defaults: { prompt: "", resolution: "768x1280", control_net_weight: 1 } });
+    expect(sceneStrengthSetting(controlDetail)).toBe("control_net_weight");
+    const withControl = buildSceneGenerationPayload({
+      detail: controlDetail,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: poseState(),
+      controlStrength: 0.65,
+    });
+    expect(withControl!.payload.control_net_weight).toBe(0.65);
+
+    const denoiseDetail = detail({ defaults: { prompt: "", resolution: "768x1280", denoising_strength: 0.85 } });
+    expect(sceneStrengthSetting(denoiseDetail)).toBe("denoising_strength");
+    const withDenoise = buildSceneGenerationPayload({
+      detail: denoiseDetail,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: poseState(),
+      controlStrength: 0.8,
+    });
+    expect(withDenoise!.payload.denoising_strength).toBe(0.8);
+
+    const plainDetail = detail();
+    expect(sceneStrengthSetting(plainDetail)).toBeNull();
+    const withoutSupport = buildSceneGenerationPayload({
+      detail: plainDetail,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: poseState(),
+      controlStrength: 0.5,
+    });
+    expect(withoutSupport!.payload.control_net_weight).toBeUndefined();
+    expect(withoutSupport!.payload.denoising_strength).toBeUndefined();
+  });
+
   it("returns null for an empty placeholder prompt", () => {
     expect(buildSceneGenerationPayload({
       detail: detail(),
@@ -124,5 +188,13 @@ describe("scene generation helpers", () => {
     expect(context).toContain("camera position [0.00, 1.00, 3.00]");
     expect(context).toContain("target [0.00, 1.00, 0.00]");
     expect(context).toContain("fov 40.0 degrees");
+  });
+
+  it("describes multiple pose maps for prompt enhancement", () => {
+    const extra = poseState({ path: "/assets/pose-2.png", mediaId: "m2" });
+    const context = poseEnhanceContext([poseState(), extra]);
+    expect(context).toContain("2 3D Pose & Camera control maps");
+    expect(context).toContain("1) pose map with camera position [0.00, 1.00, 3.00]");
+    expect(context).toContain("2) pose map with camera position [0.00, 1.00, 3.00]");
   });
 });

@@ -201,10 +201,20 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         expect(item).to_contain_text("pose")
         expect(item).to_contain_text("image_refs")
 
-        # Scene draft restores the pose map after a reload.
+        # Add a second pose map and verify both survive a reload.
+        page.get_by_test_id("scene-studio-pose-add").click()
+        expect(modal).to_be_visible(timeout=20000)
+        expect(page.locator('[data-testid="pose-viewport"] canvas')).to_have_count(1)
+        page.locator('[data-map-kind="pose"]').click()
+        page.locator('[data-pose-preset="kneel"]').click()
+        page.get_by_test_id("pose-apply").click()
+        expect(modal).to_be_hidden(timeout=30000)
+        expect(page.get_by_test_id("scene-studio-pose-extra-item")).to_have_count(1, timeout=10000)
+
         page.reload()
         expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("scene-studio-pose-item")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-pose-extra-item")).to_be_visible(timeout=15000)
 
         page.get_by_test_id("scene-studio-send").click()
         expect(page).to_have_url(f"{scene_server_url}/cockpit/#/generate", timeout=10000)
@@ -217,8 +227,10 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         assert pose_cam["mapKind"] == "pose" and pose_cam["palette"] == "openpose-coco"
         assert pose_cam["joints"]["shoulderL"]["z"] != 0 or pose_cam["joints"]["elbowL"]["x"] != 0
         refs = settings.get("image_refs")
-        assert isinstance(refs, list) and refs and refs[-1].endswith(".png")
-        assert Path(refs[-1]).exists()
+        assert isinstance(refs, list) and len(refs) >= 2
+        assert refs[-1].endswith(".png") and refs[-2].endswith(".png")
+        assert refs[-1] != refs[-2]
+        assert Path(refs[-1]).exists() and Path(refs[-2]).exists()
         assert not page_errors
     finally:
         context.close()

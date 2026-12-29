@@ -344,9 +344,43 @@ def test_saves_pose_validation_and_persistence(tmp_path):
     )
     assert missing_path.status_code == 400
 
+    extra_pose = {
+        **pose,
+        "path": "images/pose-map-2.png",
+        "name": "pose-map-2.png",
+        "record": {
+            **pose["record"],
+            "rendered": {"mediaId": "media-2", "path": "images/pose-map-2.png", "at": 2},
+        },
+    }
+    saved_extra = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Scene with extra poses", "pose": pose, "extraPoses": [extra_pose]},
+    )
+    assert saved_extra.status_code == 200
+    assert saved_extra.json()["item"]["extraPoses"][0]["path"] == "images/pose-map-2.png"
+    listed_extra = client.get("/cockpit/api/scene-studio/saves").json()["saves"]
+    assert listed_extra[0]["extraPoses"][0]["record"]["version"] == 1
+
+    too_many_poses = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={
+            "text": "Too many poses",
+            "extraPoses": [{**extra_pose, "path": f"images/pose-{index}.png"} for index in range(4)],
+        },
+    )
+    assert too_many_poses.status_code == 400
+    assert "3" in too_many_poses.json()["detail"]
+    bad_extras = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Bad extras", "extraPoses": "images/p.png"},
+    )
+    assert bad_extras.status_code == 400
+
     state_file = tmp_path / "workspaces" / "studio" / "scene_studio_saves.json"
     stored = json.loads(state_file.read_text(encoding="utf-8"))
     assert any(entry.get("pose", {}).get("path") == "images/pose-map.png" for entry in stored)
+    assert any(entry.get("extraPoses", [{}])[0].get("path") == "images/pose-map-2.png" for entry in stored)
 
 
 class _FakeEnhanceSession:

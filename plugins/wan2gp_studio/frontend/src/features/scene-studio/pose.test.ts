@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PoseTarget } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { parseScenePose, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
+import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
 
 function record(overrides: Partial<StudioPoseCameraRecord> = {}): StudioPoseCameraRecord {
   return {
@@ -60,6 +60,35 @@ describe("scene pose state", () => {
       name: "pose.png",
     });
     expect(scenePoseFromSettings("m", {}, { id: null, name: "", path: "x.png" })).toBeNull();
+  });
+
+  it("parses extra poses with deduplication and the configured cap", () => {
+    const entries = [
+      { record: record(), path: "images/a.png" },
+      { record: record(), path: "images/a.png" },
+      { record: record(), path: "images/b.png" },
+      { record: record(), path: "images/c.png" },
+      { record: record(), path: "images/d.png" },
+      { record: record(), path: "images/e.png" },
+    ];
+    const list = parseScenePoseList(entries);
+    expect(list.map((pose) => pose.path)).toEqual(["images/a.png", "images/b.png", "images/c.png"]);
+    expect(list).toHaveLength(MAX_EXTRA_POSES);
+    expect(parseScenePoseList("nope")).toEqual([]);
+  });
+
+  it("normalizes a primary pose and extra poses into one ordered list", () => {
+    const primary = parseScenePose({ record: record(), path: "images/a.png" })!;
+    const duplicate = parseScenePose({ record: record(), path: "images/a.png" })!;
+    const extra = parseScenePose({ record: record(), path: "images/b.png" })!;
+    expect(normalizeScenePosePair(primary, [duplicate, extra])).toEqual({
+      pose: primary,
+      extraPoses: [extra],
+    });
+    expect(normalizeScenePosePair(null, [extra])).toEqual({
+      pose: extra,
+      extraPoses: [],
+    });
   });
 
   it("prefers control-image targets before start and reference slots", () => {

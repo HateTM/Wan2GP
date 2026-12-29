@@ -4,6 +4,8 @@ import type { ScenePoseState } from "./types";
 
 const TARGET_PRIORITY = ["image_guide", "image_start", "image_refs"];
 
+export const MAX_EXTRA_POSES = 3;
+
 export function preferredPoseTargetKey(targets: PoseTarget[]): string | undefined {
   for (const key of TARGET_PRIORITY) {
     const found = targets.find((target) => target.target_key === key);
@@ -33,6 +35,35 @@ export function parseScenePose(value: unknown): ScenePoseState | null {
     name: raw.name != null ? String(raw.name) : undefined,
     record: typedRecord,
   };
+}
+
+export function parseScenePoseList(value: unknown): ScenePoseState[] {
+  if (!Array.isArray(value)) return [];
+  const result: ScenePoseState[] = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    const pose = parseScenePose(entry);
+    if (!pose || seen.has(pose.path)) continue;
+    seen.add(pose.path);
+    result.push(pose);
+    if (result.length >= MAX_EXTRA_POSES) break;
+  }
+  return result;
+}
+
+export function normalizeScenePosePair(
+  pose: ScenePoseState | null | undefined,
+  extraPoses: ScenePoseState[] | null | undefined,
+): { pose: ScenePoseState | null; extraPoses: ScenePoseState[] } {
+  const combined: ScenePoseState[] = [];
+  const seen = new Set<string>();
+  for (const entry of [pose ?? null, ...(extraPoses ?? [])]) {
+    if (!entry || !entry.path || seen.has(entry.path)) continue;
+    seen.add(entry.path);
+    combined.push(entry);
+  }
+  if (combined.length === 0) return { pose: null, extraPoses: [] };
+  return { pose: combined[0], extraPoses: combined.slice(1, 1 + MAX_EXTRA_POSES) };
 }
 
 export function scenePoseFromSettings(

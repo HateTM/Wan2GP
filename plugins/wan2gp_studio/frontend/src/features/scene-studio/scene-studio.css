@@ -654,7 +654,8 @@
   gap: 4px;
 }
 
-.scene-generate-field select {
+.scene-generate-field select,
+.scene-generate-field input {
   width: 100%;
   min-height: 30px;
   padding: 4px 8px;

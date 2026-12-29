@@ -23,6 +23,7 @@ MAX_REFS = 9
 MAX_REF_PATH_CHARS = 4096
 MAX_POSE_JSON_CHARS = 100_000
 MAX_POSE_NAME_CHARS = 256
+MAX_EXTRA_POSES = 3
 QUICK_KINDS = ("intro", "tease", "hj", "bj", "breast", "sex", "cum")
 _ACTIONS = {
     "new_scene",
@@ -544,6 +545,26 @@ def _coerce_pose(raw: Any) -> dict[str, Any] | None:
     }
 
 
+def _coerce_extra_poses(raw: Any) -> list[dict[str, Any]]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError("Поле extraPoses должно быть массивом.")
+    if len(raw) > MAX_EXTRA_POSES:
+        raise ValueError(f"Можно сохранить не более {MAX_EXTRA_POSES} дополнительных поз.")
+    result: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
+    for entry in raw:
+        pose = _coerce_pose(entry)
+        if pose is None:
+            continue
+        if pose["path"] in seen_paths:
+            continue
+        seen_paths.add(pose["path"])
+        result.append(pose)
+    return result
+
+
 def _saves_path(rt: Any) -> Path:
     return Path(rt.history.state_dir()) / "scene_studio_saves.json"
 
@@ -574,6 +595,10 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
             pose = _coerce_pose(entry.get("pose"))
         except ValueError:
             pose = None
+        try:
+            extra_poses = _coerce_extra_poses(entry.get("extraPoses"))
+        except ValueError:
+            extra_poses = []
         item = {
             "id": item_id,
             "at": str(entry.get("at") or ""),
@@ -583,6 +608,8 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
         }
         if pose is not None:
             item["pose"] = pose
+        if extra_poses:
+            item["extraPoses"] = extra_poses
         items.append(item)
     return items[:MAX_SAVES]
 
@@ -613,6 +640,7 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
     label = payload.get("label")
     refs = _coerce_refs(payload.get("refs"))
     pose = _coerce_pose(payload.get("pose"))
+    extra_poses = _coerce_extra_poses(payload.get("extraPoses"))
     if not isinstance(label, str) or not label.strip():
         stages = payload.get("stages")
         stage_text = "+".join(str(part) for part in stages) if isinstance(stages, (list, tuple)) and stages else "сцена"
@@ -634,6 +662,8 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
         }
         if pose is not None:
             item["pose"] = pose
+        if extra_poses:
+            item["extraPoses"] = extra_poses
         items.insert(0, item)
         items = items[:MAX_SAVES]
         _write_saves(path, items)

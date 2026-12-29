@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ModelMetadataRecord } from "../../api/types";
-import { applyScenePoseToGenerateSettings, isH3Ref2vaArchitecture, normalizeScenePrompt, pickH3Ref2vaModel } from "./handoff";
+import { applyScenePoseToGenerateSettings, applyScenePosesToGenerateSettings, isH3Ref2vaArchitecture, normalizeScenePrompt, pickH3Ref2vaModel } from "./handoff";
 
 const available = { available: true, status: "available" };
 const missing = { available: false, status: "missing" };
@@ -131,5 +131,59 @@ describe("applyScenePoseToGenerateSettings", () => {
     const settings = { prompt: "p" };
     const result = applyScenePoseToGenerateSettings(settings, [], null);
     expect(result).toEqual({ settings, applied: false, dropped: false });
+  });
+
+  it("appends multiple reference pose maps and keeps the first as studio_pose_camera", () => {
+    const targets = [{
+      target_key: "image_refs",
+      applyMode: "image_refs",
+      video_prompt_type_patch: "I",
+      video_prompt_type_add: "I",
+      map_kinds: ["pose"],
+      label: "References",
+      note: "",
+    }];
+    const second = {
+      ...pose,
+      path: "images/pose-2.png",
+      mediaId: "media-2",
+      name: "pose-2.png",
+      record: { version: 1, targetKey: "image_refs" } as never,
+    };
+    const result = applyScenePosesToGenerateSettings(
+      { image_refs: ["images/ref.png"], prompt: "p" },
+      targets,
+      [pose, second],
+    );
+    expect(result.applied).toBe(true);
+    expect(result.dropped).toBe(false);
+    expect(result.appliedCount).toBe(2);
+    expect(result.droppedCount).toBe(0);
+    expect(result.settings.image_refs).toEqual(["images/ref.png", "images/pose.png", "images/pose-2.png"]);
+    expect(result.settings.studio_pose_camera).toEqual(pose.record);
+  });
+
+  it("keeps only one map for a single control slot and reports the extra as dropped", () => {
+    const targets = [{
+      target_key: "image_guide",
+      applyMode: "image_guide",
+      video_prompt_type_patch: "V",
+      video_prompt_type_set: true,
+      map_kinds: ["pose"],
+      label: "Control",
+      note: "",
+    }];
+    const second = { ...pose, path: "images/pose-2.png", targetKey: "image_guide", applyMode: "image_guide" };
+    const result = applyScenePosesToGenerateSettings(
+      { video_prompt_type: "P" },
+      targets,
+      [{ ...pose, targetKey: "image_guide", applyMode: "image_guide" }, second],
+    );
+    expect(result.applied).toBe(true);
+    expect(result.dropped).toBe(true);
+    expect(result.appliedCount).toBe(1);
+    expect(result.droppedCount).toBe(1);
+    expect(result.settings.image_guide).toBe("images/pose.png");
+    expect(result.settings.video_prompt_type).toBe("V");
   });
 });

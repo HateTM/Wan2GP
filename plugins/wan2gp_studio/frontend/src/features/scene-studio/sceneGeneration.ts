@@ -3,7 +3,8 @@ import { cloneValue } from "../parameters/schemaAdapter";
 import { prepareJobSettings } from "../parameters/parameterState";
 import { setSlotPaths } from "../parameters/mediaRoles";
 import { getPoseTargets } from "../pose-camera/availableTargets";
-import { applyScenePoseToGenerateSettings, normalizeScenePrompt } from "./handoff";
+import { applyScenePosesToGenerateSettings, normalizeScenePrompt } from "./handoff";
+import { normalizeScenePosePair } from "./pose";
 import type { ScenePoseState, SceneReference } from "./types";
 
 export type SceneOutputKind = "image" | "video";
@@ -50,6 +51,27 @@ export function detailSupportsScenePose(
     || targets.some((target) => target.applyMode === pose.applyMode);
 }
 
+export function detailSupportsScenePoses(
+  detail: ModelDetailResponse | null | undefined,
+  poses: Array<ScenePoseState | null | undefined>,
+): boolean {
+  const active = poses.filter((pose): pose is ScenePoseState => Boolean(pose && pose.path));
+  if (active.length === 0) return true;
+  return active.every((pose) => detailSupportsScenePose(detail, pose));
+}
+
+export type SceneStrengthSetting = "control_net_weight" | "denoising_strength";
+
+export function sceneStrengthSetting(detail: ModelDetailResponse | null | undefined): SceneStrengthSetting | null {
+  if (!detail) return null;
+  const defaults = detail.defaults && typeof detail.defaults === "object" ? detail.defaults : {};
+  for (const key of ["control_net_weight", "denoising_strength"] as const) {
+    if (!Object.prototype.hasOwnProperty.call(defaults, key)) continue;
+    if (Number.isFinite(Number((defaults as Record<string, unknown>)[key]))) return key;
+  }
+  return null;
+}
+
 export interface SceneGenerationPayloadResult {
   payload: Record<string, unknown>;
   droppedRefs: boolean;
@@ -62,6 +84,8 @@ export function buildSceneGenerationPayload(args: {
   prompt: string;
   refs: SceneReference[];
   pose: ScenePoseState | null;
+  extraPoses?: ScenePoseState[];
+  controlStrength?: number | null;
 }): SceneGenerationPayloadResult | null {
   const prompt = normalizeScenePrompt(args.prompt);
   if (!prompt || !args.modelType) return null;
@@ -83,10 +107,17 @@ export function buildSceneGenerationPayload(args: {
   }
 
   let droppedPose = false;
-  if (args.pose && args.pose.path) {
-    const applied = applyScenePoseToGenerateSettings(settings, getPoseTargets(args.detail), args.pose);
-    if (applied.applied) settings = applied.settings;
-    else droppedPose = true;
+  const normalized = normalizeScenePosePair(args.pose, args.extraPoses);
+  const poses = normalized.pose ? [normalized.pose, ...normalized.extraPoses] : [];
+  if (poses.length > 0) {
+    const applied = applyScenePosesToGenerateSettings(settings, getPoseTargets(args.detail), poses);
+    if (applied.appliedCount > 0) settings = applied.settings;
+    droppedPose = applied.droppedCount > 0 || applied.appliedCount === 0;
+  }
+  const strengthSetting = sceneStrengthSetting(args.detail);
+  const controlStrength = Number(args.controlStrength);
+  if (strengthSetting && args.controlStrength != null && Number.isFinite(controlStrength)) {
+    settings = { ...settings, [strengthSetting]: controlStrength };
   }
 
   return {
@@ -102,12 +133,30 @@ function cameraVector(value: unknown): string {
   return `[${items.map((item) => (Number.isFinite(Number(item)) ? Number(item).toFixed(2) : "0.00")).join(", ")}]`;
 }
 
-export function poseEnhanceContext(pose: ScenePoseState | null | undefined): string {
-  if (!pose || !pose.path || !pose.record || !pose.record.camera) return "";
+function singlePoseEnhanceContext(pose: ScenePoseState): string {
+  if (!pose.path || !pose.record || !pose.record.camera) return "";
   const { position, target, fov } = pose.record.camera;
   const mapKind = pose.mapKind || pose.record.mapKind || "pose";
   const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
   return (`The scene uses a ${mapKind} control map from 3D Pose & Camera `
     + `(camera position ${cameraVector(position)}, target ${cameraVector(target)}, fov ${cleanFov} degrees). `
     + "Preserve the body pose, silhouette and camera framing implied by this control map.").replace(/\s+/g, " ").trim();
+}
+
+export function poseEnhanceContext(
+  input: ScenePoseState | ScenePoseState[] | null | undefined,
+): string {
+  const poses = (Array.isArray(input) ? input : input ? [input] : [])
+    .filter((pose) => Boolean(pose && pose.path && pose.record && pose.record.camera));
+  if (poses.length === 0) return "";
+  if (poses.length === 1) return singlePoseEnhanceContext(poses[0]);
+  const details = poses.map((pose, index) => {
+    const { position, target, fov } = pose.record.camera!;
+    const mapKind = pose.mapKind || pose.record.mapKind || "pose";
+    const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+    return `${index + 1}) ${mapKind} map with camera position ${cameraVector(position)}, `
+      + `target ${cameraVector(target)}, fov ${cleanFov} degrees`;
+  }).join("; ");
+  return (`The scene uses ${poses.length} 3D Pose & Camera control maps (${details}). `
+    + "Preserve the body poses, silhouettes and camera framing implied by these control maps.").replace(/\s+/g, " ").trim();
 }

@@ -14,6 +14,7 @@ export interface SceneHandoff {
   imageRefs: string[];
   droppedRefs?: boolean;
   pose?: ScenePoseState | null;
+  poses?: ScenePoseState[];
 }
 
 export interface GenerateDraft {

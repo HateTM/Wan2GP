@@ -22,7 +22,7 @@ import { MediaSlotsCard } from "./MediaSlotsCard";
 import { JsonEditor } from "./JsonEditor";
 import { PreviewPanel } from "./PreviewPanel";
 import { promptLimitForDetail } from "./modelUtils";
-import { applyScenePoseToGenerateSettings, isH3Ref2vaArchitecture } from "../scene-studio/handoff";
+import { applyScenePosesToGenerateSettings, isH3Ref2vaArchitecture } from "../scene-studio/handoff";
 import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
 import { JobMiniCard } from "../queue/JobMonitor";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -209,26 +209,33 @@ export function GenerateView() {
     jobsStore.getState().pushToast("info", `Attached ${formatCount(pendingAttachments.length, "file")} to media slots`);
   }, [pendingAttachments, readyModel, selectedModel, updateSettings]);
 
-  // Consume Scene Studio prompt, ordered reference images and pose map atomically.
+  // Consume Scene Studio prompt, ordered reference images and pose maps atomically.
   useEffect(() => {
     if (!pendingSceneHandoff || readyModel !== selectedModel || !selectedModel) return;
     generateUiStore.getState().clearSceneHandoff();
-    const handoffPose = pendingSceneHandoff.pose ?? null;
+    const rawPoses = pendingSceneHandoff.poses?.length
+      ? pendingSceneHandoff.poses
+      : pendingSceneHandoff.pose
+        ? [pendingSceneHandoff.pose]
+        : [];
     const targets = detail ? getPoseTargets(detail) : [];
-    const poseTargetMatches = Boolean(
-      handoffPose
-      && handoffPose.path
-      && (!handoffPose.modelType || handoffPose.modelType === selectedModel)
-      && (targets.some((target) => target.target_key === handoffPose.targetKey)
-        || targets.some((target) => target.applyMode === handoffPose.applyMode)),
+    const matchesTarget = (pose: (typeof rawPoses)[number]) => Boolean(
+      pose
+      && pose.path
+      && (!pose.modelType || pose.modelType === selectedModel)
+      && (targets.some((target) => target.target_key === pose.targetKey)
+        || targets.some((target) => target.applyMode === pose.applyMode)),
     );
+    const handoffPoses = rawPoses.filter(matchesTarget);
+    const matchedCount = handoffPoses.length;
+    const droppedPoseCount = rawPoses.length - matchedCount;
     updateSettings((prev) => {
       let next: Record<string, unknown> = { ...prev, prompt: pendingSceneHandoff.prompt };
       if (pendingSceneHandoff.imageRefs.length > 0) {
         next = setSlotPaths(next, "image_refs", pendingSceneHandoff.imageRefs);
       }
-      if (poseTargetMatches) {
-        next = applyScenePoseToGenerateSettings(next, targets, handoffPose).settings;
+      if (matchedCount > 0) {
+        next = applyScenePosesToGenerateSettings(next, targets, handoffPoses).settings;
       }
       return next;
     });
@@ -243,12 +250,20 @@ export function GenerateView() {
         "Reference images were not transferred: the target model does not accept reference images.",
       );
     }
-    if (poseTargetMatches) {
-      jobsStore.getState().pushToast("info", "Pose control map applied from Scene Studio");
-    } else if (handoffPose) {
+    if (matchedCount > 0) {
       jobsStore.getState().pushToast(
         "info",
-        "Pose control map was not transferred: the target model does not support this pose target.",
+        matchedCount > 1
+          ? `${formatCount(matchedCount, "pose control map")} applied from Scene Studio`
+          : "Pose control map applied from Scene Studio",
+      );
+    }
+    if (droppedPoseCount > 0) {
+      jobsStore.getState().pushToast(
+        "info",
+        droppedPoseCount === 1
+          ? "A pose control map was not transferred: the target model does not support this pose target."
+          : `${formatCount(droppedPoseCount, "pose control map")} were not transferred: the target model does not support these pose targets.`,
       );
     }
   }, [pendingSceneHandoff, readyModel, selectedModel, detail, updateSettings]);

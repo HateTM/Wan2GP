@@ -6,12 +6,14 @@ import type { ModelMetadataRecord } from "../../api/types";
 import { formatApiError } from "../../utils/format";
 import { jobSubscriptions, jobsStore, useJobsStore } from "../queue/jobsManager";
 import { normalizeScenePrompt } from "./handoff";
+import { normalizeScenePosePair } from "./pose";
 import { sceneText, type SceneLang } from "./sceneI18n";
 import {
   buildSceneGenerationPayload,
   detailAcceptsReferenceImages,
-  detailSupportsScenePose,
+  detailSupportsScenePoses,
   modelOutputKind,
+  sceneStrengthSetting,
   type SceneOutputKind,
 } from "./sceneGeneration";
 import type { SceneGenerationResult, ScenePoseState, SceneReference } from "./types";
@@ -22,6 +24,7 @@ interface SceneGenerateCardProps {
   prompt: string;
   refs: SceneReference[];
   pose: ScenePoseState | null;
+  extraPoses?: ScenePoseState[];
   defaultModelType?: string;
   disabled?: boolean;
   result?: SceneGenerationResult | null;
@@ -35,6 +38,7 @@ export function SceneGenerateCard({
   prompt,
   refs,
   pose,
+  extraPoses = [],
   defaultModelType,
   disabled = false,
   result = null,
@@ -92,10 +96,22 @@ export function SceneGenerateCard({
   const selectedModelInfo = kindModels.find((model) => String(model.model_type || "") === selectedModel) ?? null;
   const selectedModelName = String(selectedModelInfo?.name || selectedModel || "");
 
+  const poses = useMemo(() => {
+    const normalized = normalizeScenePosePair(pose, extraPoses);
+    return normalized.pose ? [normalized.pose, ...normalized.extraPoses] : [];
+  }, [pose, extraPoses]);
+  const strengthSetting = sceneStrengthSetting(detail);
+  const [controlStrength, setControlStrength] = useState("");
+  useEffect(() => {
+    if (!detail || !strengthSetting) return;
+    const rawDefault = (detail.defaults as Record<string, unknown> | undefined)?.[strengthSetting];
+    const parsedDefault = Number(rawDefault);
+    setControlStrength(Number.isFinite(parsedDefault) ? String(parsedDefault) : "1");
+  }, [selectedModel, strengthSetting, detail]);
   const hasPrompt = Boolean(normalizeScenePrompt(prompt));
   const hasRefs = refs.some((item) => item.path.trim());
   const refsAccepted = !detail || !hasRefs || detailAcceptsReferenceImages(detail);
-  const poseSupported = !detail || detailSupportsScenePose(detail, pose);
+  const poseSupported = !detail || detailSupportsScenePoses(detail, poses);
   const canRun = Boolean(
     hasPrompt
     && selectedModel
@@ -132,7 +148,18 @@ export function SceneGenerateCard({
       return;
     }
     if (!detail || !selectedModel) return;
-    const built = buildSceneGenerationPayload({ detail, modelType: selectedModel, prompt, refs, pose });
+    const parsedStrength = strengthSetting && controlStrength.trim() !== ""
+      ? Number(controlStrength)
+      : null;
+    const built = buildSceneGenerationPayload({
+      detail,
+      modelType: selectedModel,
+      prompt,
+      refs,
+      pose,
+      extraPoses,
+      controlStrength: parsedStrength != null && Number.isFinite(parsedStrength) ? parsedStrength : null,
+    });
     if (!built) {
       jobsStore.getState().pushToast("error", t("generateNowEmptyPrompt"));
       return;
@@ -218,6 +245,26 @@ export function SceneGenerateCard({
         <p className="error-text" role="alert" data-testid="scene-studio-gen-detail-error">
           {formatApiError(detailQuery.error, t("generateNowFailed"))}
         </p>
+      )}
+      {detail && strengthSetting && poses.length > 0 && (
+        <div className="scene-generate-field" data-testid="scene-studio-gen-strength">
+          <label className="cap" htmlFor="scene-gen-strength">{t("generateNowStrength")}</label>
+          <input
+            id="scene-gen-strength"
+            type="number"
+            min={0}
+            max={strengthSetting === "control_net_weight" ? 2 : 1}
+            step={0.05}
+            value={controlStrength}
+            data-testid="scene-studio-gen-strength-input"
+            disabled={starting || disabled}
+            onChange={(event) => {
+              setControlStrength(event.target.value);
+              setError("");
+            }}
+          />
+          <span className="muted scene-refs-hint">{t("generateNowStrengthHint")}</span>
+        </div>
       )}
       {detail && !refsAccepted && (
         <p className="muted scene-refs-warning" data-testid="scene-studio-gen-refs-warning">
