@@ -567,7 +567,8 @@
 
 /* References */
 .scene-refs-card,
-.scene-pose-card {
+.scene-pose-card,
+.scene-generate-card {
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -638,6 +639,35 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+}
+
+.scene-generate-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scene-generate-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.scene-generate-field select {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.scene-generate-status {
+  margin: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .scene-ref-upload {

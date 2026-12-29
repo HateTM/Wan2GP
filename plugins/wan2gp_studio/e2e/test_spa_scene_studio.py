@@ -393,3 +393,55 @@ def test_scene_studio_enhancer_disabled_state(scene_server_url, scene_browser):
         assert not page_errors
     finally:
         context.close()
+
+def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
+    import json
+
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    submitted: list[dict] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    def on_request(request):
+        if request.method == "POST" and request.url.endswith("/api/jobs"):
+            try:
+                submitted.append(json.loads(request.post_data or "{}"))
+            except ValueError:
+                pass
+
+    page.on("request", on_request)
+    page.add_init_script("localStorage.clear()")
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.get_by_test_id("scene-studio-action-go").click()
+        expect(page.get_by_test_id("scene-studio-prompt")).not_to_have_value("Hit New scene.", timeout=15000)
+
+        panel = page.get_by_test_id("scene-studio-generate")
+        expect(panel).to_be_visible(timeout=10000)
+        model_select = page.get_by_test_id("scene-studio-gen-model")
+        expect(model_select).to_have_value(MODEL_H3, timeout=15000)
+        expect(page.get_by_test_id("scene-studio-gen-media")).to_have_attribute("href", "#/gallery")
+
+        page.get_by_test_id("scene-studio-gen-kind-image").click()
+        expect(model_select).not_to_have_value(MODEL_H3, timeout=10000)
+        expect(model_select.locator("option")).to_have_count(1)
+
+        page.get_by_test_id("scene-studio-gen-kind-video").click()
+        expect(model_select).to_have_value(MODEL_H3, timeout=10000)
+        run_button = page.get_by_test_id("scene-studio-generate-run")
+        expect(run_button).to_be_enabled(timeout=15000)
+        run_button.click()
+        status = page.get_by_test_id("scene-studio-gen-status")
+        expect(status).to_be_visible(timeout=10000)
+        expect(status).to_have_attribute("data-job-status", "completed", timeout=20000)
+
+        assert submitted
+        payload = submitted[-1].get("settings", {})
+        assert payload["model_type"] == MODEL_H3
+        assert "subject_definitions:" in payload["prompt"]
+        assert not page_errors
+    finally:
+        context.close()
+

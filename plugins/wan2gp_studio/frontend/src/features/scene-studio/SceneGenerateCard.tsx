@@ -1,0 +1,245 @@
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getModelDetail } from "../../api/models";
+import { submitJob } from "../../api/jobs";
+import type { ModelMetadataRecord } from "../../api/types";
+import { formatApiError } from "../../utils/format";
+import { jobSubscriptions, jobsStore, useJobsStore } from "../queue/jobsManager";
+import { normalizeScenePrompt } from "./handoff";
+import { sceneText, type SceneLang } from "./sceneI18n";
+import {
+  buildSceneGenerationPayload,
+  detailAcceptsReferenceImages,
+  detailSupportsScenePose,
+  modelOutputKind,
+  type SceneOutputKind,
+} from "./sceneGeneration";
+import type { ScenePoseState, SceneReference } from "./types";
+
+interface SceneGenerateCardProps {
+  lang: SceneLang;
+  models: ModelMetadataRecord[];
+  prompt: string;
+  refs: SceneReference[];
+  pose: ScenePoseState | null;
+  defaultModelType?: string;
+  disabled?: boolean;
+}
+
+export function SceneGenerateCard({
+  lang,
+  models,
+  prompt,
+  refs,
+  pose,
+  defaultModelType,
+  disabled = false,
+}: SceneGenerateCardProps) {
+  const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
+  const [kind, setKind] = useState<SceneOutputKind>("video");
+  const [kindTouched, setKindTouched] = useState(false);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+  const [lastJobId, setLastJobId] = useState<string | null>(null);
+
+  const kindModels = useMemo(
+    () => models.filter((model) => {
+      const modelType = String(model.model_type || "");
+      return Boolean(modelType) && modelOutputKind(model) === kind;
+    }),
+    [models, kind],
+  );
+
+  useEffect(() => {
+    if (kindTouched || models.length === 0) return;
+    const preferred = defaultModelType
+      ? models.find((model) => String(model.model_type || "") === defaultModelType)
+      : undefined;
+    const preferredKind = preferred ? modelOutputKind(preferred) : "other";
+    if (preferredKind === "image" || preferredKind === "video") {
+      setKind(preferredKind);
+      return;
+    }
+    const hasVideo = models.some((model) => modelOutputKind(model) === "video");
+    const hasImage = models.some((model) => modelOutputKind(model) === "image");
+    if (!hasVideo && hasImage) setKind("image");
+  }, [models, defaultModelType, kindTouched]);
+
+  useEffect(() => {
+    if (kindModels.some((model) => String(model.model_type || "") === selectedModel)) return;
+    const preferred = defaultModelType && kindModels.some((model) => String(model.model_type || "") === defaultModelType)
+      ? defaultModelType
+      : String(kindModels[0]?.model_type || "");
+    setSelectedModel(preferred);
+  }, [kindModels, selectedModel, defaultModelType]);
+
+  const detailQuery = useQuery({
+    queryKey: ["models", "detail", selectedModel],
+    queryFn: () => getModelDetail(selectedModel),
+    enabled: Boolean(selectedModel),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  });
+  const detail = detailQuery.data;
+  const selectedModelInfo = kindModels.find((model) => String(model.model_type || "") === selectedModel) ?? null;
+  const selectedModelName = String(selectedModelInfo?.name || selectedModel || "");
+
+  const hasPrompt = Boolean(normalizeScenePrompt(prompt));
+  const hasRefs = refs.some((item) => item.path.trim());
+  const refsAccepted = !detail || !hasRefs || detailAcceptsReferenceImages(detail);
+  const poseSupported = !detail || detailSupportsScenePose(detail, pose);
+  const canRun = Boolean(
+    hasPrompt
+    && selectedModel
+    && detail
+    && !detailQuery.isLoading
+    && !starting
+    && !disabled,
+  );
+
+  const lastJob = useJobsStore((state) => (lastJobId ? state.jobs[lastJobId] : undefined));
+
+  const runGeneration = async () => {
+    if (starting || disabled) return;
+    if (!normalizeScenePrompt(prompt)) {
+      jobsStore.getState().pushToast("error", t("generateNowEmptyPrompt"));
+      return;
+    }
+    if (!detail || !selectedModel) return;
+    const built = buildSceneGenerationPayload({ detail, modelType: selectedModel, prompt, refs, pose });
+    if (!built) {
+      jobsStore.getState().pushToast("error", t("generateNowEmptyPrompt"));
+      return;
+    }
+    setStarting(true);
+    setError("");
+    try {
+      const result = await submitJob(built.payload);
+      if (!result?.job_id) throw new Error("The server did not return a job id.");
+      jobSubscriptions.startTracked(result.job_id, selectedModel);
+      setLastJobId(result.job_id);
+      jobsStore.getState().pushToast("success", t("generateNowStarted", { model: selectedModelName }));
+      if (built.droppedRefs) jobsStore.getState().pushToast("info", t("generateNowRefsDropped"));
+      if (built.droppedPose) jobsStore.getState().pushToast("info", t("generateNowPoseDropped"));
+    } catch (err) {
+      const message = formatApiError(err, t("generateNowFailed"));
+      setError(message);
+      jobsStore.getState().pushToast("error", message);
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const chooseKind = (next: SceneOutputKind) => {
+    setKindTouched(true);
+    setKind(next);
+    setError("");
+  };
+
+  return (
+    <section className="card scene-generate-card" data-testid="scene-studio-generate">
+      <div className="scene-refs-head">
+        <div>
+          <h3>{t("generateNowTitle")}</h3>
+          <p className="muted scene-refs-hint">{t("generateNowHint")}</p>
+        </div>
+      </div>
+      <div className="scene-generate-kind" role="group" aria-label={t("generateNowTitle")}>
+        {(["image", "video"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={`btn btn-xs ${kind === option ? "btn-primary" : "btn-quiet"}`}
+            aria-pressed={kind === option}
+            data-testid={`scene-studio-gen-kind-${option}`}
+            disabled={starting || disabled}
+            onClick={() => chooseKind(option)}
+          >
+            {option === "image" ? t("generateNowImage") : t("generateNowVideo")}
+          </button>
+        ))}
+      </div>
+      {kindModels.length === 0 ? (
+        <p className="muted scene-refs-warning" data-testid="scene-studio-gen-empty">
+          {t("generateNowNoModels")}
+        </p>
+      ) : (
+        <div className="scene-generate-field">
+          <label className="cap" htmlFor="scene-gen-model">{t("generateNowModel")}</label>
+          <select
+            id="scene-gen-model"
+            data-testid="scene-studio-gen-model"
+            value={selectedModel}
+            disabled={starting || disabled}
+            onChange={(event) => {
+              setSelectedModel(event.target.value);
+              setError("");
+            }}
+          >
+            {kindModels.map((model) => {
+              const modelType = String(model.model_type || "");
+              return (
+                <option key={modelType} value={modelType}>
+                  {String(model.name || modelType)}
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+      {detailQuery.isError && (
+        <p className="error-text" role="alert" data-testid="scene-studio-gen-detail-error">
+          {formatApiError(detailQuery.error, t("generateNowFailed"))}
+        </p>
+      )}
+      {detail && !refsAccepted && (
+        <p className="muted scene-refs-warning" data-testid="scene-studio-gen-refs-warning">
+          {t("generateNowRefsDropped")}
+        </p>
+      )}
+      {detail && !poseSupported && (
+        <p className="muted scene-refs-warning" data-testid="scene-studio-gen-pose-warning">
+          {t("generateNowPoseDropped")}
+        </p>
+      )}
+      {!hasPrompt && (
+        <p className="muted scene-refs-hint" data-testid="scene-studio-gen-hint">
+          {t("generateNowEmptyPrompt")}
+        </p>
+      )}
+      <div className="scene-refs-toolbar">
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          data-testid="scene-studio-generate-run"
+          disabled={!canRun}
+          onClick={() => void runGeneration()}
+        >
+          {starting ? t("generateNowStarting") : t("generateNowRun")}
+        </button>
+        <a className="btn btn-quiet btn-sm" href="#/queue" data-testid="scene-studio-gen-queue">
+          {t("generateNowOpenQueue")}
+        </a>
+        <a className="btn btn-quiet btn-sm" href="#/gallery" data-testid="scene-studio-gen-media">
+          {t("generateNowOpenMedia")}
+        </a>
+      </div>
+      {lastJob && (
+        <p
+          className="muted scene-generate-status"
+          data-testid="scene-studio-gen-status"
+          data-job-status={lastJob.status}
+        >
+          {t("generateNowStatus", { status: lastJob.status })}
+          {!["completed", "failed", "cancelled"].includes(lastJob.status) && lastJob.progress > 0
+            ? ` · ${lastJob.progress}%`
+            : ""}
+        </p>
+      )}
+      {error && (
+        <p className="error-text" role="alert" data-testid="scene-studio-gen-error">{error}</p>
+      )}
+    </section>
+  );
+}

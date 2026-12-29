@@ -21,6 +21,7 @@ import { ConfirmDialog } from "../../components/ModalDialog";
 import { isH3Ref2vaModel, normalizeScenePrompt, pickH3Ref2vaModel } from "./handoff";
 import { SceneReferences } from "./SceneReferences";
 import { ScenePoseCard } from "./ScenePoseCard";
+import { SceneGenerateCard } from "./SceneGenerateCard";
 import { parseScenePose, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import {
@@ -316,6 +317,8 @@ function FieldInput({
 function SceneStudioEditor({
   schema,
   lang,
+  models,
+  promptValue,
   onPromptChange,
   refs,
   onRefsChange,
@@ -331,6 +334,8 @@ function SceneStudioEditor({
 }: {
   schema: SceneStudioSchema;
   lang: SceneLang;
+  models: ModelMetadataRecord[];
+  promptValue: string;
   onPromptChange: (prompt: string) => void;
   refs: SceneReference[];
   onRefsChange: (refs: SceneReference[]) => void;
@@ -1201,6 +1206,15 @@ function SceneStudioEditor({
               </p>
             )}
           </div>
+          <SceneGenerateCard
+            lang={lang}
+            models={models}
+            prompt={promptValue}
+            refs={refs}
+            pose={pose}
+            defaultModelType={targetModel ? String(targetModel.model_type || "") : undefined}
+            disabled={busy}
+          />
           <p className="dock-label" style={{ marginTop: 12 }}>{schema.texts.savedPrompts}</p>
           <div className="row">
             <button
@@ -1297,7 +1311,7 @@ export function SceneStudioView() {
   const models: ModelMetadataRecord[] = Array.isArray(modelsQuery.data) ? modelsQuery.data : [];
   const selectedModel = useGenerateUiStore((s) => s.selectedModel);
   const targetModel = pickH3Ref2vaModel(models, selectedModel);
-  const promptRef = useRef(readSceneDraft()?.prompt ?? "");
+  const [prompt, setPrompt] = useState(() => readSceneDraft()?.prompt ?? "");
   const [lang, setLang] = useState<SceneLang>(readSceneLang);
   const t = useCallback(
     (key: SceneTextKey, vars?: Record<string, string | number>) => sceneText(lang, key, vars),
@@ -1338,7 +1352,7 @@ export function SceneStudioView() {
   };
 
   const handlePromptChange = useCallback((value: string) => {
-    promptRef.current = value;
+    setPrompt(value);
   }, []);
 
   const handleRefsChange = useCallback((next: SceneReference[]) => {
@@ -1346,8 +1360,8 @@ export function SceneStudioView() {
   }, []);
 
   const sendToGenerate = useCallback(() => {
-    const prompt = normalizeScenePrompt(promptRef.current);
-    if (!prompt) {
+    const cleanPrompt = normalizeScenePrompt(prompt);
+    if (!cleanPrompt) {
       jobsStore.getState().pushToast("error", t("generateFirst"));
       return;
     }
@@ -1360,9 +1374,9 @@ export function SceneStudioView() {
       : [];
     const droppedRefs = refs.length > 0 && imageRefs.length === 0;
     const handoffPose = pose && pose.path ? pose : undefined;
-    store.queueSceneHandoff({ prompt, imageRefs, droppedRefs: droppedRefs || undefined, pose: handoffPose });
+    store.queueSceneHandoff({ prompt: cleanPrompt, imageRefs, droppedRefs: droppedRefs || undefined, pose: handoffPose });
     window.location.hash = "#/generate";
-  }, [pose, refs, selectedModel, targetModel, t]);
+  }, [pose, prompt, refs, selectedModel, targetModel, t]);
 
   return (
     <div className="scene-studio-view" data-testid="scene-studio-view" lang={lang}>
@@ -1410,6 +1424,8 @@ export function SceneStudioView() {
         <SceneStudioEditor
           schema={schemaQuery.data}
           lang={lang}
+          models={models}
+          promptValue={prompt}
           onPromptChange={handlePromptChange}
           refs={refs}
           onRefsChange={handleRefsChange}
