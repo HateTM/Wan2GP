@@ -740,3 +740,17 @@ def test_history_caps_entries_and_ignores_corrupt_storage(tmp_path):
     assert len(listed) == 20
     assert listed[0]["text"] == "prompt 21"
     assert listed[-1]["text"] == "prompt 2"
+
+
+def test_scene_meta_round_trip(tmp_path):
+    client = _client(tmp_path)
+    meta = {"version": 2, "poses": [], "references": [
+        {"id": "a", "path": "images/a.png", "enabled": True, "roles": ["face"]}
+    ]}
+    data = {"text": "Scene metadata", "label": "Snapshot", "form": {},
+            "refs": ["images/a.png"], "sceneMeta": meta}
+    for key in ("saves", "history"):
+        url = "/cockpit/api/scene-studio/" + key
+        assert client.post(url, json=data).status_code == 200
+        assert client.get(url).json()[key][0]["sceneMeta"] == meta
+        assert client.post(url, json={**data, "sceneMeta": {"version": 3}}).status_code == 400

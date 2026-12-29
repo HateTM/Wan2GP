@@ -1,3 +1,4 @@
+import { projectScene, readMeta, type StudioSceneMetaV2 } from "./sceneMeta";
 import {
   Fragment,
   Suspense,
@@ -166,6 +167,7 @@ const MEME_POS_KEYS: Record<string, SceneTextKey> = {
 interface SceneDraft {
   form: FormState;
   prompt: string;
+  sceneMeta?: StudioSceneMetaV2;
   refs: SceneReference[];
   startImage: string;
   pose: ScenePoseState | null;
@@ -204,7 +206,7 @@ function readSceneDraft(): Partial<SceneDraft> | null {
       && typeof (rawResult as Record<string, unknown>).path === "string"
       ? rawResult as SceneGenerationResult
       : null;
-    return { form, prompt, refs, startImage, pose: posePair.pose, extraPoses: posePair.extraPoses, result };
+    return { sceneMeta: parsed.sceneMeta as StudioSceneMetaV2, form, prompt, refs, startImage, pose: posePair.pose, extraPoses: posePair.extraPoses, result };
   } catch {
     return null;
   }
@@ -372,6 +374,7 @@ function SceneStudioEditor({
   pose,
   extraPoses,
   onPoseChange,
+  sceneMeta, onMetaChange,
   onExtraPosesChange,
   poseModelType,
   poseCanOpen,
@@ -393,6 +396,8 @@ function SceneStudioEditor({
   pose: ScenePoseState | null;
   extraPoses: ScenePoseState[];
   onPoseChange: (pose: ScenePoseState | null) => void;
+  sceneMeta: StudioSceneMetaV2;
+  onMetaChange: (meta?: StudioSceneMetaV2) => void;
   onExtraPosesChange: (poses: ScenePoseState[]) => void;
   poseModelType: string | null;
   poseCanOpen: boolean;
@@ -448,13 +453,14 @@ function SceneStudioEditor({
       pose,
       extraPoses,
       result,
+      sceneMeta,
       ...overrides,
     };
     const next = pushSceneHistory(historyRef.current, snapshot, label);
     if (next === historyRef.current) return;
     updateHistory(next);
     void postJson("scene-studio/history", serializeSceneHistoryEntry(next[0])).catch(() => undefined);
-  }, [prompt, refs, startImage, pose, extraPoses, result, updateHistory]);
+  }, [prompt, refs, startImage, pose, extraPoses, result, updateHistory, sceneMeta]);
   const handleGenerationResult = useCallback((next: SceneGenerationResult) => {
     setResult(next);
     recordHistory(t("historyGenerated"), { result: next });
@@ -495,8 +501,8 @@ function SceneStudioEditor({
   }, [updateHistory]);
 
   useEffect(() => {
-    writeSceneDraft({ form, prompt, refs, startImage, pose, extraPoses, result });
-  }, [form, prompt, refs, startImage, pose, extraPoses, result]);
+    writeSceneDraft({ sceneMeta, form, prompt, refs, startImage, pose, extraPoses, result });
+  }, [form, prompt, refs, startImage, pose, extraPoses, result, sceneMeta]);
 
   const isDirty = useMemo(() => {
     if (prompt !== schema.texts.defaultOut) return true;
@@ -673,6 +679,7 @@ function SceneStudioEditor({
       const response = await postJson<{ item: SceneStudioSave; saves: SceneStudioSave[] }>(
         "scene-studio/saves",
         {
+          sceneMeta,
           text: prompt,
           stages,
           refs: refs.map((item) => item.path),
@@ -701,6 +708,7 @@ function SceneStudioEditor({
       const known = refs.find((existing) => existing.path === clean);
       loadedRefs.push(known ?? { path: clean, name: referenceName(clean) });
     }
+    onMetaChange(item.sceneMeta);
     onRefsChange(loadedRefs);
     const loadedStartImage = typeof item.startImage === "string" ? item.startImage.trim() : "";
     onStartImageChange(loadedStartImage);
@@ -709,6 +717,7 @@ function SceneStudioEditor({
     onExtraPosesChange(posePair.extraPoses);
     recordHistory(t("historyLoaded"), {
       prompt: item.text,
+      sceneMeta: item.sceneMeta,
       refs: loadedRefs,
       startImage: loadedStartImage,
       pose: posePair.pose,
@@ -879,6 +888,7 @@ function SceneStudioEditor({
     setForm(nextForm);
     setPrompt(item.prompt);
     onPromptChange(item.prompt);
+    onMetaChange(item.sceneMeta);
     onRefsChange(item.refs.map((entry) => ({ ...entry })));
     onStartImageChange(item.startImage || "");
     onPoseChange(item.pose);
@@ -1545,10 +1555,8 @@ function SceneStudioEditor({
             lang={lang}
             models={models}
             prompt={promptValue}
-            refs={refs}
+            {...projectScene(sceneMeta, refs, pose, extraPoses)}
             startImage={startImage}
-            pose={pose}
-            extraPoses={extraPoses}
             defaultModelType={targetModel ? String(targetModel.model_type || "") : undefined}
             disabled={busy}
             result={result}
@@ -1711,6 +1719,11 @@ export function SceneStudioView() {
   const [startImage, setStartImage] = useState(() => readSceneDraft()?.startImage ?? "");
   const [pose, setPose] = useState<ScenePoseState | null>(() => readSceneDraft()?.pose ?? null);
   const [extraPoses, setExtraPoses] = useState<ScenePoseState[]>(() => readSceneDraft()?.extraPoses ?? []);
+  const [savedMeta, setSavedMeta] = useState(() => readSceneDraft()?.sceneMeta);
+  const sceneMeta = useMemo(() => readMeta(savedMeta, refs, pose, extraPoses), [savedMeta, refs, pose, extraPoses]);
+  useEffect(() => {
+    if (JSON.stringify(savedMeta) !== JSON.stringify(sceneMeta)) setSavedMeta(sceneMeta);
+  }, [savedMeta, sceneMeta]);
   const [poseEditTarget, setPoseEditTarget] = useState<ScenePoseOpenTarget | null>(null);
   const poseModalOpen = poseEditTarget !== null;
   const poseModel = targetModel ?? models.find((model) => String(model.model_type || "") === selectedModel) ?? null;
@@ -1767,12 +1780,13 @@ export function SceneStudioView() {
     const store = generateUiStore.getState();
     const targetType = targetModel ? String(targetModel.model_type || "") : "";
     if (targetType && targetType !== selectedModel) store.setSelectedModel(targetType);
+    const projected = projectScene(sceneMeta, refs, pose, extraPoses);
     const refsAllowed = supportsReferenceImages(targetModel);
     const imageRefs = refsAllowed
-      ? refs.map((item) => item.path.trim()).filter(Boolean).slice(0, 9)
+      ? projected.refs.map((item) => item.path.trim()).filter(Boolean).slice(0, 9)
       : [];
     const droppedRefs = refs.length > 0 && imageRefs.length === 0;
-    const allPoses = normalizeScenePosePair(pose, extraPoses);
+    const allPoses = projected;
     const handoffPoses = allPoses.pose ? [allPoses.pose, ...allPoses.extraPoses] : [];
     const handoffPose = handoffPoses[0];
     const cleanStartImage = startImage.trim();
@@ -1789,7 +1803,7 @@ export function SceneStudioView() {
       poses: handoffPoses.length > 1 ? handoffPoses : undefined,
     });
     window.location.hash = "#/generate";
-  }, [pose, extraPoses, prompt, refs, selectedModel, startImage, targetModel, t]);
+  }, [sceneMeta, pose, extraPoses, prompt, refs, selectedModel, startImage, targetModel, t]);
 
   return (
     <div className="scene-studio-view" data-testid="scene-studio-view" lang={lang}>
@@ -1847,6 +1861,7 @@ export function SceneStudioView() {
           pose={pose}
           extraPoses={extraPoses}
           onPoseChange={setPose}
+          sceneMeta={sceneMeta} onMetaChange={setSavedMeta}
           onExtraPosesChange={setExtraPoses}
           poseModelType={poseModelType || null}
           poseCanOpen={poseCanOpen}

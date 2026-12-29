@@ -187,6 +187,7 @@ export interface ScenePoseState {
 }
 
 export interface SceneStudioSave {
+  sceneMeta?: import("./sceneMeta").StudioSceneMetaV2;
   id: string;
   at: string;
   label: string;

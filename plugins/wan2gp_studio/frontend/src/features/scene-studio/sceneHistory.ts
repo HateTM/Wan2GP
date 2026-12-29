@@ -2,6 +2,7 @@ import { normalizeScenePosePair, parseScenePose, parseScenePoseList } from "./po
 import type { FormState, SceneGenerationResult, ScenePoseState, SceneReference } from "./types";
 
 export interface SceneSnapshot {
+  sceneMeta?: import("./sceneMeta").StudioSceneMetaV2;
   form: FormState;
   prompt: string;
   refs: SceneReference[];
@@ -113,6 +114,7 @@ function parseEntry(value: unknown): SceneHistoryEntry | null {
     startImage: parseStartImage(raw.startImage),
     pose: posePair.pose,
     extraPoses: posePair.extraPoses,
+    sceneMeta: raw.sceneMeta as SceneSnapshot["sceneMeta"],
     result: parseResult(raw.result),
   };
 }
@@ -121,6 +123,7 @@ function snapshotKey(snapshot: SceneSnapshot): string {
   return JSON.stringify([
     snapshot.form,
     snapshot.prompt,
+    snapshot.sceneMeta,
     snapshot.refs.map((item) => item.path),
     snapshot.startImage,
     normalizeScenePosePair(snapshot.pose, snapshot.extraPoses),
@@ -163,6 +166,7 @@ export function serializeSceneHistoryEntry(entry: SceneHistoryEntry): Record<str
     startImage: entry.startImage || undefined,
     pose: entry.pose,
     extraPoses: entry.extraPoses,
+    sceneMeta: entry.sceneMeta,
     result: entry.result,
   };
 }
@@ -214,6 +218,7 @@ export function pushSceneHistory(
     startImage: snapshot.startImage,
     pose: snapshot.pose,
     extraPoses: [...snapshot.extraPoses],
+    sceneMeta: snapshot.sceneMeta,
     result: snapshot.result,
   };
   const next = [entry, ...entries].slice(0, MAX_SCENE_HISTORY);

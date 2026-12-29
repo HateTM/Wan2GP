@@ -606,6 +606,43 @@ def _saves_path(rt: Any) -> Path:
     return Path(rt.history.state_dir()) / "scene_studio_saves.json"
 
 
+def _attach_scene_meta(item: dict, source: dict, *, strict: bool) -> None:
+    meta = source.get("sceneMeta")
+    if meta is None:
+        return
+    try:
+        if not isinstance(meta, dict) or meta.get("version") != 2:
+            raise ValueError
+        clean = {"version": 2}
+        for key, limit in (("poses", 4), ("references", 9)):
+            rows = meta.get(key)
+            if not isinstance(rows, list) or len(rows) > limit:
+                raise ValueError
+            ids = set()
+            for row in rows:
+                if not isinstance(row, dict) or not isinstance(row.get("enabled"), bool):
+                    raise ValueError
+                for field in ("id", "path", "stageId", "subject", "source"):
+                    if field in row or field in ("id", "path"):
+                        if not isinstance(row.get(field), str) or not 0 < len(row[field]) <= 1024:
+                            raise ValueError
+                if row["id"] in ids:
+                    raise ValueError
+                ids.add(row["id"])
+                roles = row.get("roles", [])
+                if not isinstance(roles, list) or len(roles) > 32 or any(
+                    not isinstance(role, str) or len(role) > 80 for role in roles
+                ):
+                    raise ValueError
+            clean[key] = [{k: v for k, v in row.items() if k in (
+                "id", "path", "enabled", "stageId", "subject", "source", "roles"
+            )} for row in rows]
+        item["sceneMeta"] = clean
+    except ValueError:
+        if strict:
+            raise ValueError("Invalid Scene Studio metadata v2") from None
+
+
 def _read_saves(path: Path) -> list[dict[str, Any]]:
     try:
         with path.open(encoding="utf-8") as handle:
@@ -653,6 +690,7 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
             item["pose"] = pose
         if extra_poses:
             item["extraPoses"] = extra_poses
+        _attach_scene_meta(item, entry, strict=False)
         items.append(item)
     return items[:MAX_SAVES]
 
@@ -710,6 +748,7 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
             item["pose"] = pose
         if extra_poses:
             item["extraPoses"] = extra_poses
+        _attach_scene_meta(item, payload, strict=True)
         items.insert(0, item)
         items = items[:MAX_SAVES]
         _write_saves(path, items)
@@ -769,6 +808,7 @@ def _history_key(item: dict[str, Any]) -> str:
             item.get("startImage") or "",
             item.get("pose"),
             item.get("extraPoses"),
+            item.get("sceneMeta"),
             item.get("result"),
         ],
         ensure_ascii=False,
@@ -835,6 +875,7 @@ def _read_history(path: Path) -> list[dict[str, Any]]:
             item["pose"] = pose
         if extra_poses:
             item["extraPoses"] = extra_poses
+        _attach_scene_meta(item, entry, strict=False)
         items.append(item)
         if len(items) >= MAX_HISTORY:
             break
@@ -889,6 +930,7 @@ def add_history_entry(rt: Any, payload: Any) -> dict[str, Any]:
         item["pose"] = pose
     if extra_poses:
         item["extraPoses"] = extra_poses
+    _attach_scene_meta(item, payload, strict=True)
     with _history_lock:
         path = _history_path(rt)
         items = _read_history(path)
