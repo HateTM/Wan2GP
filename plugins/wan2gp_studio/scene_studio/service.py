@@ -1,0 +1,607 @@
+# Copyright (c) 2026 WanGP Cockpit contributors - part of WanGP, WanGP Community License 2.0 (see LICENSE.txt)
+"""Server-side Scene Studio action engine and saves storage."""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import threading
+import time
+from datetime import datetime
+from functools import lru_cache
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
+
+from . import engine as E
+from . import runtime as R
+
+MAX_SAVES = 40
+MAX_PROMPT_CHARS = 200_000
+MAX_LABEL_CHARS = 240
+MAX_REFS = 9
+MAX_REF_PATH_CHARS = 4096
+QUICK_KINDS = ("intro", "tease", "hj", "bj", "breast", "sex", "cum")
+_ACTIONS = {
+    "new_scene",
+    "ref_random",
+    "full_random",
+    "reset_defaults",
+    "quick",
+    "seq_keep",
+    "reroll_cam",
+    "reroll_act",
+    "reroll_fin",
+    "reroll_aud",
+    "fix_coherence",
+    "fix_reference",
+    "refresh",
+    "toggle_force",
+}
+
+_SCHEMA_PATH = Path(__file__).with_name("schema.json")
+_SCHEMA_RU_PATH = Path(__file__).with_name("schema.ru.json")
+_engine_lock = threading.RLock()
+_saves_lock = threading.Lock()
+
+
+class SceneStudioEngineError(RuntimeError):
+    """Raised when the transpiled engine fails outside its own error handling."""
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError(f"Schema file {path.name} must contain a JSON object.")
+    return data
+
+
+def _deep_overlay(base: Any, overlay: Any) -> Any:
+    if isinstance(base, dict) and isinstance(overlay, dict):
+        merged = copy.deepcopy(base)
+        for key, value in overlay.items():
+            if key in merged:
+                merged[key] = _deep_overlay(merged[key], value)
+            else:
+                merged[key] = copy.deepcopy(value)
+        return merged
+    if isinstance(base, list) and isinstance(overlay, list):
+        if len(base) == len(overlay):
+            merged_list: list[Any] = []
+            for base_item, overlay_item in zip(base, overlay):
+                if isinstance(base_item, (dict, list)) and isinstance(overlay_item, (dict, list)):
+                    merged_list.append(_deep_overlay(base_item, overlay_item))
+                else:
+                    merged_list.append(copy.deepcopy(overlay_item))
+            return merged_list
+        return copy.deepcopy(overlay)
+    return copy.deepcopy(overlay)
+
+
+@lru_cache(maxsize=4)
+def _merged_schema(lang: str) -> dict[str, Any]:
+    base = _read_json(_SCHEMA_PATH)
+    if lang != "ru" or not _SCHEMA_RU_PATH.is_file():
+        return base
+    overlay = _read_json(_SCHEMA_RU_PATH)
+    return _deep_overlay(base, overlay)
+
+
+def load_schema(lang: str = "ru") -> dict[str, Any]:
+    normalized = "en" if str(lang or "").lower().startswith("en") else "ru"
+    return copy.deepcopy(_merged_schema(normalized))
+
+
+def _field_kinds() -> dict[str, str]:
+    kinds = load_schema().get("fieldKinds") or {}
+    result = {str(key): str(value) for key, value in kinds.items()}
+    result.setdefault("toys", "checkbox")
+    return result
+
+
+def default_form() -> dict[str, Any]:
+    schema = load_schema()
+    defaults = copy.deepcopy(schema.get("defaults") or {})
+    defaults.setdefault("toys", False)
+    return defaults
+
+
+def _coerce_form(raw: Any) -> dict[str, Any]:
+    values = default_form()
+    kinds = _field_kinds()
+    if not isinstance(raw, dict):
+        return values
+    for key, value in raw.items():
+        if not isinstance(key, str) or key not in values:
+            continue
+        if kinds.get(key) == "checkbox":
+            if isinstance(value, str):
+                values[key] = value.strip().lower() in {"1", "true", "on", "yes"}
+            else:
+                values[key] = bool(value)
+        else:
+            values[key] = "" if value is None else str(value)
+    return values
+
+
+def _build_document(form: dict[str, Any]) -> tuple[R.FakeDocument, dict[str, R.FakeElement], R.FakeElement, R.FakeElement]:
+    kinds = _field_kinds()
+    doc = R.FakeDocument()
+    elements: dict[str, R.FakeElement] = {}
+    for key, value in form.items():
+        kind = kinds.get(key, "text")
+        if kind == "checkbox":
+            element = R.FakeElement(key, value="", checked=bool(value), kind="checkbox")
+        else:
+            element = R.FakeElement(key, value="" if value is None else str(value), kind=kind)
+        elements[key] = element
+        doc.elements[key] = element
+    default_out = str((load_schema().get("texts") or {}).get("defaultOut") or "Hit New scene.")
+    out_el = R.FakeElement("out", value=default_out, kind="textarea")
+    meta_el = R.FakeElement("meta", value="", kind="div")
+    doc.elements["out"] = out_el
+    doc.elements["meta"] = meta_el
+    return doc, elements, out_el, meta_el
+
+
+def _encode_value(value: Any, nodes: list[dict[str, Any]], seen: dict[int, int]) -> list[Any]:
+    if isinstance(value, (R.AttrDict, dict)):
+        identity = id(value)
+        if identity in seen:
+            return ["r", seen[identity]]
+        index = len(nodes)
+        seen[identity] = index
+        nodes.append({"t": "obj", "v": {}})
+        nodes[index]["v"] = {str(key): _encode_value(item, nodes, seen) for key, item in value.items() if not callable(item)}
+        return ["r", index]
+    if isinstance(value, (R.JSArray, list, tuple)):
+        identity = id(value)
+        if identity in seen:
+            return ["r", seen[identity]]
+        index = len(nodes)
+        seen[identity] = index
+        nodes.append({"t": "arr", "v": []})
+        nodes[index]["v"] = [_encode_value(item, nodes, seen) for item in value if not callable(item)]
+        return ["r", index]
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return ["p", None]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return ["p", value]
+    return ["p", str(value)]
+
+
+def _encode_state(state: Any) -> dict[str, Any]:
+    nodes: list[dict[str, Any]] = []
+    root = _encode_value(state, nodes, {})
+    return {"root": root, "nodes": nodes}
+
+
+def _decode_state(payload: Any) -> Any:
+    if not isinstance(payload, dict):
+        return None
+    nodes = payload.get("nodes")
+    root = payload.get("root")
+    if not isinstance(nodes, list) or not isinstance(root, list) or len(root) != 2:
+        return None
+    try:
+        objects: list[Any] = []
+        for node in nodes:
+            if not isinstance(node, dict):
+                return None
+            kind = node.get("t")
+            if kind == "obj":
+                objects.append(R._obj({}))
+            elif kind == "arr":
+                objects.append(R._arr([]))
+            else:
+                return None
+
+        def decode(token: Any) -> Any:
+            if not isinstance(token, list) or len(token) != 2:
+                return None
+            kind, value = token
+            if kind == "p":
+                return value
+            if kind == "r":
+                index = int(value)
+                if 0 <= index < len(objects):
+                    return objects[index]
+            return None
+
+        for node, target in zip(nodes, objects):
+            if node["t"] == "obj":
+                raw = node.get("v")
+                if not isinstance(raw, dict):
+                    return None
+                for key, token in raw.items():
+                    target[str(key)] = decode(token)
+            else:
+                raw = node.get("v")
+                if not isinstance(raw, list):
+                    return None
+                target.extend(decode(token) for token in raw)
+        return decode(root)
+    except Exception:
+        return None
+
+
+def _fresh_state() -> R.AttrDict:
+    return R._obj({"cfg": None, "scene": None, "shots": R._arr([])})
+
+
+def _scene_stages(state: Any) -> list[str]:
+    try:
+        scene = state.get("scene") if isinstance(state, dict) else None
+        stages = scene.get("stages") if isinstance(scene, dict) else None
+        if isinstance(stages, (list, tuple)):
+            return [str(stage) for stage in stages if stage is not None]
+    except Exception:
+        pass
+    return []
+
+
+def _read_form(elements: dict[str, R.FakeElement], form: dict[str, Any]) -> dict[str, Any]:
+    kinds = _field_kinds()
+    out: dict[str, Any] = {}
+    for key in form:
+        element = elements.get(key)
+        if element is None:
+            out[key] = form[key]
+        elif kinds.get(key) == "checkbox":
+            out[key] = bool(element.checked)
+        else:
+            out[key] = "" if element.value is None else str(element.value)
+    return out
+
+
+class _MetaParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[str] = []
+        self.head: str = ""
+        self.head_depth: int | None = None
+        self.head_parts: list[str] = []
+        self.lines: list[dict[str, Any]] = []
+        self.line: dict[str, Any] | None = None
+        self.line_depth: int | None = None
+        self.line_time: list[str] = []
+        self.line_text: list[str] = []
+        self.in_b = False
+        self.chips: list[str] = []
+        self.chip: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        classes = (dict(attrs).get("class") or "").split()
+        self.stack.append(tag)
+        depth = len(self.stack)
+        if tag == "span" and "chip" in classes:
+            self.chip = []
+            return
+        if self.chip is not None:
+            return
+        if tag == "div" and "recap" in classes:
+            return
+        if self.line is not None:
+            if tag == "b":
+                self.in_b = True
+            return
+        if tag == "div" and "shotline" in classes:
+            self.line = {"time": "", "text": "", "lock": False}
+            self.line_depth = depth
+            self.line_time = []
+            self.line_text = []
+            self.in_b = False
+            return
+        if tag == "div" and self.head_depth is None and self.head_parts == []:
+            self.head_depth = depth
+            self.head_parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self.chip is not None:
+            self.chip.append(data)
+            return
+        if self.line is not None:
+            if self.in_b:
+                self.line_time.append(data)
+            else:
+                self.line_text.append(data)
+            return
+        if self.head_depth is not None:
+            self.head_parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "b" and self.line is not None:
+            self.in_b = False
+        if self.chip is not None and tag == "span":
+            text = " ".join("".join(self.chip).split())
+            if text:
+                self.chips.append(text)
+            self.chip = None
+        if self.line is not None and self.line_depth == len(self.stack) and tag == "div":
+            timing = " ".join("".join(self.line_time).split())
+            text = " ".join("".join(self.line_text).split())
+            self.line["time"] = timing
+            if timing.lower() == "fix ref":
+                self.line["lock"] = True
+                self.lines.append({"time": timing, "text": text, "lock": True})
+            else:
+                self.lines.append({"time": timing, "text": text, "lock": False})
+            self.line = None
+            self.line_depth = None
+        elif self.head_depth == len(self.stack) and tag == "div":
+            self.head = " ".join("".join(self.head_parts).split())
+            self.head_depth = None
+            self.head_parts = []
+        if self.stack:
+            self.stack.pop()
+
+
+def _parse_meta(inner_html: str) -> dict[str, Any]:
+    parser = _MetaParser()
+    try:
+        parser.feed(inner_html or "")
+        parser.close()
+    except Exception:
+        return {"head": "", "lines": [], "lock": False, "chips": [], "hasRecap": False}
+    lines = parser.lines
+    return {
+        "head": parser.head,
+        "lines": lines,
+        "lock": any(line.get("lock") for line in lines),
+        "chips": parser.chips,
+        "hasRecap": bool(parser.head or lines),
+    }
+
+
+def _normalize_quick_kind(value: Any) -> Any:
+    if isinstance(value, str):
+        parts = [part.strip() for part in value.split("+") if part.strip()]
+        if len(parts) == 1 and parts[0] in QUICK_KINDS:
+            return parts[0]
+        if parts and all(part in QUICK_KINDS for part in parts):
+            return R._arr(parts)
+        raise ValueError("Неизвестный быстрый этап.")
+    if isinstance(value, (list, tuple)):
+        parts = [str(part) for part in value]
+        if not parts or any(part not in QUICK_KINDS for part in parts):
+            raise ValueError("Неизвестный быстрый этап.")
+        return R._arr(parts)
+    raise ValueError("Для быстрого действия не указан этап.")
+
+
+def _run_action(action: str, params: dict[str, Any], elements: dict[str, R.FakeElement]) -> None:
+    if action == "new_scene":
+        E.newScene()
+    elif action == "ref_random":
+        E.refRandom()
+    elif action == "full_random":
+        E.fullRandom()
+    elif action == "quick":
+        E.quick(_normalize_quick_kind(params.get("kind")))
+    elif action == "seq_keep":
+        E.seqKeep()
+    elif action == "reroll_cam":
+        E.rerollCam()
+    elif action == "reroll_act":
+        E.rerollAct()
+    elif action == "reroll_fin":
+        E.rerollFin()
+    elif action == "reroll_aud":
+        E.rerollAud()
+    elif action == "fix_coherence":
+        E.fixCoherence()
+    elif action == "fix_reference":
+        E.fixReference()
+    elif action == "refresh":
+        if E.S["cfg"] is not None:
+            E.syncBypassCfg(E.S["cfg"])
+        if E.S["scene"] is not None:
+            E.renderAll()
+    elif action == "toggle_force":
+        force_id = str(params.get("forceId") or params.get("force_id") or "")
+        use_id = str(params.get("useId") or params.get("use_id") or "")
+        if not force_id.startswith("force") or force_id not in elements:
+            raise ValueError("Неизвестный переключатель принудительного этапа.")
+        if use_id and (use_id not in elements or not use_id.startswith("use")):
+            raise ValueError("Неизвестный этап для принудительного переключения.")
+        box = elements[force_id]
+        if box.kind != "checkbox":
+            raise ValueError("Цель принудительного переключения не является флажком.")
+        box.checked = not box.checked
+        if box.checked and use_id:
+            use_box = elements[use_id]
+            if use_box.kind == "checkbox":
+                use_box.checked = True
+        E.newScene()
+    else:
+        raise ValueError("Неизвестное действие.")
+
+
+def handle_action(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Тело запроса должно быть JSON-объектом.")
+    action = str(payload.get("action") or "").strip()
+    if action not in _ACTIONS:
+        raise ValueError("Неизвестное действие Scene Studio.")
+    params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
+    schema = load_schema()
+    default_out = str((schema.get("texts") or {}).get("defaultOut") or "Hit New scene.")
+
+    with _engine_lock:
+        if action == "reset_defaults":
+            form = default_form()
+            doc, elements, out_el, meta_el = _build_document(form)
+            state = _fresh_state()
+            _install_engine(doc, elements, out_el, meta_el, state)
+            out_el.value = default_out
+            meta_el.innerHTML = ""
+            return {
+                "ok": True,
+                "prompt": default_out,
+                "meta": _parse_meta(""),
+                "state": _encode_state(state),
+                "form": _read_form(elements, form),
+                "hasScene": False,
+                "stages": [],
+                "error": None,
+            }
+
+        form = _coerce_form(payload.get("form"))
+        doc, elements, out_el, meta_el = _build_document(form)
+        restored = _decode_state(payload.get("state"))
+        state = restored if isinstance(restored, (dict, list)) and isinstance(restored, dict) and ("scene" in restored or "cfg" in restored or "shots" in restored) else _fresh_state()
+        _install_engine(doc, elements, out_el, meta_el, state)
+        try:
+            _run_action(action, params, elements)
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise SceneStudioEngineError(str(exc)) from exc
+
+        prompt = default_out if out_el.value is None else str(out_el.value)
+        error = prompt if prompt.startswith("Generate error:") else None
+        return {
+            "ok": True,
+            "prompt": prompt,
+            "meta": _parse_meta(meta_el.innerHTML),
+            "state": _encode_state(E.S),
+            "form": _read_form(elements, form),
+            "hasScene": bool(E.S["scene"]),
+            "stages": _scene_stages(E.S),
+            "error": error,
+        }
+
+
+def _install_engine(doc: R.FakeDocument, elements: dict[str, R.FakeElement], out_el: R.FakeElement, meta_el: R.FakeElement, state: Any) -> None:
+    storage = R.FakeStorage()
+    R.console.errors = []
+    E.document = doc
+    E.out = out_el
+    E.meta = meta_el
+    E.cast = elements.get("cast") or R.FakeElement("cast")
+    E.customN = elements.get("customN") or R.FakeElement("customN", value="2")
+    E.localStorage = storage
+    E.S = state
+
+
+def _coerce_refs(raw: Any) -> list[str]:
+    if raw is None:
+        return []
+    if not isinstance(raw, (list, tuple)):
+        raise ValueError("Поле refs должно быть списком путей к изображениям.")
+    result: list[str] = []
+    for item in raw:
+        if not isinstance(item, str):
+            raise ValueError("Пути референсов должны быть строками.")
+        path = item.strip()
+        if not path:
+            continue
+        if len(path) > MAX_REF_PATH_CHARS:
+            raise ValueError("Слишком длинный путь референса.")
+        if path not in result:
+            result.append(path)
+    if len(result) > MAX_REFS:
+        raise ValueError(f"Можно сохранить не более {MAX_REFS} референсов.")
+    return result
+
+
+def _saves_path(rt: Any) -> Path:
+    return Path(rt.history.state_dir()) / "scene_studio_saves.json"
+
+
+def _read_saves(path: Path) -> list[dict[str, Any]]:
+    try:
+        with path.open(encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    items: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        text = entry.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        item_id = entry.get("id")
+        if not isinstance(item_id, str) or not item_id:
+            item_id = str(int(time.time() * 1000))
+        try:
+            refs = _coerce_refs(entry.get("refs"))
+        except ValueError:
+            refs = []
+        items.append({
+            "id": item_id,
+            "at": str(entry.get("at") or ""),
+            "label": str(entry.get("label") or "промпт")[:MAX_LABEL_CHARS],
+            "text": text,
+            "refs": refs,
+        })
+    return items[:MAX_SAVES]
+
+
+def _write_saves(path: Path, items: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with temp.open("w", encoding="utf-8") as handle:
+        json.dump(items[:MAX_SAVES], handle, ensure_ascii=False, indent=2)
+    os.replace(temp, path)
+
+
+def list_saves(rt: Any) -> list[dict[str, Any]]:
+    with _saves_lock:
+        return _read_saves(_saves_path(rt))
+
+
+def add_save(rt: Any, payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Данные сохранения должны быть JSON-объектом.")
+    text = payload.get("text")
+    if not isinstance(text, str):
+        raise ValueError("Не передан текст промпта.")
+    if not text.strip() or text.strip() == "Hit New scene.":
+        raise ValueError("Сначала сгенерируйте сцену, затем сохраняйте промпт.")
+    if len(text) > MAX_PROMPT_CHARS:
+        raise ValueError("Промпт слишком большой для сохранения.")
+    label = payload.get("label")
+    refs = _coerce_refs(payload.get("refs"))
+    if not isinstance(label, str) or not label.strip():
+        stages = payload.get("stages")
+        stage_text = "+".join(str(part) for part in stages) if isinstance(stages, (list, tuple)) and stages else "сцена"
+        label = f"{stage_text} · {' '.join(text[:48].split())}"
+    label = label.replace("<", "").replace(">", "").strip()[:MAX_LABEL_CHARS] or "промпт"
+    now = datetime.now()
+    with _saves_lock:
+        path = _saves_path(rt)
+        items = _read_saves(path)
+        identifier = str(int(time.time() * 1000))
+        while any(item["id"] == identifier for item in items):
+            identifier = str(int(identifier) + 1)
+        item = {
+            "id": identifier,
+            "at": now.strftime("%Y-%m-%d %H:%M:%S"),
+            "label": label,
+            "text": text,
+            "refs": refs,
+        }
+        items.insert(0, item)
+        items = items[:MAX_SAVES]
+        _write_saves(path, items)
+        return {"item": item, "saves": items}
+
+
+def delete_save(rt: Any, save_id: str) -> list[dict[str, Any]]:
+    wanted = str(save_id)
+    with _saves_lock:
+        path = _saves_path(rt)
+        items = [item for item in _read_saves(path) if item["id"] != wanted]
+        _write_saves(path, items)
+        return items
+
+
+def clear_saves(rt: Any) -> list[dict[str, Any]]:
+    with _saves_lock:
+        _write_saves(_saves_path(rt), [])
+        return []

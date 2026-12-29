@@ -74,6 +74,9 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             "get_default_settings",
             "get_lora_dir",
             "get_resolution_choices",
+            "exec_prompt_enhancer_engine",
+            "enhance_prompt",
+            "get_prompt_enhancer_choices",
         ):
             self.request_global(name)
         self.register_web_app(WEB_PATH, self.create_web_app)

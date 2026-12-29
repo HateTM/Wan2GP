@@ -37,9 +37,9 @@ export function CommandPalette({
       return {
         id: `route-${route.key}`,
         label: route.key === currentKey ? `${route.label} · current` : route.label,
-        detail: `${group} screen`,
+        detail: route.developer ? "Developer tools · beta" : `${group} screen`,
         group,
-        keywords: `${route.key} ${route.label} ${group}`,
+        keywords: `${route.key} ${route.label} ${group}${route.developer ? " developer beta" : ""}`,
         run: () => { window.location.hash = route.hash; },
       };
     });

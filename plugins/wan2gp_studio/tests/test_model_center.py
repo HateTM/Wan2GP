@@ -33,6 +33,7 @@ def _client(tmp_path, monkeypatch):
         "image_save_path": str(tmp_path / "images"),
         "save_path": str(tmp_path / "videos"),
         "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     stub = StubSession()
     plugin._get_session = lambda: stub  # instance attribute shadows the method

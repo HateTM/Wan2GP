@@ -27,7 +27,7 @@ from wan2gp_studio.media_index import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_
 def _make_plugin(tmp_path, monkeypatch, model_def=None):
     monkeypatch.setenv("STUDIO_PLUGINS_ROOT", str(tmp_path / "plugins-root"))
     plugin = WanGPStudioPlugin()
-    plugin.server_config = {"save_path": str(tmp_path / "out")}
+    plugin.server_config = {"save_path": str(tmp_path / "out"), "workspaces_dir": str(tmp_path / "workspaces")}
     plugin.get_resolution_choices = lambda current, md=None: ([("1024x1024", "1024x1024")], current or "1024x1024")
     model_def = model_def or {"model_type": "fake_model", "sample_solvers": [("Euler", "euler")], "tea_cache": True}
 
@@ -190,22 +190,21 @@ def test_release_model_returns_none_and_releases_through_the_host(monkeypatch):
     assert calls == ["released"]
 
 
-def test_scene_studio_page_served_under_mount(tmp_path, monkeypatch):
-    """Scene Studio is a same-origin static page under /cockpit/, built from frontend/public."""
+def test_scene_studio_api_served_under_mount(tmp_path, monkeypatch):
+    """Scene Studio is served by the Cockpit API; the legacy static page is gone."""
     plugin = _make_plugin(tmp_path, monkeypatch)
-    page = Path(PLUGIN_DIR) / "web" / "spa" / "scene-studio.html"
-    if not page.is_file():
-        pytest.skip("web/spa is not built in this checkout (run npm run build)")
     outer = FastAPI()
     outer.mount("/cockpit", plugin.create_web_app())
     client = TestClient(outer)
 
-    response = client.get("/cockpit/scene-studio.html")
+    response = client.get("/cockpit/api/scene-studio/schema")
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-frame-options"] == "SAMEORIGIN"
     assert "frame-ancestors 'self'" in response.headers["content-security-policy"]
-    assert "text/html" in response.headers["content-type"]
-    assert "<title>H3 Scene Studio</title>" in response.text
-    assert 'id="out"' in response.text
+    body = response.json()
+    assert body["title"] == "H3 Scene Studio"
+    assert body["sections"]
     assert "fonts.googleapis.com" not in response.text
+
+    legacy = client.get("/cockpit/scene-studio.html")
+    assert legacy.status_code == 404

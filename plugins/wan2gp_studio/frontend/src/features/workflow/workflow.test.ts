@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { EdgeChangeset, NodeChangeset } from "@xyflow/react";
 import type { GraphCatalogResponse, GraphIR, GraphIRPort } from "../../api/graphs";
 import { createCatalogPortsResolver, irToReactFlow, reactFlowToIr, type PortsResolver } from "./reactFlowAdapter";
 import { isValidConnection } from "./validation";
@@ -66,20 +67,20 @@ describe("React Flow IR adapter", () => {
     store.getState().setGraph(sampleGraph, portsResolver);
     expect(store.getState().dirty).toBe(false);
 
-    store.getState().applyNodesChanges([
+    store.getState().applyNodesChanges(new NodeChangeset([
       { type: "select", id: "p1", selected: true },
       { type: "dimensions", id: "g1", dimensions: { width: 238, height: 140 } },
-    ]);
+    ]));
     expect(store.getState().dirty).toBe(false);
 
-    store.getState().applyEdgesChanges([{ type: "select", id: "e1", selected: true }]);
+    store.getState().applyEdgesChanges(new EdgeChangeset([{ type: "select", id: "e1", selected: true }]));
     expect(store.getState().dirty).toBe(false);
 
-    store.getState().applyNodesChanges([{ type: "position", id: "p1", position: { x: 120, y: 210 } }]);
+    store.getState().applyNodesChanges(new NodeChangeset([{ type: "position", id: "p1", position: { x: 120, y: 210 } }]));
     expect(store.getState().dirty).toBe(true);
 
     store.getState().setDirty(false);
-    store.getState().applyEdgesChanges([{ type: "remove", id: "e1" }]);
+    store.getState().applyEdgesChanges(new EdgeChangeset([{ type: "remove", id: "e1" }]));
     expect(store.getState().dirty).toBe(true);
   });
 

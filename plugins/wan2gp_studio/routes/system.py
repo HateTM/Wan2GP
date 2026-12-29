@@ -46,13 +46,6 @@ def register_system_routes(app: FastAPI, rt: StudioRuntime) -> None:
             raise HTTPException(status_code=404, detail="Asset not found")
         return FileResponse(found, headers={"Cache-Control": "public, max-age=3600"})
 
-    @app.get("/scene-studio.html", include_in_schema=False)
-    def scene_studio_page():
-        found = _asset_file(rt.spa_dir, "scene-studio.html")
-        if found is None:
-            raise HTTPException(status_code=404, detail="Scene Studio page is not built")
-        return FileResponse(found, headers={"Cache-Control": "no-store"})
-
     @app.get("/api/health")
     def health():
         return {

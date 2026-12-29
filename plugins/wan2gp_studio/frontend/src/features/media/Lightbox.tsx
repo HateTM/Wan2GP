@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { useQuery } from "@tanstack/react-query";
 import { apiUrl } from "../../api/client";
 import { getMediaDetail, getSendToTargets, sendMediaTo } from "../../api/media";
+import { getModelDetail } from "../../api/models";
 import { useMediaUiStore } from "./mediaUiStore";
 import { generateUiStore, useGenerateUiStore } from "../generate/generateUiStore";
 import { useWorkflowUiStore } from "../workflow/workflowUiStore";
@@ -35,10 +36,7 @@ export function Lightbox({ mediaId, onClose }: { mediaId: string; onClose: () =>
   const modelDetailQuery = useQuery({
     queryKey: ["model-detail", "lightbox-slot", selectedModel],
     enabled: Boolean(selectedModel),
-    queryFn: async () => {
-      const mod = await import("../../api/models");
-      return mod.getModelDetail(String(selectedModel));
-    },
+    queryFn: () => getModelDetail(String(selectedModel)),
     staleTime: 60_000,
     gcTime: 120_000,
   });

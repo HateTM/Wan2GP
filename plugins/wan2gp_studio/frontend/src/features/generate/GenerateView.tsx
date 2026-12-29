@@ -27,7 +27,7 @@ import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager"
 import { JobMiniCard } from "../queue/JobMonitor";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import { generateUiStore, useGenerateUiStore } from "./generateUiStore";
-import { addSlotPaths } from "../parameters/mediaRoles";
+import { addSlotPaths, setSlotPaths } from "../parameters/mediaRoles";
 import { queryClient } from "../../app/providers";
 import { ConfirmDialog } from "../../components/ModalDialog";
 import { FirstRunHint } from "../../components/FirstRunHint";
@@ -63,8 +63,9 @@ export function GenerateView() {
   const selectedModel = useGenerateUiStore((s) => s.selectedModel);
   const setSelectedModel = useCallback((mt: string | null) => generateUiStore.getState().setSelectedModel(mt), []);
   const pendingAttachments = useGenerateUiStore((s) => s.pendingAttachments);
-  const pendingPrompt = useGenerateUiStore((s) => s.pendingPrompt);
-  const draft = useGenerateUiStore((s) => s.draft);
+  const pendingSceneHandoff = useGenerateUiStore((s) => s.pendingSceneHandoff);
+  const drafts = useGenerateUiStore((s) => s.drafts);
+  const draft = selectedModel ? drafts[selectedModel] ?? null : null;
 
   useEffect(() => {
     if (selectedModel || models.length === 0) return;
@@ -126,7 +127,7 @@ export function GenerateView() {
     if (!detail || !schema || !selectedModel) return;
     if (loadedModelRef.current === selectedModel) return;
     loadedModelRef.current = selectedModel;
-    const savedDraft = generateUiStore.getState().draft;
+    const savedDraft = generateUiStore.getState().drafts[selectedModel] ?? null;
     const restoringDraft = Boolean(
       savedDraft
       && savedDraft.modelType === selectedModel
@@ -184,7 +185,6 @@ export function GenerateView() {
     if (!isDraftDirty || submitting) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
@@ -209,13 +209,29 @@ export function GenerateView() {
     jobsStore.getState().pushToast("info", `Attached ${formatCount(pendingAttachments.length, "file")} to media slots`);
   }, [pendingAttachments, readyModel, selectedModel, updateSettings]);
 
-  // Consume a prompt sent from Scene Studio.
+  // Consume Scene Studio prompt + ordered reference images atomically.
   useEffect(() => {
-    if (!pendingPrompt || readyModel !== selectedModel || !selectedModel) return;
-    generateUiStore.getState().clearPendingPrompt();
-    updateSettings((prev) => ({ ...prev, prompt: pendingPrompt }));
-    jobsStore.getState().pushToast("info", "Prompt applied from Scene Studio");
-  }, [pendingPrompt, readyModel, selectedModel, updateSettings]);
+    if (!pendingSceneHandoff || readyModel !== selectedModel || !selectedModel) return;
+    generateUiStore.getState().clearSceneHandoff();
+    updateSettings((prev) => {
+      let next: Record<string, unknown> = { ...prev, prompt: pendingSceneHandoff.prompt };
+      if (pendingSceneHandoff.imageRefs.length > 0) {
+        next = setSlotPaths(next, "image_refs", pendingSceneHandoff.imageRefs);
+      }
+      return next;
+    });
+    const count = pendingSceneHandoff.imageRefs.length;
+    jobsStore.getState().pushToast(
+      "info",
+      count > 0 ? `Prompt and ${formatCount(count, "reference image")} applied from Scene Studio` : "Prompt applied from Scene Studio",
+    );
+    if (pendingSceneHandoff.droppedRefs) {
+      jobsStore.getState().pushToast(
+        "info",
+        "Reference images were not transferred: the target model does not accept reference images.",
+      );
+    }
+  }, [pendingSceneHandoff, readyModel, selectedModel, updateSettings]);
 
   const handleFieldChange = useCallback((descriptor: ParameterDescriptor, nextValue: unknown) => {
     updateSettings((prev) => setParameterValue(prev, descriptor, nextValue));

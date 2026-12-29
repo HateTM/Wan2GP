@@ -7,6 +7,7 @@ import string
 from pathlib import Path
 from typing import Any
 
+from ..submission import normalize_submission_settings
 from .ir import (
     ATTACHMENT_INPUT_KEYS,
     CONFIG_NODE_TYPES,
@@ -299,4 +300,4 @@ def build_task_settings(
 
     sanitize_numeric_settings(settings)
     settings["model_type"] = model_type
-    return settings
+    return normalize_submission_settings(settings)

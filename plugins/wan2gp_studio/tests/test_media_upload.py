@@ -45,6 +45,7 @@ def studio(tmp_path):
         "image_save_path": str(tmp_path / "images"),
         "save_path": str(tmp_path / "videos"),
         "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     return TestClient(plugin.create_web_app()), tmp_path
 

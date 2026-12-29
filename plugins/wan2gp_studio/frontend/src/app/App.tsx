@@ -119,6 +119,10 @@ function groupRoutes() {
 }
 
 const NAV_GROUPS = groupRoutes();
+const SYSTEM_ROUTES = NAV_GROUPS.find((group) => group.id === "system")?.routes ?? [];
+const SYSTEM_MENU_ROUTES = SYSTEM_ROUTES.filter((route) => !route.developer);
+const DEVELOPER_ROUTES = SYSTEM_ROUTES.filter((route) => route.developer);
+const MORE_ROUTES = NAV_GROUPS.filter((group) => group.id !== "system").flatMap((group) => group.routes);
 
 function readDockDismissed(): boolean {
   try {
@@ -133,12 +137,15 @@ export function App() {
   const navRef = useRef<HTMLElement>(null);
   const [sysMenuOpen, setSysMenuOpen] = useState(false);
   const sysMenuWrapRef = useRef<HTMLDivElement>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuWrapRef = useRef<HTMLDivElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [sysPopoverOpen, setSysPopoverOpen] = useState(false);
   const [dockDismissed, setDockDismissed] = useState(readDockDismissed);
 
   const isSystemRoute = current.group === "system";
+  const isFlowRoute = !isSystemRoute;
   const showDock = !dockDismissed && !DOCK_HIDDEN_ROUTES.has(current.key);
 
   const revealActiveNav = useCallback(() => {
@@ -162,6 +169,7 @@ export function App() {
 
   useEffect(() => {
     if (isSystemRoute) setSysMenuOpen(false);
+    setMoreMenuOpen(false);
   }, [current.key, isSystemRoute]);
 
   useEffect(() => {
@@ -174,6 +182,7 @@ export function App() {
         }
         setHelpOpen(false);
         setSysMenuOpen(false);
+        setMoreMenuOpen(false);
         setSysPopoverOpen(false);
         setPaletteOpen(true);
       }
@@ -183,14 +192,20 @@ export function App() {
   }, [paletteOpen]);
 
   useEffect(() => {
-    if (!sysMenuOpen) return;
+    if (!sysMenuOpen && !moreMenuOpen) return;
     const onDown = (event: MouseEvent) => {
-      if (sysMenuWrapRef.current && !sysMenuWrapRef.current.contains(event.target as Node)) {
+      if (sysMenuOpen && sysMenuWrapRef.current && !sysMenuWrapRef.current.contains(event.target as Node)) {
         setSysMenuOpen(false);
+      }
+      if (moreMenuOpen && moreMenuWrapRef.current && !moreMenuWrapRef.current.contains(event.target as Node)) {
+        setMoreMenuOpen(false);
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSysMenuOpen(false);
+      if (event.key === "Escape") {
+        setSysMenuOpen(false);
+        setMoreMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -198,7 +213,7 @@ export function App() {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [sysMenuOpen]);
+  }, [sysMenuOpen, moreMenuOpen]);
 
   const dismissDock = useCallback(() => {
     setDockDismissed(true);
@@ -256,6 +271,33 @@ export function App() {
               ))}
             </div>
           ))}
+          <div className="nav-group nav-more-wrap" ref={moreMenuWrapRef}>
+            <button
+              type="button"
+              className={`nav-link nav-system-trigger nav-more-trigger${moreMenuOpen ? " open" : ""}${isFlowRoute ? " active" : ""}`}
+              aria-haspopup="menu"
+              aria-expanded={moreMenuOpen}
+              aria-controls="nav-more-menu"
+              onClick={() => setMoreMenuOpen((open) => !open)}
+            >
+              More{isFlowRoute ? ` · ${current.label}` : ""}
+            </button>
+            {moreMenuOpen ? (
+              <div id="nav-more-menu" className="nav-system-menu" role="menu" aria-label="Cockpit sections">
+                {MORE_ROUTES.map((route) => (
+                  <a
+                    key={route.key}
+                    href={route.hash}
+                    role="menuitem"
+                    className={`nav-menu-link${route.key === current.key ? " active" : ""}`}
+                    onClick={() => setMoreMenuOpen(false)}
+                  >
+                    {route.label}
+                  </a>
+                ))}
+              </div>
+            ) : null}
+          </div>
           <div className="nav-group nav-system-wrap" ref={sysMenuWrapRef}>
             <button
               type="button"
@@ -270,7 +312,7 @@ export function App() {
             </button>
             {sysMenuOpen ? (
               <div id="nav-system-menu" className="nav-system-menu card" role="menu" aria-label="System">
-                {NAV_GROUPS.find((group) => group.id === "system")?.routes.map((route) => (
+                {SYSTEM_MENU_ROUTES.map((route) => (
                   <a
                     key={route.key}
                     href={route.hash}
@@ -281,6 +323,23 @@ export function App() {
                     {route.label}
                   </a>
                 ))}
+                {DEVELOPER_ROUTES.length > 0 ? (
+                  <>
+                    <div className="nav-menu-section-label">Developer tools</div>
+                    {DEVELOPER_ROUTES.map((route) => (
+                      <a
+                        key={route.key}
+                        href={route.hash}
+                        role="menuitem"
+                        className={`nav-menu-link${route.key === current.key ? " active" : ""}`}
+                        onClick={() => setSysMenuOpen(false)}
+                      >
+                        {route.label}
+                        <span className="beta-badge">beta</span>
+                      </a>
+                    ))}
+                  </>
+                ) : null}
                 <hr />
                 {dockDismissed ? (
                   <button type="button" role="menuitem" className="nav-menu-link nav-menu-button" onClick={() => { restoreDock(); setSysMenuOpen(false); }}>

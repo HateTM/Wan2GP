@@ -107,6 +107,7 @@ def _plugin(tmp_path, monkeypatch):
     plugin.server_config = {
         "save_path": str(tmp_path / "out"),
         "image_save_path": str(tmp_path / "images"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     plugin.get_resolution_choices = lambda current, md=None: ([("1024x1024", "1024x1024")], "1024x1024")
     model_def = {

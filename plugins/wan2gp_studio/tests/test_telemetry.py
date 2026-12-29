@@ -52,6 +52,7 @@ def test_telemetry_route_shape(tmp_path, monkeypatch):
         "image_save_path": str(tmp_path / "images"),
         "save_path": str(tmp_path / "videos"),
         "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     client = TestClient(plugin.create_web_app())
     response = client.get("/api/telemetry")

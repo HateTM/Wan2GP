@@ -47,6 +47,18 @@ describe("pickH3Ref2vaModel", () => {
     expect(pickH3Ref2vaModel(models, "qwen")?.model_type).toBe("h3_pruned");
   });
 
+  it("recognizes catalog metadata that exposes base_model_type instead of architecture", () => {
+    const models: ModelMetadataRecord[] = [
+      {
+        model_type: "minimax_h3_fasth3_omni_nvfp4",
+        name: "FastH3 Omni",
+        base_model_type: "minimax_h3_ref2va_pruned",
+        availability: available,
+      },
+    ];
+    expect(pickH3Ref2vaModel(models, "qwen_image")?.model_type).toBe("minimax_h3_fasth3_omni_nvfp4");
+  });
+
   it("falls back to an available base Ref2VA model and ignores unavailable only options", () => {
     const models = [
       model("h3_missing", "minimax_h3_ref2va_pruned", missing),

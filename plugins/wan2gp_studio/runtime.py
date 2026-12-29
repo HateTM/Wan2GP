@@ -27,6 +27,7 @@ from .graph.store import BlockStore, GraphStore
 from .media_index import MediaIndex
 from .plugin_health import PluginHealthService, host_wan2gp_version
 from .runtime_jobs import JobRecord, StudioCallbacks, StudioHistoryStore, dedupe_messages
+from .submission import normalize_submission_settings
 from .telemetry import Telemetry
 
 _SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
@@ -472,6 +473,7 @@ class StudioRuntime:
         model_def = await run_in_threadpool(session.get_model_def, model_type)
         if model_def is None:
             raise HTTPException(status_code=400, detail=f"Unknown model_type: {model_type}")
+        settings = normalize_submission_settings(settings)
         if "_cockpit_h3" in settings:
             from .h3_optimizer import preview
             from .h3_metrics import Monitor

@@ -25,7 +25,7 @@ Uninstall: disable the plugin in the Plugin Manager and restart. Generated media
 | **Dashboard** | `#/dashboard` | Runtime, model, GPU and plugin overview, active tasks, latest outputs |
 | **Generate** | `#/generate` | Submit one generation to the WanGP queue without building a graph |
 | **Workflow** | `#/workflow` | Node editor over Cockpit's native graph engine |
-| **Scene Studio** | `#/scene-studio` | Local 18+ H3 Ref2Vid storyboard and prompt builder with Send to Generate |
+| **Scene Studio** | `#/scene-studio` | Native 18+ H3 Ref2Vid storyboard and prompt builder with Send to Generate |
 | **Media Center** | `#/gallery` | Gallery of WanGP outputs with search, filters, upload and SendTo |
 | **Queue** | `#/queue` | Unified list of generation jobs and workflow runs |
 | **Models** | `#/models` | Model catalogue with file availability, presets and LoRA inventory |
@@ -58,7 +58,7 @@ The screen has three columns. Left: the model picker, the Run card, **Prompt**, 
 
 ## Scene Studio
 
-Scene Studio (`#/scene-studio`) embeds the local 18+ H3 Scene Studio prompt builder inside Cockpit for MiniMax H3 Ref2Vid storyboards. Build a scene and press **Send to Generate**: Cockpit switches to an available H3 Ref2VA model when one is present and places the generated prompt in Generate's Prompt field. Saved prompts stay in this browser's local storage.
+Scene Studio (`#/scene-studio`) is a native Cockpit view backed by the Cockpit scene engine for MiniMax H3 Ref2Vid storyboards. Build a scene and press **Send to Generate**: Cockpit switches to an available H3 Ref2VA model when one is present and places the generated prompt in Generate's Prompt field. Saved prompts are stored by Cockpit under the active workspaces directory (`studio/scene_studio_saves.json`).
 
 ## 3D Pose & Camera
 

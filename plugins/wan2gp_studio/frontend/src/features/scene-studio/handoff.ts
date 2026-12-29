@@ -14,7 +14,11 @@ export function isH3Ref2vaArchitecture(architecture: unknown): boolean {
 }
 
 export function isH3Ref2vaModel(model: ModelMetadataRecord): boolean {
-  return isH3Ref2vaArchitecture(model.architecture);
+  return isH3Ref2vaArchitecture(model.architecture) || isH3Ref2vaArchitecture(model.base_model_type);
+}
+
+function modelArchitecture(model: ModelMetadataRecord): string {
+  return String(model.architecture || model.base_model_type || "");
 }
 
 function isModelReady(model: ModelMetadataRecord): boolean {
@@ -35,7 +39,7 @@ export function pickH3Ref2vaModel(
   const current = candidates.find((model) => String(model.model_type || "") === selectedModel);
   if (current) return current;
   return (
-    candidates.find((model) => model.architecture === "minimax_h3_ref2va_pruned" && isModelReady(model))
+    candidates.find((model) => modelArchitecture(model) === "minimax_h3_ref2va_pruned" && isModelReady(model))
     ?? candidates.find(isModelReady)
     ?? null
   );

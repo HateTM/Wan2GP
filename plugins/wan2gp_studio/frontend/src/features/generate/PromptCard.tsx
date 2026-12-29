@@ -12,31 +12,13 @@ export interface PromptCardProps {
   onOpenSceneStudio?: () => void;
 }
 
-async function copyTextFallback(text: string): Promise<boolean> {
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fall through to execCommand (non-HTTPS LAN origins).
-    }
-  }
-  if (typeof document === "undefined") return false;
-  const temp = document.createElement("textarea");
-  temp.value = text;
-  temp.style.position = "fixed";
-  temp.style.opacity = "0";
-  document.body.appendChild(temp);
-  temp.select();
-  let ok = false;
+async function copyText(text: string): Promise<boolean> {
   try {
-    ok = document.execCommand("copy");
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    ok = false;
-  } finally {
-    temp.remove();
+    return false;
   }
-  return ok;
 }
 
 export function PromptCard({
@@ -79,6 +61,7 @@ export function PromptCard({
       <textarea
         ref={promptRef}
         className="pf-textarea prompt-textarea"
+        aria-label="Prompt"
         rows={5}
         value={prompt}
         placeholder="Describe what you want to generate…"
@@ -105,7 +88,7 @@ export function PromptCard({
           type="button"
           className="btn btn-quiet btn-xs"
           onClick={async () => {
-            const ok = await copyTextFallback(prompt || "");
+            const ok = await copyText(prompt || "");
             onToast(ok ? "Prompt copied" : "Could not copy the prompt", !ok);
           }}
         >
@@ -120,6 +103,7 @@ export function PromptCard({
         </summary>
         <textarea
           className="pf-textarea negative-textarea"
+          aria-label="Negative prompt"
           rows={3}
           value={negativePrompt}
           placeholder="What to avoid (optional)…"

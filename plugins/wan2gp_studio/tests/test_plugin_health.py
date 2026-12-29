@@ -192,7 +192,7 @@ def test_health_routes_serve_snapshot_and_refresh(tmp_path, monkeypatch):
     (builtin / "plugin_info.json").write_text(json.dumps({"name": "B", "version": "1.0"}), encoding="utf-8")
     monkeypatch.setenv("STUDIO_PLUGINS_ROOT", str(root))
     plugin = WanGPStudioPlugin()
-    plugin.server_config = {}
+    plugin.server_config = {"workspaces_dir": str(tmp_path / "workspaces")}
     client = TestClient(plugin.create_web_app())
     payload = client.get("/api/plugins/health").json()
     assert payload["status"]["state"] in ("idle", "done")
@@ -208,7 +208,7 @@ def test_scan_history_is_recorded_and_served(tmp_path, monkeypatch):
     builtin.mkdir(parents=True)
     (builtin / "plugin_info.json").write_text(json.dumps({"name": "B", "version": "1.0"}), encoding="utf-8")
     plugin = WanGPStudioPlugin()
-    plugin.server_config = {}
+    plugin.server_config = {"workspaces_dir": str(tmp_path / "workspaces")}
     client = TestClient(plugin.create_web_app())
     assert client.post("/api/plugins/health/refresh").json()["status"]["state"] in ("running", "done")
     history = client.get("/api/plugins/health/history").json()["history"]

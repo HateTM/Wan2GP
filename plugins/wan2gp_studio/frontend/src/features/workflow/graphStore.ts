@@ -1,7 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
-import type { Edge, NodeChange, EdgeChange } from "@xyflow/react";
-import { applyEdgeChanges, applyNodeChanges } from "@xyflow/react";
+import type { Edge, EdgeChangeset, NodeChangeset } from "@xyflow/react";
 import type { GraphIR, GraphIRPort } from "../../api/graphs";
 import { irToReactFlow, reactFlowToIr, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
 import { loadReuseCached, saveReuseCached } from "./workflowCache";
@@ -27,8 +26,8 @@ export interface GraphEditorShape {
 
   setGraph: (graph: GraphIR, portsResolver?: PortsResolver, slug?: string | null) => void;
   setNodes: (nodes: StudioFlowNode[]) => void;
-  applyNodesChanges: (changes: NodeChange<StudioFlowNode>[]) => void;
-  applyEdgesChanges: (changes: EdgeChange[]) => void;
+  applyNodesChanges: (changes: NodeChangeset<StudioFlowNode>) => void;
+  applyEdgesChanges: (changes: EdgeChangeset<Edge>) => void;
   addEdge: (edge: Edge) => void;
   removeEdgesByTargetPort: (nodeId: string, port: string) => void;
   addNodes: (nodes: StudioFlowNode[], edges?: Edge[]) => void;
@@ -101,20 +100,20 @@ export function createGraphStore() {
     setNodes: (nodes) => set({ nodes, dirty: true }),
 
     applyNodesChanges: (changes) => {
-      if (!changes.length) return;
+      if (changes.isEmpty()) return;
       // Selection and dimension-only measurements do not change the graph document.
-      const marksDirty = changes.some((c) => c.type !== "select" && c.type !== "dimensions");
+      const marksDirty = changes.toArray().some((c) => c.type !== "select" && c.type !== "dimensions");
       set((s) => {
-        const nextNodes = applyNodeChanges(changes, s.nodes);
+        const nextNodes = changes.applyTo(s.nodes);
         return marksDirty ? { nodes: nextNodes, dirty: true } : { nodes: nextNodes };
       });
     },
 
     applyEdgesChanges: (changes) => {
-      if (!changes.length) return;
-      const marksDirty = changes.some((c) => c.type !== "select");
+      if (changes.isEmpty()) return;
+      const marksDirty = changes.toArray().some((c) => c.type !== "select");
       set((s) => {
-        const nextEdges = applyEdgeChanges(changes, s.edges);
+        const nextEdges = changes.applyTo(s.edges);
         return marksDirty ? { edges: nextEdges, dirty: true } : { edges: nextEdges };
       });
     },

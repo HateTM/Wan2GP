@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Edge } from "@xyflow/react";
+import { NodeChangeset, type Edge } from "@xyflow/react";
 import type { GraphIR, GraphIRPort } from "../../api/graphs";
 import { createGraphStore } from "./graphStore";
 import { irToReactFlow, type PortsResolver, type StudioFlowNode } from "./reactFlowAdapter";
@@ -169,11 +169,11 @@ describe("subgraph macro helpers (WF-004)", () => {
       ],
       edges: [{ id: "e1", source: { node: "t", port: "text" }, target: { node: "a", port: "prompt" } }],
     }, resolver);
-    store.getState().applyNodesChanges([
+    store.getState().applyNodesChanges(new NodeChangeset([
       { type: "select", id: "t", selected: false },
       { type: "select", id: "a", selected: true },
       { type: "select", id: "b", selected: true },
-    ]);
+    ]));
     const macroId = store.getState().collapseSelectedToMacro("Both");
     expect(macroId).toBeTruthy();
     expect(store.getState().nodes.map((n) => n.id).sort()).toEqual([macroId!, "t"].sort());

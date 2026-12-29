@@ -118,6 +118,7 @@ def _client(tmp_path, monkeypatch):
         "image_save_path": str(tmp_path / "images"),
         "save_path": str(tmp_path / "videos"),
         "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     plugin._get_session = lambda: StubSession()
     return TestClient(plugin.create_web_app())
@@ -240,6 +241,7 @@ def test_job_repeat_resubmits_the_same_settings(tmp_path, monkeypatch):
         "image_save_path": str(tmp_path / "images"),
         "save_path": str(tmp_path / "videos"),
         "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
     }
     session = StubSession()
     session.submitted = []
@@ -272,10 +274,50 @@ def test_job_repeat_resubmits_the_same_settings(tmp_path, monkeypatch):
     assert detail["settings"]["prompt"] == "same prompt"
 
 
+def test_job_submission_normalizes_queue_split_prompt_mode(tmp_path, monkeypatch):
+    monkeypatch.setenv("STUDIO_PLUGINS_ROOT", str(tmp_path / "empty-plugins"))
+    plugin = WanGPStudioPlugin()
+    plugin.server_config = {
+        "image_save_path": str(tmp_path / "images"),
+        "save_path": str(tmp_path / "videos"),
+        "audio_save_path": str(tmp_path / "audio"),
+        "workspaces_dir": str(tmp_path / "workspaces"),
+    }
+    session = StubSession()
+    session.submitted = []
+
+    def tracking_submit(settings, callbacks=None):
+        session.submitted.append(json.loads(json.dumps(settings)))
+        return FakeJob()
+
+    session.submit_task = tracking_submit
+    plugin._get_session = lambda: session
+    client = TestClient(plugin.create_web_app())
+
+    response = client.post(
+        "/api/jobs",
+        json={
+            "settings": {
+                "model_type": "t2v-test",
+                "prompt": "paragraph one\n\nparagraph two",
+                "multi_prompts_gen_type": "PG",
+            }
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert session.submitted == [
+        {
+            "model_type": "t2v-test",
+            "prompt": "paragraph one\n\nparagraph two",
+            "multi_prompts_gen_type": "FG",
+        }
+    ]
+
+
 def test_job_repeat_unknown_job_returns_404(tmp_path, monkeypatch):
     monkeypatch.setenv("STUDIO_PLUGINS_ROOT", str(tmp_path / "empty-plugins"))
     plugin = WanGPStudioPlugin()
-    plugin.server_config = {}
+    plugin.server_config = {"workspaces_dir": str(tmp_path / "workspaces")}
     plugin._get_session = lambda: StubSession()
     client = TestClient(plugin.create_web_app())
     assert client.post("/api/jobs/does-not-exist/repeat").status_code == 404

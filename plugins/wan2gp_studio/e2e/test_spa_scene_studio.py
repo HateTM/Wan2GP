@@ -1,5 +1,6 @@
-"""Browser E2E for Scene Studio: lazy iframe page, prompt generation and handoff to Generate."""
+"""Browser E2E for Scene Studio: native UI, server saves and handoff to Generate."""
 import os
+import re
 import sys
 import threading
 import time
@@ -21,7 +22,6 @@ from test_spa_generate import _GenSession, _free_port  # noqa: E402
 from wan2gp_studio.plugin import WanGPStudioPlugin  # noqa: E402
 
 MODEL_H3 = "fake_h3_ref2va"
-SCENE_STUDIO_FRAME = '[data-testid="scene-studio-frame"]'
 
 
 class _SceneSession(_GenSession):
@@ -52,7 +52,7 @@ class _SceneSession(_GenSession):
             "name": "Fake H3 Ref2VA",
             "family": "minimax_h3",
             "family_label": "MiniMax H3",
-            "architecture": "minimax_h3_ref2va_pruned",
+            "base_model_type": "minimax_h3_ref2va_pruned",
             "main_output": ["video"],
             "outputs": ["video"],
             "inputs": ["text", "image"],
@@ -77,8 +77,30 @@ def scene_server_url(tmp_path_factory):
         "save_path": str(root / "videos"),
         "audio_save_path": str(root / "audio"),
         "workspaces_dir": str(root / "workspaces"),
+        "enhancer_enabled": 1,
     }
     plugin.get_resolution_choices = lambda current, md=None: ([("768x1280", "768x1280")], current or "768x1280")
+    plugin.get_model_def = lambda model_type: (
+        {
+            "model_type": model_type,
+            "audio_only": False,
+            "prompt_enhancer_def": {"selection": ["T", "TI", "T1", "TI1"]},
+        }
+        if model_type == MODEL_H3
+        else None
+    )
+    plugin.get_prompt_enhancer_choices = lambda model_def, **kwargs: (
+        [("Текст", "T"), ("Текст + изображение", "TI")],
+        "T",
+        None,
+    )
+    plugin.enhance_prompt = (
+        lambda state, prompt, alt_prompt, mode, *args, **kwargs: (
+            f"ENHANCED STORYBOARD: {prompt}",
+            "",
+            f"ENHANCED STORYBOARD: {prompt}",
+        )
+    )
     session = _SceneSession(root)
     plugin._get_session = lambda: session
 
@@ -120,28 +142,200 @@ def test_scene_studio_prompt_handoff(scene_server_url, scene_browser):
         page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
         expect(page.get_by_test_id("scene-studio-view")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("scene-studio-target")).to_contain_text("Fake H3 Ref2VA", timeout=15000)
-        frame = page.frame_locator(SCENE_STUDIO_FRAME)
-        expect(frame.locator("h1")).to_have_text("H3 Scene Studio", timeout=15000)
+        shell = page.get_by_test_id("scene-studio-shell")
+        expect(shell).to_be_visible(timeout=15000)
+        expect(shell.locator("h1")).to_have_text("H3 Scene Studio", timeout=15000)
 
-        frame.locator("#go").click()
-        page.wait_for_function(
-            """() => {
-                const frame = document.querySelector('[data-testid="scene-studio-frame"]');
-                const out = frame && frame.contentDocument && frame.contentDocument.getElementById("out");
-                return Boolean(out && out.value && out.value !== "Hit New scene.");
-            }""",
-            timeout=15000,
-        )
-        prompt = page.evaluate(
-            """() => document.querySelector('[data-testid="scene-studio-frame"]').contentDocument.getElementById("out").value"""
-        )
+        page.get_by_test_id("scene-studio-action-go").click()
+        prompt_box = page.get_by_test_id("scene-studio-prompt")
+        expect(prompt_box).not_to_have_value("Hit New scene.", timeout=15000)
+        prompt = prompt_box.input_value()
         assert "subject_definitions:" in prompt
+
+        # Saved prompts live on the Cockpit backend, not in browser localStorage.
+        page.get_by_test_id("scene-studio-save-prompt").click()
+        expect(page.get_by_test_id("scene-studio-save-row")).to_have_count(1, timeout=10000)
+        page.get_by_test_id("scene-studio-action-qReset").click()
+        expect(prompt_box).to_have_value("Hit New scene.", timeout=10000)
+        page.get_by_test_id("scene-studio-save-load").first.click()
+        expect(prompt_box).to_have_value(prompt, timeout=10000)
 
         page.get_by_test_id("scene-studio-send").click()
         expect(page).to_have_url(f"{scene_server_url}/cockpit/#/generate", timeout=10000)
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_H3, timeout=20000)
         expect(page.get_by_test_id("generate-prompt")).to_have_value(prompt, timeout=15000)
         expect(page.get_by_test_id("prompt-open-scene-studio")).to_be_visible()
+        assert not page_errors
+    finally:
+        context.close()
+
+
+def test_scene_studio_native_controls(scene_server_url, scene_browser):
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        prompt_box = page.get_by_test_id("scene-studio-prompt")
+        meta = page.get_by_test_id("scene-studio-meta")
+
+        page.get_by_test_id("scene-studio-force-forceIntro").click()
+        expect(meta).to_contain_text("forced Intro", timeout=15000)
+        expect(prompt_box).not_to_have_value("Hit New scene.", timeout=10000)
+
+        page.get_by_test_id("scene-studio-field-useInBypass").click()
+        page.get_by_test_id("scene-studio-field-inBypassText").fill("BYPASS MARKER")
+        expect(prompt_box).to_have_value(
+            re.compile("BYPASS MARKER"), timeout=15000
+        )
+
+        page.get_by_test_id("scene-studio-field-useMeme").click()
+        page.get_by_test_id("scene-studio-field-memeText0").fill("MEME UI MARKER")
+        page.get_by_test_id("scene-studio-action-go").click()
+        expect(prompt_box).to_have_value(
+            re.compile("MEME UI MARKER"), timeout=15000
+        )
+
+        page.get_by_test_id("scene-studio-field-cast").select_option("custom")
+        expect(page.get_by_test_id("scene-studio-field-lab0")).to_be_visible(timeout=10000)
+        page.get_by_test_id("scene-studio-field-customN").select_option("3")
+        expect(page.get_by_test_id("scene-studio-field-lab2")).to_be_visible(timeout=10000)
+
+        page.locator(".jump a").first.click()
+        expect(page).to_have_url(f"{scene_server_url}/cockpit/#/scene-studio")
+        assert not page_errors
+    finally:
+        context.close()
+
+
+def test_scene_studio_refs_localization_and_enhancer(scene_server_url, scene_browser, tmp_path):
+    from PIL import Image
+
+    ref_a = tmp_path / "refA.png"
+    ref_b = tmp_path / "refB.png"
+    ref_c = tmp_path / "refC.png"
+    Image.new("RGB", (32, 32), (200, 40, 60)).save(ref_a)
+    Image.new("RGB", (32, 32), (40, 80, 220)).save(ref_b)
+    Image.new("RGB", (32, 32), (60, 200, 80)).save(ref_c)
+
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.add_init_script("localStorage.clear()")
+    try:
+        cleared = context.request.delete(f"{scene_server_url}/cockpit/api/scene-studio/saves")
+        assert cleared.ok
+        uploaded = context.request.post(
+            f"{scene_server_url}/cockpit/api/media/upload",
+            multipart={"file": {"name": "refC.png", "mimeType": "image/png", "buffer": ref_c.read_bytes()}},
+        )
+        assert uploaded.ok
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+
+        # Russian schema labels and selected option description.
+        expect(page.get_by_test_id("scene-studio-section-secPeople")).to_contain_text("Люди", timeout=15000)
+        expect(page.get_by_test_id("scene-studio-desc-cast")).to_be_visible(timeout=10000)
+        desc_text = page.get_by_test_id("scene-studio-desc-cast").inner_text()
+        assert re.search("[А-Яа-яЁё]", desc_text)
+
+        # Upload ordered reference images and reorder them.
+        page.get_by_test_id("scene-studio-ref-input").set_input_files([str(ref_a), str(ref_b)])
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(2, timeout=15000)
+        expect(page.get_by_test_id("scene-studio-refs-count")).to_contain_text("2 / 9")
+        first_item = page.get_by_test_id("scene-studio-ref-item").nth(0)
+        expect(first_item).to_contain_text("Picture 1")
+        expect(first_item).to_contain_text("refA.png")
+        page.get_by_test_id("scene-studio-ref-up").nth(1).click()
+        expect(page.get_by_test_id("scene-studio-ref-item").nth(0)).to_contain_text("refB.png", timeout=10000)
+
+        # Add a reference from the Cockpit Media Library, then remove it.
+        page.get_by_test_id("scene-studio-ref-pick").click()
+        expect(page.get_by_test_id("media-picker-dialog")).to_be_visible(timeout=10000)
+        picked_item = page.locator(".picker-item", has_text="refC.png").first
+        expect(picked_item).to_be_visible(timeout=10000)
+        picked_item.click()
+        page.get_by_test_id("picker-confirm").click()
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(3, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-ref-item").nth(2)).to_contain_text("refC.png")
+        expect(page.get_by_test_id("scene-studio-refs-count")).to_contain_text("3 / 9")
+        page.get_by_test_id("scene-studio-ref-remove").nth(2).click()
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(2, timeout=10000)
+
+        # Enhance prompt through the injected WanGP Prompt Enhancer, then undo.
+        page.get_by_test_id("scene-studio-action-go").click()
+        prompt_box = page.get_by_test_id("scene-studio-prompt")
+        expect(prompt_box).not_to_have_value("Hit New scene.", timeout=15000)
+        original_prompt = prompt_box.input_value()
+        enhance_button = page.get_by_test_id("scene-studio-enhance")
+        expect(enhance_button).to_be_enabled(timeout=15000)
+        enhance_button.click()
+        expect(prompt_box).to_have_value(
+            re.compile("^ENHANCED STORYBOARD:"), timeout=15000
+        )
+        expect(page.get_by_test_id("scene-studio-enhance-undo")).to_be_visible()
+        page.get_by_test_id("scene-studio-enhance-undo").click()
+        expect(prompt_box).to_have_value(original_prompt, timeout=10000)
+
+        # Save/load restores references together with the prompt.
+        page.get_by_test_id("scene-studio-save-prompt").click()
+        expect(page.get_by_test_id("scene-studio-save-row")).to_have_count(1, timeout=10000)
+        page.get_by_test_id("scene-studio-ref-clear").click()
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(0, timeout=10000)
+        page.get_by_test_id("scene-studio-save-load").first.click()
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(2, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-ref-item").nth(0)).to_contain_text("refB.png")
+
+        # Clearing saved prompts uses the Cockpit confirmation dialog.
+        page.get_by_test_id("scene-studio-clear-saves").click()
+        expect(page.locator(".confirm-dialog")).to_be_visible(timeout=10000)
+        page.get_by_role("button", name="Отмена", exact=True).click()
+        expect(page.get_by_test_id("scene-studio-save-row")).to_have_count(1, timeout=10000)
+        page.get_by_test_id("scene-studio-clear-saves").click()
+        page.get_by_role("button", name="Очистить", exact=True).click()
+        expect(page.get_by_test_id("scene-studio-save-row")).to_have_count(0, timeout=10000)
+
+        # Handoff sends prompt and ordered image_refs to Generate.
+        sent_prompt = prompt_box.input_value()
+        page.get_by_test_id("scene-studio-send").click()
+        expect(page).to_have_url(f"{scene_server_url}/cockpit/#/generate", timeout=10000)
+        expect(page.get_by_test_id("generate-prompt")).to_have_value(sent_prompt, timeout=15000)
+        slot = page.get_by_test_id("media-slot-image_refs")
+        expect(slot).to_be_visible(timeout=15000)
+        expect(slot).to_contain_text("2 files", timeout=15000)
+        title = slot.locator(".media-slot-value").get_attribute("title") or ""
+        assert "refB.png" in title and "refA.png" in title
+        assert title.index("refB.png") < title.index("refA.png")
+        assert not page_errors
+    finally:
+        context.close()
+
+
+def test_scene_studio_enhancer_disabled_state(scene_server_url, scene_browser):
+    import json
+
+    reason = "Prompt Enhancer выключен в настройках WanGP. Включите его в Configuration и повторите."
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.route(
+        "**/api/scene-studio/enhance/status",
+        lambda route: route.fulfill(
+            status=200,
+            content_type="application/json",
+            body=json.dumps({"enabled": False, "reason": reason}),
+        ),
+    )
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-enhance")).to_be_disabled(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-enhance-status")).to_contain_text("выключен", timeout=15000)
+        expect(page.get_by_test_id("scene-studio-section-secPeople")).to_contain_text("Люди", timeout=15000)
         assert not page_errors
     finally:
         context.close()

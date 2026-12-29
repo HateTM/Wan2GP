@@ -69,7 +69,7 @@ def test_pose_targets_exposed_on_model_detail_endpoint(tmp_path, monkeypatch):
 
     monkeypatch.setenv("STUDIO_PLUGINS_ROOT", str(tmp_path / "plugins-root"))
     plugin = WanGPStudioPlugin()
-    plugin.server_config = {"save_path": str(tmp_path / "out")}
+    plugin.server_config = {"save_path": str(tmp_path / "out"), "workspaces_dir": str(tmp_path / "workspaces")}
 
     class FakeSession:
         def get_model_def(self, model_type):
