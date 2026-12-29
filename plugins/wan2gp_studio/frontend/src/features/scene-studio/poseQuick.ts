@@ -4,6 +4,9 @@ export interface QuickPose {
   id: string;
   name: string;
   joints?: JointMap;
+  actors?: JointMap[];
+  people?: import("./poseLift").Point[][];
+  approximate?: boolean;
   maps?: Record<string,string>;
   preview?: string;
   favorite?: boolean;

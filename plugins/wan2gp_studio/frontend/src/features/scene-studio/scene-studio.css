@@ -1074,6 +1074,6 @@
 .scene-gallery { height: 264px; overflow: auto; }
 .scene-gallery-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: 132px; }
 .scene-gallery-grid > div { position: relative; padding: 3px; }
-.scene-gallery-grid button:first-child { width: 100%; height: 100%; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-gallery-grid button:first-of-type { width: 100%; height: 100%; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scene-gallery-grid button + button { position: absolute; top: 5px; right: 5px; }
 .scene-gallery-grid svg, .scene-gallery-grid img { display: block; height: 88px; width: 100%; object-fit: contain; background: #101320; }

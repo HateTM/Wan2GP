@@ -62,4 +62,17 @@ def register_pose_library(app, rt):
             raise HTTPException(404)
         return asset(key)
 
+    @router.post("/photo-to-pose")
+    def photo(file: UploadFile):
+        from ..scene_studio.library import FILE
+        from ..scene_studio.photo import photo_points
+        try:
+            return photo_points(rt, file.filename or "", file.file.read(FILE + 1))
+        except FileNotFoundError as exc:
+            raise HTTPException(503, "Install DWPose weights locally in WanGP") from exc
+        except RuntimeError as exc:
+            raise HTTPException(409, "DWPose busy or CUDA unavailable") from exc
+        except Exception as exc:
+            raise HTTPException(400, "Unable to process photo") from exc
+
     app.include_router(router)

@@ -65,3 +65,12 @@ def test_gallery_thumbnails_are_not_poses(tmp_path):
         ("img/01.png", image()), ("thumbs/01.jpg", image("JPEG")), ("preview/01.webp", image("WEBP"))
     ]))
     assert [row["format"] for row in result["poses"]] == ["pose-gallery-img"]
+
+
+def test_photo_guard_and_missing_weights(tmp_path, monkeypatch):
+    from shared.utils import files_locator
+    monkeypatch.setattr(files_locator, "locate_file", lambda *args, **kwargs: None)
+    client = _client(tmp_path)
+    url = "/cockpit/api/scene-studio/photo-to-pose"
+    assert client.post(url, files={"file": ("bad.png", b"bad")}).status_code == 400
+    assert client.post(url, files={"file": ("photo.png", image())}).status_code == 503
