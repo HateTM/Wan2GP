@@ -32,10 +32,10 @@ def cutover_server_url(tmp_path_factory):
         (root / sub).mkdir()
     frontend_dir = Path(PLUGIN_DIR) / "frontend"
     bundle_out = root / "sse-bundle.js"
-    # npm creates "esbuild.cmd" shims on Windows and extension-less links elsewhere.
-    esbuild_cmd = frontend_dir / "node_modules" / ".bin" / ("esbuild.cmd" if os.name == "nt" else "esbuild")
+    # npm creates ".cmd" shims on Windows and extension-less links elsewhere.
+    bundler_cmd = frontend_dir / "node_modules" / ".bin" / ("rolldown.cmd" if os.name == "nt" else "rolldown")
     subprocess.run(
-        f'"{esbuild_cmd}" "{frontend_dir / "src" / "api" / "sse.ts"}" --bundle --format=esm --outfile="{bundle_out}"',
+        f'"{bundler_cmd}" "{frontend_dir / "src" / "api" / "sse.ts"}" --format esm --platform browser --file "{bundle_out}"',
         shell=True,
         check=True,
         cwd=str(frontend_dir),

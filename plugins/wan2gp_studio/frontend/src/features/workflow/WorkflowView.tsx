@@ -91,6 +91,8 @@ function WorkflowWorkspace() {
   const catalog = catalogQuery.data;
 
   const portsResolver: PortsResolver = useMemo(() => createCatalogPortsResolver(catalog), [catalog]);
+  const portsResolverRef = useRef(portsResolver);
+  portsResolverRef.current = portsResolver;
 
   const nodes = useGraphStore((s) => s.nodes);
   const edges = useGraphStore((s) => s.edges);
@@ -292,7 +294,7 @@ function WorkflowWorkspace() {
     try {
       const saved = await loadGraphWorkflow(slug);
       confirmDiscard(() => {
-        graphStore.getState().setGraph(saved.graph, portsResolver, saved.slug);
+        graphStore.getState().setGraph(saved.graph, portsResolverRef.current, saved.slug);
         setValidation(null);
         setImportReport(null);
         window.setTimeout(() => void fitView({ padding: 0.2, duration: 250 }), 60);
@@ -342,7 +344,7 @@ function WorkflowWorkspace() {
       const payload = JSON.parse(text) as unknown;
       const result = await importGraph(payload, file.name.replace(/\.json$/i, ""));
       confirmDiscard(() => {
-        graphStore.getState().setGraph(result.graph, portsResolver, null);
+        graphStore.getState().setGraph(result.graph, portsResolverRef.current, null);
         setImportReport(result.report || { node_count: result.graph.nodes.length });
         setValidation(null);
         jobsStore.getState().pushToast(
