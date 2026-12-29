@@ -22,6 +22,7 @@ import { MediaSlotsCard } from "./MediaSlotsCard";
 import { JsonEditor } from "./JsonEditor";
 import { PreviewPanel } from "./PreviewPanel";
 import { promptLimitForDetail } from "./modelUtils";
+import { isH3Ref2vaArchitecture } from "../scene-studio/handoff";
 import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
 import { JobMiniCard } from "../queue/JobMonitor";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -62,6 +63,7 @@ export function GenerateView() {
   const selectedModel = useGenerateUiStore((s) => s.selectedModel);
   const setSelectedModel = useCallback((mt: string | null) => generateUiStore.getState().setSelectedModel(mt), []);
   const pendingAttachments = useGenerateUiStore((s) => s.pendingAttachments);
+  const pendingPrompt = useGenerateUiStore((s) => s.pendingPrompt);
   const draft = useGenerateUiStore((s) => s.draft);
 
   useEffect(() => {
@@ -206,6 +208,14 @@ export function GenerateView() {
     });
     jobsStore.getState().pushToast("info", `Attached ${formatCount(pendingAttachments.length, "file")} to media slots`);
   }, [pendingAttachments, readyModel, selectedModel, updateSettings]);
+
+  // Consume a prompt sent from Scene Studio.
+  useEffect(() => {
+    if (!pendingPrompt || readyModel !== selectedModel || !selectedModel) return;
+    generateUiStore.getState().clearPendingPrompt();
+    updateSettings((prev) => ({ ...prev, prompt: pendingPrompt }));
+    jobsStore.getState().pushToast("info", "Prompt applied from Scene Studio");
+  }, [pendingPrompt, readyModel, selectedModel, updateSettings]);
 
   const handleFieldChange = useCallback((descriptor: ParameterDescriptor, nextValue: unknown) => {
     updateSettings((prev) => setParameterValue(prev, descriptor, nextValue));
@@ -423,6 +433,9 @@ export function GenerateView() {
                   onPromptChange={(value) => updateSettings((prev) => ({ ...prev, prompt: value }))}
                   onNegativeChange={(value) => updateSettings((prev) => ({ ...prev, negative_prompt: value }))}
                   onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+                  onOpenSceneStudio={isH3Ref2vaArchitecture(detail.model?.architecture)
+                    ? () => { window.location.hash = "#/scene-studio"; }
+                    : undefined}
               />
 
               <section className="card preset-card">

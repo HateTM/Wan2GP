@@ -13,6 +13,7 @@ export interface RouteDef {
 export const ROUTES: RouteDef[] = [
   { key: "generate", hash: "#/generate", label: "Generate", group: "create", stage: 2 },
   { key: "workflow", hash: "#/workflow", label: "Workflow", group: "create", stage: 5 },
+  { key: "scene-studio", hash: "#/scene-studio", label: "Scene Studio", group: "create", stage: 6 },
   { key: "gallery", hash: "#/gallery", label: "Media Center", group: "library", stage: 4 },
   { key: "queue", hash: "#/queue", label: "Queue", group: "library", stage: 4 },
   { key: "models", hash: "#/models", label: "Models", group: "manage", stage: 6 },

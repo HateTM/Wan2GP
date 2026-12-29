@@ -34,8 +34,11 @@ const SettingsView = lazy(() =>
   import("../features/settings/SettingsView").then((module) => ({ default: module.SettingsView })),
 );
 const BenchmarkView = lazy(() => import("../features/benchmark/BenchmarkView"));
+const SceneStudioView = lazy(() =>
+  import("../features/scene-studio/SceneStudioView").then((module) => ({ default: module.SceneStudioView })),
+);
 
-const DOCK_HIDDEN_ROUTES = new Set(["generate", "gallery", "workflow"]);
+const DOCK_HIDDEN_ROUTES = new Set(["generate", "gallery", "workflow", "scene-studio"]);
 const DOCK_DISMISSED_KEY = "studio.mediaDock.dismissed";
 
 function useVisiblePolling(intervalMs: number, enabled = true) {
@@ -354,8 +357,10 @@ export function App() {
                   ? <MediaCenterView />
                   : current.key === "workflow"
                     ? <WorkflowView />
-                    : current.key === "models"
-                      ? <ModelsView />
+                    : current.key === "scene-studio"
+                      ? <SceneStudioView />
+                      : current.key === "models"
+                        ? <ModelsView />
                       : current.key === "resources"
                         ? <ResourcesView />
                         : current.key === "plugins"

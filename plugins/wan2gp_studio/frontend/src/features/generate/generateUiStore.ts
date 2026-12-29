@@ -26,6 +26,9 @@ interface GenerateUiShape {
   clearDraft: () => void;
   pendingPresetId: string | null;
   setPendingPresetId: (presetId: string | null) => void;
+  pendingPrompt: string | null;
+  queuePrompt: (prompt: string) => void;
+  clearPendingPrompt: () => void;
 }
 
 const STORAGE_KEY = "studio.generate.modelType";
@@ -94,6 +97,9 @@ export const generateUiStore = createStore<GenerateUiShape>((set) => ({
   },
   pendingPresetId: null,
   setPendingPresetId: (presetId) => set({ pendingPresetId: presetId }),
+  pendingPrompt: null,
+  queuePrompt: (prompt) => set({ pendingPrompt: prompt }),
+  clearPendingPrompt: () => set({ pendingPrompt: null }),
 }));
 
 export function useGenerateUiStore<T>(selector: (s: GenerateUiShape) => T): T {

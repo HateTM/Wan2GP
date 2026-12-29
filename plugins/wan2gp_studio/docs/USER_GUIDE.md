@@ -25,6 +25,7 @@ Uninstall: disable the plugin in the Plugin Manager and restart. Generated media
 | **Dashboard** | `#/dashboard` | Runtime, model, GPU and plugin overview, active tasks, latest outputs |
 | **Generate** | `#/generate` | Submit one generation to the WanGP queue without building a graph |
 | **Workflow** | `#/workflow` | Node editor over Cockpit's native graph engine |
+| **Scene Studio** | `#/scene-studio` | Local 18+ H3 Ref2Vid storyboard and prompt builder with Send to Generate |
 | **Media Center** | `#/gallery` | Gallery of WanGP outputs with search, filters, upload and SendTo |
 | **Queue** | `#/queue` | Unified list of generation jobs and workflow runs |
 | **Models** | `#/models` | Model catalogue with file availability, presets and LoRA inventory |
@@ -32,7 +33,7 @@ Uninstall: disable the plugin in the Plugin Manager and restart. Generated media
 | **Plugins** | `#/plugins` | Plugin Health: installed-vs-upstream state of every plugin |
 | **Settings** | `#/settings` | Versions, API base URL, integration registry, license texts |
 
-- The **top bar** holds the brand link (to Dashboard) and the nine sections in this order. An unknown `#/…` address opens the Dashboard.
+- The **top bar** holds the brand link (to Dashboard) and the ten sections in this order. An unknown `#/…` address opens the Dashboard.
 - The **context bar** shows the breadcrumb and three chips. **Jobs N** opens a popover with the latest jobs started in this tab and a link **Open Queue →**. The runtime pill shows `WanGP · session ready|lazy · v2.1.0` (checked every 30 s). The GPU chip shows `GPU 42% · VRAM 35%` (every 15 s); clicking it opens the system popover with CPU, RAM, GPU and VRAM / temperature sparklines.
 - The **media dock** at the bottom (`Media dock · last 24`, ▸ expand) lists the newest 24 files on every section.
 - Cockpit is embedded in its WanGP tab. Links that leave it (the WanGP UI, SendTo hand-offs, Worlds) open a new browser tab.
@@ -48,12 +49,16 @@ Cards: **Runtime status**, **Models by output** (available / total per kind), **
 The screen has three columns. Left: the model picker, the Run card, **Prompt**, **Presets & profiles** and **Media inputs**. Middle: **Parameters** and **Advanced JSON (full settings)**. Right: **Queue monitor** and the preview panel.
 
 1. **Pick a model.** The picker card opens a searchable list (`Search model name, id or family…`) with the chips `All / Video / Image / Audio / 3D`. The dot marks file status: green *files ready*, amber *partial files*, red *files missing*, grey *files unknown*. The line under the card counts `N/M models with files`. The last choice is remembered by the browser.
-2. **Write the prompt.** The counter shows `N / limit`; the limit is a guideline, not a hard cap. The negative prompt is a collapsible section that opens by itself when it has text. **⚙ Enhancer** jumps to the model's prompt enhancer setting, **Copy prompt** copies the text.
+2. **Write the prompt.** The counter shows `N / limit`; the limit is a guideline, not a hard cap. The negative prompt is a collapsible section that opens by itself when it has text. **⚙ Enhancer** jumps to the model's prompt enhancer setting, **Copy prompt** copies the text, and H3 Ref2VA models also offer a **Scene Studio** shortcut.
 3. **Attach media** in **Media inputs**. Slots are derived from the model: *Start frame*, *End frame*, *Image guide*, *Reference images*, *Mask image*, *Guide video*, *Guide audio*, plus any attachment the model already has. **Pick** (or **Add** / **Replace**) uploads a file; **Gallery** picks one from the Media Center; **✕** clears the slot. Only *Reference images* takes several files (up to 32 per pick). Images, videos and audio up to 512 MiB are accepted; a file of the wrong kind is refused with an explanation. If the model has no media inputs, the card says so and still offers an additional attachment row.
 4. **Set parameters.** The form is built from the selected model in the groups *Generation*, *Motion*, *Sampling*, *Inputs & conditioning*, *Performance* and *Model options*. A changed value gets a **Modified** badge and its own **Reset**; each group has **Reset group**, the footer has **Reset all to defaults**. Keys the model does not declare are never dropped: they are listed under **Not supported** with a **Remove** button. Switching models keeps compatible values and offers **Drop unsupported** for the rest.
 5. **Load a preset** in **Presets & profiles**. Only the parameters the preset changes are applied; the notice lists them and offers **Undo**.
 6. **Advanced JSON** always shows the complete settings object, including unknown keys. **Reload**, **Format** and **Apply JSON** (also Ctrl+Enter) edit it; invalid JSON or a settings object for another model is reported and never applied.
 7. Press **Run**. The arrow next to it opens a menu with **Submit**, **Reset to defaults** and **Open Queue**. The **Queue monitor** card follows the three latest jobs of this tab with progress, phase, output files and **Cancel**; results appear in the preview panel on the right (tabs `All / Video / Image / Audio / World`, **Refresh**).
+
+## Scene Studio
+
+Scene Studio (`#/scene-studio`) embeds the local 18+ H3 Scene Studio prompt builder inside Cockpit for MiniMax H3 Ref2Vid storyboards. Build a scene and press **Send to Generate**: Cockpit switches to an available H3 Ref2VA model when one is present and places the generated prompt in Generate's Prompt field. Saved prompts stay in this browser's local storage.
 
 ## 3D Pose & Camera
 

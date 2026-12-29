@@ -34,6 +34,9 @@ runtime or transfer outputs between separate applications.
 - **Generate** supports interactive experiments. Choose a model and preset,
   edit prompts and parameters, attach media, run a job and inspect the result.
   The JSON editor and 3D Pose & Camera provide additional control.
+- **Scene Studio** is a local 18+ prompt builder for MiniMax H3 Ref2Vid
+  storyboards. A generated prompt can be sent straight to Generate on an H3
+  Ref2VA model.
 - **Workflow** supports complex, reproducible and automated pipelines.
   Build and save node graphs, reuse templates and blocks, run up to a selected
   node or retry from a failed node. Output reuse is opt-in. Random-seed nodes

@@ -188,3 +188,24 @@ def test_release_model_returns_none_and_releases_through_the_host(monkeypatch):
     plugin.app = types.SimpleNamespace(plugin_manager=types.SimpleNamespace(get_all_plugins=lambda: {}))
     assert plugin.release_model() is None
     assert calls == ["released"]
+
+
+def test_scene_studio_page_served_under_mount(tmp_path, monkeypatch):
+    """Scene Studio is a same-origin static page under /cockpit/, built from frontend/public."""
+    plugin = _make_plugin(tmp_path, monkeypatch)
+    page = Path(PLUGIN_DIR) / "web" / "spa" / "scene-studio.html"
+    if not page.is_file():
+        pytest.skip("web/spa is not built in this checkout (run npm run build)")
+    outer = FastAPI()
+    outer.mount("/cockpit", plugin.create_web_app())
+    client = TestClient(outer)
+
+    response = client.get("/cockpit/scene-studio.html")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-frame-options"] == "SAMEORIGIN"
+    assert "frame-ancestors 'self'" in response.headers["content-security-policy"]
+    assert "text/html" in response.headers["content-type"]
+    assert "<title>H3 Scene Studio</title>" in response.text
+    assert 'id="out"' in response.text
+    assert "fonts.googleapis.com" not in response.text

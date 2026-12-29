@@ -9,6 +9,7 @@ export interface PromptCardProps {
   onPromptChange: (value: string) => void;
   onNegativeChange: (value: string) => void;
   onToast: (message: string, isError?: boolean) => void;
+  onOpenSceneStudio?: () => void;
 }
 
 async function copyTextFallback(text: string): Promise<boolean> {
@@ -46,6 +47,7 @@ export function PromptCard({
   onPromptChange,
   onNegativeChange,
   onToast,
+  onOpenSceneStudio,
 }: PromptCardProps) {
   const [negativeOpen, setNegativeOpen] = useState(() => Boolean(negativePrompt.trim()));
   useEffect(() => {
@@ -88,6 +90,17 @@ export function PromptCard({
         <button type="button" className="btn btn-quiet btn-xs" data-action="focus-enhancer" onClick={focusEnhancer} title="Go to prompt enhancer settings">
           ⚙ Enhancer
         </button>
+        {onOpenSceneStudio ? (
+          <button
+            type="button"
+            className="btn btn-quiet btn-xs"
+            data-testid="prompt-open-scene-studio"
+            onClick={onOpenSceneStudio}
+            title="Build an H3 Ref2Vid storyboard prompt in Scene Studio"
+          >
+            Scene Studio
+          </button>
+        ) : null}
         <button
           type="button"
           className="btn btn-quiet btn-xs"

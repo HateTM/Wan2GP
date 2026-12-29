@@ -100,13 +100,14 @@ The web app is registered through `WAN2GPPlugin.register_web_app(WEB_PATH)` (`WE
 
 ## Scope (current: 2.1.0)
 
-Cockpit is a single-page app with nine sections, all reachable from the top navigation bar and by hash:
+Cockpit is a single-page app with ten sections, all reachable from the top navigation bar and by hash:
 
 | Section | Hash | What it does |
 |---|---|---|
 | **Dashboard** | `#/dashboard` | Runtime, model output, GPU and environment cards, active tasks and the latest media |
 | **Generate** | `#/generate` | Model picker, prompts, parameter form, presets, media slots, JSON editor, 3D Pose & Camera and Run |
 | **Workflow** | `#/workflow` | React Flow node editor over the native `graph/` engine, with a library of graphs, templates and blocks |
+| **Scene Studio** | `#/scene-studio` | Local 18+ H3 Ref2Vid storyboard and prompt builder; **Send to Generate** selects an available H3 Ref2VA model and fills the prompt |
 | **Media Center** | `#/gallery` | Gallery of WanGP outputs with search, filters, lightbox, upload and SendTo |
 | **Queue** | `#/queue` | Unified list of generation jobs and workflow runs with progress, Cancel and Repeat |
 | **Models** | `#/models` | Model catalogue with availability, presets and LoRA inventory |
