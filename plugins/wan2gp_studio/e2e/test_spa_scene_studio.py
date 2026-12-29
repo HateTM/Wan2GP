@@ -350,6 +350,16 @@ def test_scene_studio_refs_localization_and_enhancer(scene_server_url, scene_bro
         page.get_by_test_id("scene-studio-enhance-undo").click()
         expect(prompt_box).to_have_value(original_prompt, timeout=10000)
 
+        # One-click variation reuses the enhancer with a variation instruction, then undo.
+        variation_button = page.get_by_test_id("scene-studio-variation")
+        expect(variation_button).to_be_enabled(timeout=15000)
+        variation_button.click()
+        expect(prompt_box).to_have_value(
+            re.compile("Create a fresh variation of this scene"), timeout=15000
+        )
+        page.get_by_test_id("scene-studio-enhance-undo").click()
+        expect(prompt_box).to_have_value(original_prompt, timeout=10000)
+
         # Save/load restores references together with the prompt.
         page.get_by_test_id("scene-studio-save-prompt").click()
         expect(page.get_by_test_id("scene-studio-save-row")).to_have_count(1, timeout=10000)

@@ -71,6 +71,9 @@ const STAGE_USE: Record<string, string> = {
 
 const STAGE_ORDER = ["intro", "tease", "hj", "bj", "breast", "sex", "cum"];
 
+const SCENE_VARIATION_CONTEXT =
+  "Create a fresh variation of this scene: keep the same characters, setting and style, but change the camera angle, posing and action beats so it reads as an alternative take. Return a complete storyboard prompt.";
+
 const BYPASS_TEXT_IDS = new Set([
   "inBypassText",
   "teBypassText",
@@ -396,6 +399,7 @@ function SceneStudioEditor({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
   const [previousPrompt, setPreviousPrompt] = useState<string | null>(null);
   const [enhancing, setEnhancing] = useState(false);
+  const [enhanceMode, setEnhanceMode] = useState<"enhance" | "variation">("enhance");
   const [enhanceError, setEnhanceError] = useState("");
   const refsCompatible = supportsReferenceImages(targetModel);
   const outRef = useRef<HTMLTextAreaElement>(null);
@@ -663,7 +667,7 @@ function SceneStudioEditor({
     && !busy,
   );
 
-  const enhanceCurrentPrompt = async () => {
+  const runPromptEnhance = async (mode: "enhance" | "variation") => {
     const source = normalizeScenePrompt(prompt);
     if (!source) {
       jobsStore.getState().pushToast("error", t("enhanceGenerateFirst"));
@@ -679,11 +683,15 @@ function SceneStudioEditor({
       return;
     }
     if (enhancing || busy) return;
+    setEnhanceMode(mode);
     setEnhancing(true);
     setEnhanceError("");
     try {
       const allPoses = pose ? [pose, ...extraPoses] : extraPoses;
-      const context = poseEnhanceContext(allPoses);
+      const poseContext = poseEnhanceContext(allPoses);
+      const context = mode === "variation"
+        ? [poseContext, SCENE_VARIATION_CONTEXT].filter(Boolean).join("\n")
+        : poseContext;
       const response = await postJson<{ prompt: string }>(
         "scene-studio/enhance",
         { prompt: source, model_type: modelType, ...(context ? { context } : {}) },
@@ -693,7 +701,7 @@ function SceneStudioEditor({
       setPreviousPrompt(prompt);
       setPrompt(response.prompt);
       onPromptChange(response.prompt);
-      jobsStore.getState().pushToast("success", t("enhanced"));
+      jobsStore.getState().pushToast("success", t(mode === "variation" ? "variationReady" : "enhanced"));
     } catch (error) {
       const message = errorMessage(error, t("enhanceFailed"));
       setEnhanceError(message);
@@ -702,6 +710,9 @@ function SceneStudioEditor({
       setEnhancing(false);
     }
   };
+
+  const enhanceCurrentPrompt = () => runPromptEnhance("enhance");
+  const createPromptVariation = () => runPromptEnhance("variation");
 
   const restorePreviousPrompt = () => {
     if (previousPrompt === null) return;
@@ -1255,6 +1266,15 @@ function SceneStudioEditor({
               >
                 {enhancing ? t("enhancingBtn") : t("enhanceBtn")}
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="scene-studio-variation"
+                disabled={!canEnhance}
+                onClick={() => void createPromptVariation()}
+              >
+                {t("variationBtn")}
+              </button>
               {previousPrompt !== null && (
                 <button
                   type="button"
@@ -1279,7 +1299,7 @@ function SceneStudioEditor({
             )}
             {enhancing && (
               <p className="muted scene-enhance-hint" data-testid="scene-studio-enhance-busy">
-                {t("enhancingBusy")}
+                {enhanceMode === "variation" ? t("variationBusy") : t("enhancingBusy")}
               </p>
             )}
             {enhanceError && (
