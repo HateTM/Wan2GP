@@ -302,6 +302,53 @@ def test_saves_refs_validation_and_persistence(tmp_path):
     assert any(entry.get("refs") == ["images/a.png", "images/b.png"] for entry in stored)
 
 
+def test_saves_pose_validation_and_persistence(tmp_path):
+    client = _client(tmp_path)
+    pose = {
+        "modelType": "minimax_h3_ref2va",
+        "targetKey": "image_start",
+        "applyMode": "image_start",
+        "mapKind": "pose",
+        "path": "images/pose-map.png",
+        "mediaId": "media-1",
+        "name": "pose-map.png",
+        "record": {
+            "version": 1,
+            "mapKind": "pose",
+            "applyMode": "image_start",
+            "targetKey": "image_start",
+            "rendered": {"mediaId": "media-1", "path": "images/pose-map.png", "at": 1},
+        },
+    }
+    saved = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Scene with pose", "pose": pose},
+    )
+    assert saved.status_code == 200
+    item = saved.json()["item"]
+    assert item["pose"]["path"] == "images/pose-map.png"
+    assert item["pose"]["record"]["version"] == 1
+
+    listed = client.get("/cockpit/api/scene-studio/saves").json()["saves"]
+    assert listed[0]["pose"]["modelType"] == "minimax_h3_ref2va"
+
+    legacy = client.post("/cockpit/api/scene-studio/saves", json={"text": "Prompt only"})
+    assert legacy.status_code == 200
+    assert "pose" not in legacy.json()["item"]
+
+    bad_pose = client.post("/cockpit/api/scene-studio/saves", json={"text": "Bad pose", "pose": "images/p.png"})
+    assert bad_pose.status_code == 400
+    missing_path = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "No path", "pose": {"modelType": "m", "record": {"version": 1}}},
+    )
+    assert missing_path.status_code == 400
+
+    state_file = tmp_path / "workspaces" / "studio" / "scene_studio_saves.json"
+    stored = json.loads(state_file.read_text(encoding="utf-8"))
+    assert any(entry.get("pose", {}).get("path") == "images/pose-map.png" for entry in stored)
+
+
 class _FakeEnhanceSession:
     def __init__(self):
         self._state = {"active_form": "add", "all_settings": {}, "untouched": True}

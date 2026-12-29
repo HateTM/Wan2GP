@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { useStore } from "zustand";
+import type { ScenePoseState } from "../scene-studio/types";
 
 export interface PendingAttachment {
   path: string;
@@ -12,6 +13,7 @@ export interface SceneHandoff {
   prompt: string;
   imageRefs: string[];
   droppedRefs?: boolean;
+  pose?: ScenePoseState | null;
 }
 
 export interface GenerateDraft {

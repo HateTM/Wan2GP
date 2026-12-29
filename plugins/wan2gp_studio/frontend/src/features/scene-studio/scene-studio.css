@@ -566,11 +566,29 @@
 }
 
 /* References */
-.scene-refs-card {
+.scene-refs-card,
+.scene-pose-card {
   display: flex;
   flex-direction: column;
   gap: 9px;
   padding: 12px;
+}
+
+.scene-pose-item {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.scene-pose-empty {
+  margin: 0;
+  padding: 10px;
+  font-size: 12px;
 }
 
 .scene-refs-head {
@@ -796,7 +814,8 @@
     text-align: left;
   }
 
-  .scene-ref-item {
+  .scene-ref-item,
+  .scene-pose-item {
     grid-template-columns: auto 44px minmax(0, 1fr);
   }
 

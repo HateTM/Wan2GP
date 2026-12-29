@@ -1,5 +1,7 @@
 import {
   Fragment,
+  Suspense,
+  lazy,
   useCallback,
   useEffect,
   useId,
@@ -11,13 +13,16 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, deleteJson, postJson } from "../../api/client";
-import { listModels } from "../../api/models";
+import { getModelDetail, listModels } from "../../api/models";
 import type { ModelMetadataRecord } from "../../api/types";
 import { jobsStore } from "../queue/jobsManager";
 import { generateUiStore, useGenerateUiStore } from "../generate/generateUiStore";
 import { ConfirmDialog } from "../../components/ModalDialog";
 import { isH3Ref2vaModel, normalizeScenePrompt, pickH3Ref2vaModel } from "./handoff";
 import { SceneReferences } from "./SceneReferences";
+import { ScenePoseCard } from "./ScenePoseCard";
+import { parseScenePose, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
+import { getPoseTargets } from "../pose-camera/availableTargets";
 import {
   SCENE_DRAFT_STORAGE_KEY,
   readSceneLang,
@@ -34,6 +39,7 @@ import type {
   FormValue,
   SchemaField,
   SceneEnhanceStatus,
+  ScenePoseState,
   SceneReference,
   SceneStudioActionResponse,
   SceneStudioMeta,
@@ -44,6 +50,10 @@ import type {
   ToolbarButton,
 } from "./types";
 import "./scene-studio.css";
+
+const PoseCameraModal = lazy(() =>
+  import("../pose-camera/PoseCameraModal").then((module) => ({ default: module.PoseCameraModal })),
+);
 
 const STAGE_USE: Record<string, string> = {
   intro: "useIntro",
@@ -130,6 +140,7 @@ interface SceneDraft {
   form: FormState;
   prompt: string;
   refs: SceneReference[];
+  pose: ScenePoseState | null;
 }
 
 function readSceneDraft(): Partial<SceneDraft> | null {
@@ -146,7 +157,8 @@ function readSceneDraft(): Partial<SceneDraft> | null {
     const refs = Array.isArray(parsed.refs)
       ? (parsed.refs as SceneReference[]).filter((item) => item && typeof item.path === "string")
       : undefined;
-    return { form, prompt, refs };
+    const pose = parseScenePose(parsed.pose);
+    return { form, prompt, refs, pose };
   } catch {
     return null;
   }
@@ -307,6 +319,13 @@ function SceneStudioEditor({
   onPromptChange,
   refs,
   onRefsChange,
+  pose,
+  onPoseChange,
+  poseModelType,
+  poseCanOpen,
+  poseNeedsModel,
+  posePending,
+  onOpenPose,
   targetModel,
   enhanceStatus,
 }: {
@@ -315,6 +334,13 @@ function SceneStudioEditor({
   onPromptChange: (prompt: string) => void;
   refs: SceneReference[];
   onRefsChange: (refs: SceneReference[]) => void;
+  pose: ScenePoseState | null;
+  onPoseChange: (pose: ScenePoseState | null) => void;
+  poseModelType: string | null;
+  poseCanOpen: boolean;
+  poseNeedsModel: boolean;
+  posePending: boolean;
+  onOpenPose: () => void;
   targetModel: ModelMetadataRecord | null;
   enhanceStatus: SceneEnhanceStatus;
 }) {
@@ -363,17 +389,17 @@ function SceneStudioEditor({
   }, [savesQuery.data]);
 
   useEffect(() => {
-    writeSceneDraft({ form, prompt, refs });
-  }, [form, prompt, refs]);
+    writeSceneDraft({ form, prompt, refs, pose });
+  }, [form, prompt, refs, pose]);
 
   const isDirty = useMemo(() => {
     if (prompt !== schema.texts.defaultOut) return true;
-    if (refs.length > 0) return true;
+    if (refs.length > 0 || pose) return true;
     for (const key of Object.keys(form)) {
       if (!Object.is(form[key], schema.defaults[key])) return true;
     }
     return false;
-  }, [form, prompt, refs, schema]);
+  }, [form, prompt, refs, pose, schema]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -535,7 +561,7 @@ function SceneStudioEditor({
     try {
       const response = await postJson<{ item: SceneStudioSave; saves: SceneStudioSave[] }>(
         "scene-studio/saves",
-        { text: prompt, stages, refs: refs.map((item) => item.path) },
+        { text: prompt, stages, refs: refs.map((item) => item.path), pose },
       );
       applySaves(response.saves);
       jobsStore.getState().pushToast("success", t("saved"));
@@ -557,6 +583,7 @@ function SceneStudioEditor({
       loadedRefs.push(known ?? { path: clean, name: referenceName(clean) });
     }
     onRefsChange(loadedRefs);
+    onPoseChange(parseScenePose(item.pose));
   };
 
   const deleteSave = async (saveId: string) => {
@@ -1100,6 +1127,17 @@ function SceneStudioEditor({
               <span className="chip" key={index}>{chip}</span>
             ))}
           </div>
+          <ScenePoseCard
+            lang={lang}
+            pose={pose}
+            modelType={poseModelType}
+            canOpen={poseCanOpen}
+            needsModel={poseNeedsModel}
+            pending={posePending}
+            disabled={busy}
+            onOpen={onOpenPose}
+            onClear={() => onPoseChange(null)}
+          />
           <SceneReferences
             refs={refs}
             lang={lang}
@@ -1259,13 +1297,28 @@ export function SceneStudioView() {
   const models: ModelMetadataRecord[] = Array.isArray(modelsQuery.data) ? modelsQuery.data : [];
   const selectedModel = useGenerateUiStore((s) => s.selectedModel);
   const targetModel = pickH3Ref2vaModel(models, selectedModel);
-  const promptRef = useRef("");
+  const promptRef = useRef(readSceneDraft()?.prompt ?? "");
   const [lang, setLang] = useState<SceneLang>(readSceneLang);
   const t = useCallback(
     (key: SceneTextKey, vars?: Record<string, string | number>) => sceneText(lang, key, vars),
     [lang],
   );
   const [refs, setRefs] = useState<SceneReference[]>(() => readSceneDraft()?.refs ?? []);
+  const [pose, setPose] = useState<ScenePoseState | null>(() => readSceneDraft()?.pose ?? null);
+  const [poseModalOpen, setPoseModalOpen] = useState(false);
+  const poseModel = targetModel ?? models.find((model) => String(model.model_type || "") === selectedModel) ?? null;
+  const poseModelType = poseModel ? String(poseModel.model_type || "") : "";
+  const poseDetailQuery = useQuery({
+    queryKey: ["models", "detail", poseModelType],
+    queryFn: () => getModelDetail(poseModelType),
+    enabled: Boolean(poseModelType),
+    staleTime: 30_000,
+    gcTime: 60_000,
+  });
+  const poseDetail = poseDetailQuery.data;
+  const poseTargets = poseDetail ? getPoseTargets(poseDetail) : [];
+  const poseCanOpen = Boolean(poseDetail && poseTargets.length > 0);
+  const poseNeedsModel = !poseModelType;
 
   const schemaQuery = useQuery<SceneStudioSchema>({
     queryKey: ["scene-studio", "schema", lang],
@@ -1306,9 +1359,10 @@ export function SceneStudioView() {
       ? refs.map((item) => item.path.trim()).filter(Boolean).slice(0, 9)
       : [];
     const droppedRefs = refs.length > 0 && imageRefs.length === 0;
-    store.queueSceneHandoff({ prompt, imageRefs, droppedRefs: droppedRefs || undefined });
+    const handoffPose = pose && pose.path ? pose : undefined;
+    store.queueSceneHandoff({ prompt, imageRefs, droppedRefs: droppedRefs || undefined, pose: handoffPose });
     window.location.hash = "#/generate";
-  }, [refs, selectedModel, targetModel, t]);
+  }, [pose, refs, selectedModel, targetModel, t]);
 
   return (
     <div className="scene-studio-view" data-testid="scene-studio-view" lang={lang}>
@@ -1359,10 +1413,38 @@ export function SceneStudioView() {
           onPromptChange={handlePromptChange}
           refs={refs}
           onRefsChange={handleRefsChange}
+          pose={pose}
+          onPoseChange={setPose}
+          poseModelType={poseModelType || null}
+          poseCanOpen={poseCanOpen}
+          poseNeedsModel={poseNeedsModel}
+          posePending={poseDetailQuery.isLoading}
+          onOpenPose={() => setPoseModalOpen(true)}
           targetModel={targetModel}
           enhanceStatus={enhanceStatus}
         />
       )}
+      {poseModalOpen && poseDetail && poseModelType ? (
+        <Suspense fallback={<div className="pose-modal-backdrop"><div className="card pose-loading">{t("poseModalLoading")}</div></div>}>
+          <PoseCameraModal
+            modelType={poseModelType}
+            detail={poseDetail}
+            settings={pose ? { studio_pose_camera: pose.record } : {}}
+            resolution={pose?.record.resolution || String(poseDetail.defaults?.resolution || "1024x1024")}
+            initialTargetKey={pose?.targetKey || preferredPoseTargetKey(poseTargets)}
+            mode="settings"
+            onApplySettings={(nextSettings, meta) => {
+              const nextPose = scenePoseFromSettings(poseModelType, nextSettings, meta);
+              if (nextPose) {
+                setPose(nextPose);
+                jobsStore.getState().pushToast("success", t("poseApplied"));
+              }
+            }}
+            onClose={() => setPoseModalOpen(false)}
+            onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

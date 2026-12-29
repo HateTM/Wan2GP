@@ -109,6 +109,19 @@ const RU = {
   posCenter: "по центру",
   posLower: "снизу",
   posBottom: "снизу",
+  poseTitle: "Поза и контроль",
+  poseHint: "OpenPose, depth или силуэт из 3D Pose & Camera. Карта добавляется в Generate вместе с промптом и референсами.",
+  poseEmpty: "Карта позы не выбрана. Откройте 3D Pose & Camera, выберите пресет и получите контрольную карту.",
+  poseOpen: "Открыть 3D Pose & Camera",
+  poseEdit: "Изменить",
+  poseRemove: "Убрать",
+  poseReady: "Карта выбрана",
+  poseNone: "Нет карты",
+  poseNoModel: "Нужна локальная модель H3 Ref2VA или другая модель с поддержкой позы.",
+  poseModelLoading: "Загрузка параметров модели…",
+  poseUnsupported: "У выбранной модели нет входов, принимающих карту позы.",
+  poseApplied: "Карта позы применена из Scene Studio.",
+  poseModalLoading: "Загрузка 3D Pose & Camera…",
 } as const;
 
 export type SceneTextKey = keyof typeof RU;
@@ -202,6 +215,19 @@ const EN: Record<SceneTextKey, string> = {
   posCenter: "center",
   posLower: "lower",
   posBottom: "bottom",
+  poseTitle: "Pose & control",
+  poseHint: "OpenPose, depth or silhouette from 3D Pose & Camera. The map is sent to Generate together with the prompt and references.",
+  poseEmpty: "No pose map selected. Open 3D Pose & Camera, pick a preset and render a control map.",
+  poseOpen: "Open 3D Pose & Camera",
+  poseEdit: "Edit",
+  poseRemove: "Remove",
+  poseReady: "Map selected",
+  poseNone: "No map",
+  poseNoModel: "A local H3 Ref2VA model or another pose-capable model is required.",
+  poseModelLoading: "Loading model parameters…",
+  poseUnsupported: "The selected model has no image input that can take a pose map.",
+  poseApplied: "Pose control map applied from Scene Studio.",
+  poseModalLoading: "Loading 3D Pose & Camera…",
 };
 
 export const SCENE_TEXT: Record<SceneLang, Record<SceneTextKey, string>> = { ru: RU, en: EN };

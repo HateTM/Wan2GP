@@ -21,6 +21,8 @@ MAX_PROMPT_CHARS = 200_000
 MAX_LABEL_CHARS = 240
 MAX_REFS = 9
 MAX_REF_PATH_CHARS = 4096
+MAX_POSE_JSON_CHARS = 100_000
+MAX_POSE_NAME_CHARS = 256
 QUICK_KINDS = ("intro", "tease", "hj", "bj", "breast", "sex", "cum")
 _ACTIONS = {
     "new_scene",
@@ -506,6 +508,42 @@ def _coerce_refs(raw: Any) -> list[str]:
     return result
 
 
+def _coerce_pose(raw: Any) -> dict[str, Any] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("Поле pose должно быть JSON-объектом.")
+    record = raw.get("record")
+    if not isinstance(record, dict):
+        raise ValueError("Поле pose.record должно быть JSON-объектом.")
+    try:
+        encoded_record = json.dumps(record, ensure_ascii=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Поле pose.record должно быть сериализуемым JSON.") from exc
+    if len(encoded_record) > MAX_POSE_JSON_CHARS:
+        raise ValueError("Слишком большой объект pose.record.")
+    rendered = record.get("rendered") if isinstance(record.get("rendered"), dict) else {}
+    path = str(raw.get("path") or rendered.get("path") or "").strip()
+    if not path:
+        raise ValueError("Поле pose.path обязательно.")
+    if len(path) > MAX_REF_PATH_CHARS:
+        raise ValueError("Слишком длинный путь pose.path.")
+    media_id = raw.get("mediaId", rendered.get("mediaId"))
+    if media_id is not None:
+        media_id = str(media_id)[:128]
+    name = str(raw.get("name") or "")[:MAX_POSE_NAME_CHARS]
+    return {
+        "modelType": str(raw.get("modelType") or "")[:128],
+        "targetKey": str(raw.get("targetKey") or record.get("targetKey") or "")[:128],
+        "applyMode": str(raw.get("applyMode") or record.get("applyMode") or "")[:128],
+        "mapKind": str(raw.get("mapKind") or record.get("mapKind") or "")[:64],
+        "path": path,
+        "mediaId": media_id,
+        "name": name,
+        "record": record,
+    }
+
+
 def _saves_path(rt: Any) -> Path:
     return Path(rt.history.state_dir()) / "scene_studio_saves.json"
 
@@ -532,13 +570,20 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
             refs = _coerce_refs(entry.get("refs"))
         except ValueError:
             refs = []
-        items.append({
+        try:
+            pose = _coerce_pose(entry.get("pose"))
+        except ValueError:
+            pose = None
+        item = {
             "id": item_id,
             "at": str(entry.get("at") or ""),
             "label": str(entry.get("label") or "промпт")[:MAX_LABEL_CHARS],
             "text": text,
             "refs": refs,
-        })
+        }
+        if pose is not None:
+            item["pose"] = pose
+        items.append(item)
     return items[:MAX_SAVES]
 
 
@@ -567,6 +612,7 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
         raise ValueError("Промпт слишком большой для сохранения.")
     label = payload.get("label")
     refs = _coerce_refs(payload.get("refs"))
+    pose = _coerce_pose(payload.get("pose"))
     if not isinstance(label, str) or not label.strip():
         stages = payload.get("stages")
         stage_text = "+".join(str(part) for part in stages) if isinstance(stages, (list, tuple)) and stages else "сцена"
@@ -586,6 +632,8 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
             "text": text,
             "refs": refs,
         }
+        if pose is not None:
+            item["pose"] = pose
         items.insert(0, item)
         items = items[:MAX_SAVES]
         _write_saves(path, items)

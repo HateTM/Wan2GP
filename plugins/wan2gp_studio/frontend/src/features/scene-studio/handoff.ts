@@ -1,4 +1,6 @@
-import type { ModelMetadataRecord } from "../../api/types";
+import type { ModelMetadataRecord, PoseTarget } from "../../api/types";
+import { applyPosePathToSettings } from "../pose-camera/poseTargets";
+import type { ScenePoseState } from "./types";
 
 export const SCENE_STUDIO_PLACEHOLDER = "Hit New scene.";
 
@@ -43,4 +45,27 @@ export function pickH3Ref2vaModel(
     ?? candidates.find(isModelReady)
     ?? null
   );
+}
+
+export interface ScenePoseApplyResult {
+  settings: Record<string, unknown>;
+  applied: boolean;
+  dropped: boolean;
+}
+
+export function applyScenePoseToGenerateSettings(
+  settings: Record<string, unknown>,
+  targets: PoseTarget[],
+  pose: ScenePoseState | null | undefined,
+): ScenePoseApplyResult {
+  if (!pose) return { settings, applied: false, dropped: false };
+  const target = targets.find((item) => item.target_key === pose.targetKey)
+    ?? targets.find((item) => item.applyMode === pose.applyMode);
+  if (!target || !pose.path) return { settings, applied: false, dropped: true };
+  const next = applyPosePathToSettings(settings, target, pose.path);
+  return {
+    settings: { ...next, studio_pose_camera: pose.record },
+    applied: true,
+    dropped: false,
+  };
 }

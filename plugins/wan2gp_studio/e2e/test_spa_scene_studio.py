@@ -84,6 +84,7 @@ def scene_server_url(tmp_path_factory):
         {
             "model_type": model_type,
             "audio_only": False,
+            "image_prompt_types_allowed": "S",
             "prompt_enhancer_def": {"selection": ["T", "TI", "T1", "TI1"]},
         }
         if model_type == MODEL_H3
@@ -165,6 +166,59 @@ def test_scene_studio_prompt_handoff(scene_server_url, scene_browser):
         expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_H3, timeout=20000)
         expect(page.get_by_test_id("generate-prompt")).to_have_value(prompt, timeout=15000)
         expect(page.get_by_test_id("prompt-open-scene-studio")).to_be_visible()
+        assert not page_errors
+    finally:
+        context.close()
+
+
+def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
+    import json
+
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.add_init_script("localStorage.clear()")
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.get_by_test_id("scene-studio-action-go").click()
+        expect(page.get_by_test_id("scene-studio-prompt")).not_to_have_value("Hit New scene.", timeout=15000)
+
+        pose_open = page.get_by_test_id("scene-studio-pose-open")
+        expect(pose_open).to_be_enabled(timeout=15000)
+        pose_open.click()
+        modal = page.get_by_test_id("pose-modal")
+        expect(modal).to_be_visible(timeout=20000)
+        expect(page.locator('[data-testid="pose-viewport"] canvas')).to_have_count(1)
+        page.locator('[data-map-kind="pose"]').click()
+        page.locator('[data-pose-preset="raised-arm"]').click()
+        page.get_by_test_id("pose-apply").click()
+        expect(modal).to_be_hidden(timeout=30000)
+
+        item = page.get_by_test_id("scene-studio-pose-item")
+        expect(item).to_be_visible(timeout=10000)
+        expect(item).to_contain_text("pose")
+        expect(item).to_contain_text("image_refs")
+
+        # Scene draft restores the pose map after a reload.
+        page.reload()
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-pose-item")).to_be_visible(timeout=15000)
+
+        page.get_by_test_id("scene-studio-send").click()
+        expect(page).to_have_url(f"{scene_server_url}/cockpit/#/generate", timeout=10000)
+        expect(page.get_by_test_id("generate-current-model")).to_have_text(MODEL_H3, timeout=20000)
+        json_box = page.get_by_test_id("generate-settings-json")
+        expect(json_box).to_be_visible(timeout=15000)
+        settings = json.loads(json_box.input_value())
+        pose_cam = settings.get("studio_pose_camera")
+        assert isinstance(pose_cam, dict) and pose_cam["version"] == 1
+        assert pose_cam["mapKind"] == "pose" and pose_cam["palette"] == "openpose-coco"
+        assert pose_cam["joints"]["shoulderL"]["z"] != 0 or pose_cam["joints"]["elbowL"]["x"] != 0
+        refs = settings.get("image_refs")
+        assert isinstance(refs, list) and refs and refs[-1].endswith(".png")
+        assert Path(refs[-1]).exists()
         assert not page_errors
     finally:
         context.close()

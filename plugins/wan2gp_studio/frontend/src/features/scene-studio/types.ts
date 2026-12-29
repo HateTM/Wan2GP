@@ -1,3 +1,5 @@
+import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
+
 export type FormValue = string | boolean;
 export type FormState = Record<string, FormValue>;
 
@@ -172,12 +174,24 @@ export interface SceneStudioActionResponse {
   error: string | null;
 }
 
+export interface ScenePoseState {
+  modelType: string;
+  targetKey: string;
+  applyMode: string;
+  mapKind: string;
+  path: string;
+  mediaId?: string | null;
+  name?: string;
+  record: StudioPoseCameraRecord;
+}
+
 export interface SceneStudioSave {
   id: string;
   at: string;
   label: string;
   text: string;
   refs?: string[];
+  pose?: ScenePoseState | null;
 }
 
 export interface SceneReference {
