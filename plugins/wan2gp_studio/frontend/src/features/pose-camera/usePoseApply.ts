@@ -29,6 +29,46 @@ export interface AppliedPoseResult {
   record: StudioPoseCameraRecord;
 }
 
+export const POSE_MAP_CACHE_LIMIT = 8;
+
+const uploadedPoseMaps = new Map<string, AppliedPoseResult>();
+
+export function poseMapCacheKey(
+  args: Pick<ApplyPoseArgs, "mapKind" | "target" | "resolution" | "camera" | "joints">,
+): string {
+  return JSON.stringify([
+    args.mapKind,
+    args.target.applyMode,
+    args.target.target_key,
+    args.target.video_prompt_type_patch || "",
+    args.resolution,
+    [args.camera.position, args.camera.target, args.camera.fov],
+    args.joints,
+  ]);
+}
+
+export function getCachedPoseMap(key: string): AppliedPoseResult | null {
+  const cached = uploadedPoseMaps.get(key);
+  if (!cached) return null;
+  uploadedPoseMaps.delete(key);
+  uploadedPoseMaps.set(key, cached);
+  return cached;
+}
+
+export function cachePoseMap(key: string, result: AppliedPoseResult): void {
+  uploadedPoseMaps.delete(key);
+  uploadedPoseMaps.set(key, result);
+  while (uploadedPoseMaps.size > POSE_MAP_CACHE_LIMIT) {
+    const oldest = uploadedPoseMaps.keys().next().value;
+    if (oldest === undefined) break;
+    uploadedPoseMaps.delete(oldest);
+  }
+}
+
+export function clearPoseMapCache(): void {
+  uploadedPoseMaps.clear();
+}
+
 // Pure settings/node patch once a path is known — shared with Vitest and Workflow.
 export function patchPoseIntoSettings(
   settings: Record<string, unknown>,

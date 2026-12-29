@@ -35,7 +35,14 @@ import {
   type StudioPoseCameraRecord,
 } from "./poseTargets";
 import { createMapExporter, normalizeRenderSize, type MapExportBridge, type MapExporter } from "./renderMaps";
-import { patchPoseIntoNodeParams, patchPoseIntoSettings, renderBlobToUploadedPose } from "./usePoseApply";
+import {
+  cachePoseMap,
+  getCachedPoseMap,
+  patchPoseIntoNodeParams,
+  patchPoseIntoSettings,
+  poseMapCacheKey,
+  renderBlobToUploadedPose,
+} from "./usePoseApply";
 import { PoseSceneContent, type BridgeRefs, type PoseDiagnostics } from "./PoseScene3D";
 import { deleteUserPosePreset, loadUserPosePresets, saveUserPosePreset, type UserPosePreset } from "./userPresets";
 import "./pose-camera.css";
@@ -173,16 +180,27 @@ export function PoseCameraModal({
     try {
       const camSnapshot = effectiveCameraSnapshot();
       setCameraState(camSnapshot);
-      const blob = await exporterRef.current.exportMap(bridgeRef.current, mapKind, renderSize);
-      const applied = await renderBlobToUploadedPose({
-        blob,
+      const cacheKey = poseMapCacheKey({
         mapKind,
         target: selectedTarget,
         resolution,
         camera: camSnapshot,
         joints,
-        onProgress: (pct) => setProgress(pct),
       });
+      let applied = getCachedPoseMap(cacheKey);
+      if (!applied) {
+        const blob = await exporterRef.current.exportMap(bridgeRef.current, mapKind, renderSize);
+        applied = await renderBlobToUploadedPose({
+          blob,
+          mapKind,
+          target: selectedTarget,
+          resolution,
+          camera: camSnapshot,
+          joints,
+          onProgress: (pct) => setProgress(pct),
+        });
+        cachePoseMap(cacheKey, applied);
+      }
       if (mode === "nodeParams") {
         if (!onApplyNodeParams) throw new Error("Missing node apply handler");
         onApplyNodeParams(
