@@ -1,7 +1,7 @@
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import { cloneValue } from "../parameters/schemaAdapter";
 import { prepareJobSettings } from "../parameters/parameterState";
-import { setSlotPaths } from "../parameters/mediaRoles";
+import { kindOfMedia, setSlotPaths } from "../parameters/mediaRoles";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import { applyScenePosesToGenerateSettings, normalizeScenePrompt } from "./handoff";
 import { normalizePoseSubject, normalizeScenePosePair } from "./pose";
@@ -38,6 +38,51 @@ export function detailAcceptsReferenceImages(detail: ModelDetailResponse | null 
     }
   }
   return false;
+}
+
+export function modelAcceptsStartImage(model: ModelMetadataRecord | null | undefined): boolean {
+  if (!model) return false;
+  const media = model.media_inputs;
+  if (media && typeof media === "object") {
+    const image = (media as Record<string, unknown>).image;
+    if (image && typeof image === "object" && "start" in image) {
+      return Boolean((image as Record<string, unknown>).start);
+    }
+  }
+  return false;
+}
+
+export function detailAcceptsStartImage(detail: ModelDetailResponse | null | undefined): boolean {
+  if (!detail) return false;
+  const defaults = detail.defaults && typeof detail.defaults === "object" ? detail.defaults : {};
+  if (Object.prototype.hasOwnProperty.call(defaults, "image_start")) return true;
+  if (modelAcceptsStartImage(detail.metadata)) return true;
+  return getPoseTargets(detail).some((target) => (
+    target.target_key === "image_start" || target.applyMode === "image_start"
+  ));
+}
+
+export function isSceneImagePath(path: string | null | undefined): boolean {
+  return kindOfMedia({ path: String(path || "") }) === "image";
+}
+
+function poseResolvesToStartImage(
+  targets: ReturnType<typeof getPoseTargets>,
+  pose: ScenePoseState | null | undefined,
+): boolean {
+  if (!pose || !pose.path) return false;
+  const target = targets.find((item) => item.target_key === pose.targetKey)
+    ?? targets.find((item) => item.applyMode === pose.applyMode);
+  return target?.target_key === "image_start";
+}
+
+export function posesTargetStartImage(
+  detail: ModelDetailResponse | null | undefined,
+  poses: Array<ScenePoseState | null | undefined>,
+): boolean {
+  if (!detail) return false;
+  const targets = getPoseTargets(detail);
+  return poses.some((pose) => poseResolvesToStartImage(targets, pose));
 }
 
 export function detailSupportsScenePose(
@@ -217,6 +262,8 @@ export interface SceneGenerationPayloadResult {
   payload: Record<string, unknown>;
   droppedRefs: boolean;
   droppedPose: boolean;
+  droppedStartImage: boolean;
+  startPoseConflict: boolean;
 }
 
 export function buildSceneGenerationPayload(args: {
@@ -226,6 +273,7 @@ export function buildSceneGenerationPayload(args: {
   refs: SceneReference[];
   pose: ScenePoseState | null;
   extraPoses?: ScenePoseState[];
+  startImage?: string | null;
   controlStrength?: number | null;
   strengthValues?: Partial<Record<SceneStrengthSetting, number>> | null;
   resolution?: string | null;
@@ -249,13 +297,38 @@ export function buildSceneGenerationPayload(args: {
     }
   }
 
+  const startImage = typeof args.startImage === "string" ? args.startImage.trim() : "";
+  let droppedStartImage = false;
+  let startImageApplied = false;
+  if (startImage) {
+    if (detailAcceptsStartImage(args.detail)) {
+      settings = setSlotPaths(settings, "image_start", [startImage]);
+      startImageApplied = true;
+    } else {
+      droppedStartImage = true;
+    }
+  }
+
   let droppedPose = false;
+  let startPoseConflict = false;
   const normalized = normalizeScenePosePair(args.pose, args.extraPoses);
   const poses = normalized.pose ? [normalized.pose, ...normalized.extraPoses] : [];
   if (poses.length > 0) {
-    const applied = applyScenePosesToGenerateSettings(settings, getPoseTargets(args.detail), poses);
+    const targets = getPoseTargets(args.detail);
+    const conflicting = startImageApplied
+      ? poses.filter((pose) => poseResolvesToStartImage(targets, pose))
+      : [];
+    const applicable = conflicting.length > 0
+      ? poses.filter((pose) => !poseResolvesToStartImage(targets, pose))
+      : poses;
+    startPoseConflict = conflicting.length > 0;
+    const applied = applicable.length > 0
+      ? applyScenePosesToGenerateSettings(settings, targets, applicable)
+      : { settings, applied: false, dropped: false, appliedCount: 0, droppedCount: 0 };
     if (applied.appliedCount > 0) settings = applied.settings;
-    droppedPose = applied.droppedCount > 0 || applied.appliedCount === 0;
+    droppedPose = startPoseConflict
+      || applied.droppedCount > 0
+      || (applicable.length > 0 && applied.appliedCount === 0);
   }
   const strengthControls = sceneStrengthControls(args.detail);
   const primaryStrength = strengthControls[0]?.key;
@@ -275,6 +348,8 @@ export function buildSceneGenerationPayload(args: {
     payload: prepareJobSettings(settings, args.modelType),
     droppedRefs,
     droppedPose,
+    droppedStartImage,
+    startPoseConflict,
   };
 }
 

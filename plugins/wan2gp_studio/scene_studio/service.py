@@ -514,6 +514,21 @@ def _coerce_refs(raw: Any) -> list[str]:
     return result
 
 
+def _coerce_start_image(raw: Any) -> str:
+    if raw is None:
+        return ""
+    if isinstance(raw, dict):
+        raw = raw.get("path")
+    if raw is None:
+        return ""
+    if not isinstance(raw, str):
+        raise ValueError("Поле startImage должно быть строкой пути к изображению.")
+    path = raw.strip()
+    if len(path) > MAX_REF_PATH_CHARS:
+        raise ValueError("Слишком длинный путь startImage.")
+    return path
+
+
 def _coerce_pose_subject(raw: Any) -> str:
     if raw is None or raw == "":
         return ""
@@ -614,6 +629,10 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
         except ValueError:
             refs = []
         try:
+            start_image = _coerce_start_image(entry.get("startImage"))
+        except ValueError:
+            start_image = ""
+        try:
             pose = _coerce_pose(entry.get("pose"))
         except ValueError:
             pose = None
@@ -628,6 +647,8 @@ def _read_saves(path: Path) -> list[dict[str, Any]]:
             "text": text,
             "refs": refs,
         }
+        if start_image:
+            item["startImage"] = start_image
         if pose is not None:
             item["pose"] = pose
         if extra_poses:
@@ -661,6 +682,7 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
         raise ValueError("Промпт слишком большой для сохранения.")
     label = payload.get("label")
     refs = _coerce_refs(payload.get("refs"))
+    start_image = _coerce_start_image(payload.get("startImage"))
     pose = _coerce_pose(payload.get("pose"))
     extra_poses = _coerce_extra_poses(payload.get("extraPoses"))
     if not isinstance(label, str) or not label.strip():
@@ -682,6 +704,8 @@ def add_save(rt: Any, payload: Any) -> dict[str, Any]:
             "text": text,
             "refs": refs,
         }
+        if start_image:
+            item["startImage"] = start_image
         if pose is not None:
             item["pose"] = pose
         if extra_poses:
@@ -742,6 +766,7 @@ def _history_key(item: dict[str, Any]) -> str:
             item.get("form"),
             item.get("text"),
             item.get("refs"),
+            item.get("startImage") or "",
             item.get("pose"),
             item.get("extraPoses"),
             item.get("result"),
@@ -779,6 +804,10 @@ def _read_history(path: Path) -> list[dict[str, Any]]:
         except ValueError:
             refs = []
         try:
+            start_image = _coerce_start_image(entry.get("startImage"))
+        except ValueError:
+            start_image = ""
+        try:
             pose = _coerce_pose(entry.get("pose"))
         except ValueError:
             pose = None
@@ -800,6 +829,8 @@ def _read_history(path: Path) -> list[dict[str, Any]]:
             "refs": refs,
             "result": result,
         }
+        if start_image:
+            item["startImage"] = start_image
         if pose is not None:
             item["pose"] = pose
         if extra_poses:
@@ -837,6 +868,7 @@ def add_history_entry(rt: Any, payload: Any) -> dict[str, Any]:
     label = label.replace("<", "").replace(">", "").strip()[:MAX_LABEL_CHARS]
     form = _coerce_form(payload.get("form"))
     refs = _coerce_refs(payload.get("refs"))
+    start_image = _coerce_start_image(payload.get("startImage"))
     pose = _coerce_pose(payload.get("pose"))
     extra_poses = _coerce_extra_poses(payload.get("extraPoses"))
     result = _coerce_history_result(payload.get("result"))
@@ -851,6 +883,8 @@ def add_history_entry(rt: Any, payload: Any) -> dict[str, Any]:
         "refs": refs,
         "result": result,
     }
+    if start_image:
+        item["startImage"] = start_image
     if pose is not None:
         item["pose"] = pose
     if extra_poses:

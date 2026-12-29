@@ -12,7 +12,9 @@ export interface PendingAttachment {
 export interface SceneHandoff {
   prompt: string;
   imageRefs: string[];
+  startImage?: string | null;
   droppedRefs?: boolean;
+  droppedStartImage?: boolean;
   pose?: ScenePoseState | null;
   poses?: ScenePoseState[];
 }

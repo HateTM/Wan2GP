@@ -23,6 +23,7 @@ import { JsonEditor } from "./JsonEditor";
 import { PreviewPanel } from "./PreviewPanel";
 import { promptLimitForDetail } from "./modelUtils";
 import { applyScenePosesToGenerateSettings, isH3Ref2vaArchitecture } from "../scene-studio/handoff";
+import { detailAcceptsStartImage, posesTargetStartImage } from "../scene-studio/sceneGeneration";
 import { jobSubscriptions, useJobsStore, jobsStore } from "../queue/jobsManager";
 import { JobMiniCard } from "../queue/JobMonitor";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -227,15 +228,28 @@ export function GenerateView() {
         || targets.some((target) => target.applyMode === pose.applyMode)),
     );
     const handoffPoses = rawPoses.filter(matchesTarget);
-    const matchedCount = handoffPoses.length;
-    const droppedPoseCount = rawPoses.length - matchedCount;
+    const startImage = typeof pendingSceneHandoff.startImage === "string"
+      ? pendingSceneHandoff.startImage.trim()
+      : "";
+    const startAccepted = Boolean(startImage) && detailAcceptsStartImage(detail);
+    const startConflictPoses = startAccepted
+      ? handoffPoses.filter((pose) => posesTargetStartImage(detail, [pose]))
+      : [];
+    const applicablePoses = startConflictPoses.length > 0
+      ? handoffPoses.filter((pose) => !startConflictPoses.includes(pose))
+      : handoffPoses;
+    const matchedCount = applicablePoses.length;
+    const droppedPoseCount = rawPoses.length - handoffPoses.length;
     updateSettings((prev) => {
       let next: Record<string, unknown> = { ...prev, prompt: pendingSceneHandoff.prompt };
       if (pendingSceneHandoff.imageRefs.length > 0) {
         next = setSlotPaths(next, "image_refs", pendingSceneHandoff.imageRefs);
       }
+      if (startAccepted) {
+        next = setSlotPaths(next, "image_start", [startImage]);
+      }
       if (matchedCount > 0) {
-        next = applyScenePosesToGenerateSettings(next, targets, handoffPoses).settings;
+        next = applyScenePosesToGenerateSettings(next, targets, applicablePoses).settings;
       }
       return next;
     });
@@ -248,6 +262,22 @@ export function GenerateView() {
       jobsStore.getState().pushToast(
         "info",
         "Reference images were not transferred: the target model does not accept reference images.",
+      );
+    }
+    if (startAccepted) {
+      jobsStore.getState().pushToast("info", "Start frame applied from Scene Studio");
+    } else if (startImage || pendingSceneHandoff.droppedStartImage) {
+      jobsStore.getState().pushToast(
+        "info",
+        "Start frame was not transferred: the target model does not accept a start frame.",
+      );
+    }
+    if (startConflictPoses.length > 0) {
+      jobsStore.getState().pushToast(
+        "info",
+        startConflictPoses.length === 1
+          ? "The pose control map targeting the start frame was skipped: the start frame takes priority."
+          : `${formatCount(startConflictPoses.length, "pose control map")} targeting the start frame were skipped: the start frame takes priority.`,
       );
     }
     if (matchedCount > 0) {

@@ -37,7 +37,7 @@ import {
   type SceneHistoryEntry,
   type SceneSnapshot,
 } from "./sceneHistory";
-import { poseEnhanceContext } from "./sceneGeneration";
+import { isSceneImagePath, modelAcceptsStartImage, poseEnhanceContext } from "./sceneGeneration";
 import { removePromptVariant, pushPromptVariant, type PromptVariant } from "./sceneVariants";
 import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings, sceneSubjectOptions, withPoseSubject } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -143,6 +143,11 @@ function supportsReferenceImages(model: ModelMetadataRecord | null): boolean {
   return isH3Ref2vaModel(model);
 }
 
+function supportsStartImage(model: ModelMetadataRecord | null): boolean {
+  if (!model) return false;
+  return modelAcceptsStartImage(model) || isH3Ref2vaModel(model);
+}
+
 const PRONOUN_KEYS: Record<string, SceneTextKey> = {
   she: "pronounShe",
   he: "pronounHe",
@@ -162,6 +167,7 @@ interface SceneDraft {
   form: FormState;
   prompt: string;
   refs: SceneReference[];
+  startImage: string;
   pose: ScenePoseState | null;
   extraPoses: ScenePoseState[];
   result: SceneGenerationResult | null;
@@ -186,13 +192,19 @@ function readSceneDraft(): Partial<SceneDraft> | null {
     const refs = Array.isArray(parsed.refs)
       ? (parsed.refs as SceneReference[]).filter((item) => item && typeof item.path === "string")
       : undefined;
+    const startImage = typeof parsed.startImage === "string"
+      ? parsed.startImage.trim()
+      : parsed.startImage && typeof parsed.startImage === "object" && !Array.isArray(parsed.startImage)
+        && typeof (parsed.startImage as Record<string, unknown>).path === "string"
+        ? String((parsed.startImage as Record<string, unknown>).path).trim()
+        : undefined;
     const posePair = normalizeScenePosePair(parseScenePose(parsed.pose), parseScenePoseList(parsed.extraPoses));
     const rawResult = parsed.result;
     const result = rawResult && typeof rawResult === "object" && !Array.isArray(rawResult)
       && typeof (rawResult as Record<string, unknown>).path === "string"
       ? rawResult as SceneGenerationResult
       : null;
-    return { form, prompt, refs, pose: posePair.pose, extraPoses: posePair.extraPoses, result };
+    return { form, prompt, refs, startImage, pose: posePair.pose, extraPoses: posePair.extraPoses, result };
   } catch {
     return null;
   }
@@ -355,6 +367,8 @@ function SceneStudioEditor({
   onPromptChange,
   refs,
   onRefsChange,
+  startImage,
+  onStartImageChange,
   pose,
   extraPoses,
   onPoseChange,
@@ -374,6 +388,8 @@ function SceneStudioEditor({
   onPromptChange: (prompt: string) => void;
   refs: SceneReference[];
   onRefsChange: (refs: SceneReference[]) => void;
+  startImage: string;
+  onStartImageChange: (path: string) => void;
   pose: ScenePoseState | null;
   extraPoses: ScenePoseState[];
   onPoseChange: (pose: ScenePoseState | null) => void;
@@ -428,6 +444,7 @@ function SceneStudioEditor({
       form: formRef.current,
       prompt,
       refs,
+      startImage,
       pose,
       extraPoses,
       result,
@@ -437,7 +454,7 @@ function SceneStudioEditor({
     if (next === historyRef.current) return;
     updateHistory(next);
     void postJson("scene-studio/history", serializeSceneHistoryEntry(next[0])).catch(() => undefined);
-  }, [prompt, refs, pose, extraPoses, result, updateHistory]);
+  }, [prompt, refs, startImage, pose, extraPoses, result, updateHistory]);
   const handleGenerationResult = useCallback((next: SceneGenerationResult) => {
     setResult(next);
     recordHistory(t("historyGenerated"), { result: next });
@@ -478,17 +495,17 @@ function SceneStudioEditor({
   }, [updateHistory]);
 
   useEffect(() => {
-    writeSceneDraft({ form, prompt, refs, pose, extraPoses, result });
-  }, [form, prompt, refs, pose, extraPoses, result]);
+    writeSceneDraft({ form, prompt, refs, startImage, pose, extraPoses, result });
+  }, [form, prompt, refs, startImage, pose, extraPoses, result]);
 
   const isDirty = useMemo(() => {
     if (prompt !== schema.texts.defaultOut) return true;
-    if (refs.length > 0 || pose || extraPoses.length > 0) return true;
+    if (refs.length > 0 || startImage || pose || extraPoses.length > 0) return true;
     for (const key of Object.keys(form)) {
       if (!Object.is(form[key], schema.defaults[key])) return true;
     }
     return false;
-  }, [form, prompt, refs, pose, extraPoses, schema]);
+  }, [form, prompt, refs, startImage, pose, extraPoses, schema]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -655,7 +672,14 @@ function SceneStudioEditor({
     try {
       const response = await postJson<{ item: SceneStudioSave; saves: SceneStudioSave[] }>(
         "scene-studio/saves",
-        { text: prompt, stages, refs: refs.map((item) => item.path), pose, extraPoses },
+        {
+          text: prompt,
+          stages,
+          refs: refs.map((item) => item.path),
+          startImage: startImage || undefined,
+          pose,
+          extraPoses,
+        },
       );
       applySaves(response.saves);
       recordHistory(t("historySaved"));
@@ -678,12 +702,15 @@ function SceneStudioEditor({
       loadedRefs.push(known ?? { path: clean, name: referenceName(clean) });
     }
     onRefsChange(loadedRefs);
+    const loadedStartImage = typeof item.startImage === "string" ? item.startImage.trim() : "";
+    onStartImageChange(loadedStartImage);
     const posePair = normalizeScenePosePair(parseScenePose(item.pose), parseScenePoseList(item.extraPoses));
     onPoseChange(posePair.pose);
     onExtraPosesChange(posePair.extraPoses);
     recordHistory(t("historyLoaded"), {
       prompt: item.text,
       refs: loadedRefs,
+      startImage: loadedStartImage,
       pose: posePair.pose,
       extraPoses: posePair.extraPoses,
     });
@@ -728,6 +755,27 @@ function SceneStudioEditor({
     }
     onRefsChange([...refs, { path: clean, name: referenceName(clean) }]);
     jobsStore.getState().pushToast("success", t("resultAddedReference"));
+  };
+
+  const addResultAsStartFrame = (path: string) => {
+    const clean = path.trim();
+    if (!clean) return;
+    if (!isSceneImagePath(clean)) {
+      jobsStore.getState().pushToast("error", t("startFrameImageOnly"));
+      return;
+    }
+    if (startImage === clean) {
+      jobsStore.getState().pushToast("info", t("resultAlreadyStartFrame"));
+      return;
+    }
+    onStartImageChange(clean);
+    jobsStore.getState().pushToast("success", t("resultAddedStartFrame"));
+  };
+
+  const clearStartImage = () => {
+    if (!startImage) return;
+    onStartImageChange("");
+    jobsStore.getState().pushToast("info", t("startFrameCleared"));
   };
 
   const canEnhance = Boolean(
@@ -832,6 +880,7 @@ function SceneStudioEditor({
     setPrompt(item.prompt);
     onPromptChange(item.prompt);
     onRefsChange(item.refs.map((entry) => ({ ...entry })));
+    onStartImageChange(item.startImage || "");
     onPoseChange(item.pose);
     onExtraPosesChange(item.extraPoses.map((entry) => ({ ...entry })));
     setResult(item.result);
@@ -1497,6 +1546,7 @@ function SceneStudioEditor({
             models={models}
             prompt={promptValue}
             refs={refs}
+            startImage={startImage}
             pose={pose}
             extraPoses={extraPoses}
             defaultModelType={targetModel ? String(targetModel.model_type || "") : undefined}
@@ -1504,6 +1554,8 @@ function SceneStudioEditor({
             result={result}
             onResultChange={handleGenerationResult}
             onUseAsReference={addResultAsReference}
+            onUseAsStartFrame={addResultAsStartFrame}
+            onClearStartImage={clearStartImage}
           />
           <SceneResultVersions
             lang={lang}
@@ -1512,6 +1564,7 @@ function SceneStudioEditor({
             disabled={busy}
             onRestore={restoreHistory}
             onUseAsReference={addResultAsReference}
+            onUseAsStartFrame={addResultAsStartFrame}
           />
           <p className="dock-label" style={{ marginTop: 12 }}>{schema.texts.savedPrompts}</p>
           <div className="row">
@@ -1655,6 +1708,7 @@ export function SceneStudioView() {
     [lang],
   );
   const [refs, setRefs] = useState<SceneReference[]>(() => readSceneDraft()?.refs ?? []);
+  const [startImage, setStartImage] = useState(() => readSceneDraft()?.startImage ?? "");
   const [pose, setPose] = useState<ScenePoseState | null>(() => readSceneDraft()?.pose ?? null);
   const [extraPoses, setExtraPoses] = useState<ScenePoseState[]>(() => readSceneDraft()?.extraPoses ?? []);
   const [poseEditTarget, setPoseEditTarget] = useState<ScenePoseOpenTarget | null>(null);
@@ -1721,15 +1775,21 @@ export function SceneStudioView() {
     const allPoses = normalizeScenePosePair(pose, extraPoses);
     const handoffPoses = allPoses.pose ? [allPoses.pose, ...allPoses.extraPoses] : [];
     const handoffPose = handoffPoses[0];
+    const cleanStartImage = startImage.trim();
+    const startAllowed = supportsStartImage(targetModel);
+    const startImageHandoff = cleanStartImage && startAllowed ? cleanStartImage : null;
+    const droppedStartImage = Boolean(cleanStartImage) && !startAllowed;
     store.queueSceneHandoff({
       prompt: cleanPrompt,
       imageRefs,
+      startImage: startImageHandoff,
       droppedRefs: droppedRefs || undefined,
+      droppedStartImage: droppedStartImage || undefined,
       pose: handoffPose,
       poses: handoffPoses.length > 1 ? handoffPoses : undefined,
     });
     window.location.hash = "#/generate";
-  }, [pose, extraPoses, prompt, refs, selectedModel, targetModel, t]);
+  }, [pose, extraPoses, prompt, refs, selectedModel, startImage, targetModel, t]);
 
   return (
     <div className="scene-studio-view" data-testid="scene-studio-view" lang={lang}>
@@ -1782,6 +1842,8 @@ export function SceneStudioView() {
           onPromptChange={handlePromptChange}
           refs={refs}
           onRefsChange={handleRefsChange}
+          startImage={startImage}
+          onStartImageChange={setStartImage}
           pose={pose}
           extraPoses={extraPoses}
           onPoseChange={setPose}

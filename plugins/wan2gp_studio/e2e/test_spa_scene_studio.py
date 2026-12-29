@@ -18,7 +18,7 @@ from fastapi import FastAPI  # noqa: E402
 from playwright.sync_api import expect, sync_playwright  # noqa: E402
 import uvicorn  # noqa: E402
 
-from test_spa_generate import _GenSession, _free_port  # noqa: E402
+from test_spa_generate import MODEL_QWEN, MODEL_VIDEO, _GenSession, _free_port  # noqa: E402
 from wan2gp_studio.plugin import WanGPStudioPlugin  # noqa: E402
 
 MODEL_H3 = "fake_h3_ref2va"
@@ -543,6 +543,80 @@ def _wait_backend_history(url: str, context, expected_count: int) -> list[dict]:
                 return last
         time.sleep(0.1)
     raise AssertionError(f"Expected {expected_count} persisted history entries, got {len(last)}")
+
+
+def test_scene_studio_image_result_as_video_start_frame(scene_server_url, scene_browser):
+    import json
+
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    submitted: list[dict] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+    def on_request(request):
+        if request.method == "POST" and request.url.endswith("/api/jobs"):
+            try:
+                submitted.append(json.loads(request.post_data or "{}"))
+            except ValueError:
+                pass
+
+    page.on("request", on_request)
+    page.add_init_script("localStorage.clear()")
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.get_by_test_id("scene-studio-action-go").click()
+        expect(page.get_by_test_id("scene-studio-prompt")).not_to_have_value("Hit New scene.", timeout=15000)
+
+        panel = page.get_by_test_id("scene-studio-generate")
+        expect(panel).to_be_visible(timeout=10000)
+        model_select = page.get_by_test_id("scene-studio-gen-model")
+        page.get_by_test_id("scene-studio-gen-kind-image").click()
+        expect(model_select).to_have_value(MODEL_QWEN, timeout=15000)
+
+        run_button = page.get_by_test_id("scene-studio-generate-run")
+        expect(run_button).to_be_enabled(timeout=15000)
+        run_button.click()
+        status = page.get_by_test_id("scene-studio-gen-status")
+        expect(status).to_have_attribute("data-job-status", "completed", timeout=20000)
+        result = page.get_by_test_id("scene-studio-gen-result")
+        expect(result).to_be_visible(timeout=10000)
+        result_path = result.get_attribute("data-result-path") or ""
+        assert result_path.endswith(".png") and Path(result_path).exists()
+
+        page.get_by_test_id("scene-studio-gen-use-start").click()
+        start_frame = page.get_by_test_id("scene-studio-gen-start-frame")
+        expect(start_frame).to_be_visible(timeout=10000)
+        expect(start_frame).to_have_attribute("data-start-path", result_path)
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(0)
+
+        # The start frame stays in the scene draft across a reload.
+        page.reload()
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-gen-start-frame")).to_have_attribute(
+            "data-start-path", result_path, timeout=15000
+        )
+
+        page.get_by_test_id("scene-studio-gen-kind-video").click()
+        model_select.select_option(MODEL_VIDEO)
+        expect(model_select).to_have_value(MODEL_VIDEO, timeout=15000)
+        expect(run_button).to_be_enabled(timeout=15000)
+        run_button.click()
+        deadline = time.time() + 15
+        while len(submitted) < 2 and time.time() < deadline:
+            page.wait_for_timeout(100)
+        assert len(submitted) >= 2
+        payload = submitted[-1].get("settings", {})
+        assert payload["model_type"] == MODEL_VIDEO
+        assert payload["image_start"] == result_path
+        assert "image_refs" not in payload
+
+        page.get_by_test_id("scene-studio-gen-start-clear").click()
+        expect(page.get_by_test_id("scene-studio-gen-start-frame")).to_have_count(0, timeout=10000)
+        assert not page_errors
+    finally:
+        context.close()
 
 
 def test_scene_studio_templates(scene_server_url, scene_browser):

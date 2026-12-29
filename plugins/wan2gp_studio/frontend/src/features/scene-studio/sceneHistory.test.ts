@@ -37,6 +37,7 @@ function snapshot(overrides: Partial<SceneSnapshot> = {}): SceneSnapshot {
     form: { cast: "fm", mode: "seq" },
     prompt: "Scene prompt",
     refs: [{ path: "/assets/ref.png", name: "ref.png" }],
+    startImage: "",
     pose: null,
     extraPoses: [],
     result: null,
@@ -103,7 +104,38 @@ describe("scene history", () => {
     expect(loaded).toHaveLength(2);
     expect(loaded[0].label).toBe("Valid");
     expect(loaded[0].refs).toEqual([{ path: "/a.png", name: "a.png" }]);
+    expect(loaded[0].startImage).toBe("");
     expect(loaded[1].result).toBeNull();
+  });
+
+  it("persists the start frame through snapshots, backend entries and serialization", () => {
+    const pushed = pushSceneHistory([], snapshot({ startImage: "/assets/start.png" }), "Scene");
+    expect(pushed[0].startImage).toBe("/assets/start.png");
+    expect(loadSceneHistory()[0].startImage).toBe("/assets/start.png");
+
+    const remote = normalizeSceneHistory([
+      {
+        id: "hist-start",
+        at: 1767000000000,
+        label: "Start frame",
+        form: {},
+        text: "Prompt",
+        refs: [],
+        startImage: "images/start.png",
+      },
+      {
+        id: "hist-object-start",
+        at: 1767000001000,
+        label: "Start frame object",
+        form: {},
+        text: "Prompt",
+        refs: [],
+        startImage: { path: "images/object-start.png" },
+      },
+    ]);
+    expect(remote[0].startImage).toBe("images/start.png");
+    expect(remote[1].startImage).toBe("images/object-start.png");
+    expect(serializeSceneHistoryEntry(remote[0]).startImage).toBe("images/start.png");
   });
 
   it("normalizes backend entries and serializes them for the API", () => {

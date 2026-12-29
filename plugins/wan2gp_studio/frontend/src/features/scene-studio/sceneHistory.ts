@@ -5,6 +5,7 @@ export interface SceneSnapshot {
   form: FormState;
   prompt: string;
   refs: SceneReference[];
+  startImage: string;
   pose: ScenePoseState | null;
   extraPoses: ScenePoseState[];
   result: SceneGenerationResult | null;
@@ -67,6 +68,14 @@ function parseRefs(value: unknown): SceneReference[] {
   return result;
 }
 
+function parseStartImage(value: unknown): string {
+  if (typeof value === "string") return value.trim();
+  const raw = value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+  return raw && typeof raw.path === "string" ? raw.path.trim() : "";
+}
+
 function parseResult(value: unknown): SceneGenerationResult | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -101,6 +110,7 @@ function parseEntry(value: unknown): SceneHistoryEntry | null {
     form: parseForm(raw.form),
     prompt,
     refs: parseRefs(raw.refs),
+    startImage: parseStartImage(raw.startImage),
     pose: posePair.pose,
     extraPoses: posePair.extraPoses,
     result: parseResult(raw.result),
@@ -112,6 +122,7 @@ function snapshotKey(snapshot: SceneSnapshot): string {
     snapshot.form,
     snapshot.prompt,
     snapshot.refs.map((item) => item.path),
+    snapshot.startImage,
     normalizeScenePosePair(snapshot.pose, snapshot.extraPoses),
     snapshot.result ? [snapshot.result.jobId, snapshot.result.path] : null,
   ]);
@@ -149,6 +160,7 @@ export function serializeSceneHistoryEntry(entry: SceneHistoryEntry): Record<str
     form: entry.form,
     text: entry.prompt,
     refs: entry.refs.map((item) => item.path),
+    startImage: entry.startImage || undefined,
     pose: entry.pose,
     extraPoses: entry.extraPoses,
     result: entry.result,
@@ -199,6 +211,7 @@ export function pushSceneHistory(
     form: { ...snapshot.form },
     prompt: snapshot.prompt,
     refs: snapshot.refs.map((item) => ({ ...item })),
+    startImage: snapshot.startImage,
     pose: snapshot.pose,
     extraPoses: [...snapshot.extraPoses],
     result: snapshot.result,

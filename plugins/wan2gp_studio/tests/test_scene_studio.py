@@ -297,9 +297,31 @@ def test_saves_refs_validation_and_persistence(tmp_path):
     bad_refs = client.post("/cockpit/api/scene-studio/saves", json={"text": "Bad", "refs": "images/a.png"})
     assert bad_refs.status_code == 400
 
+    saved_start = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Scene with start", "startImage": " images/frame.png "},
+    )
+    assert saved_start.status_code == 200
+    assert saved_start.json()["item"]["startImage"] == "images/frame.png"
+    object_start = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Scene with object start", "startImage": {"path": "images/object.png"}},
+    )
+    assert object_start.status_code == 200
+    assert object_start.json()["item"]["startImage"] == "images/object.png"
+    assert "startImage" not in client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Scene without start"},
+    ).json()["item"]
+    assert client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Bad start", "startImage": ["images/a.png"]},
+    ).status_code == 400
+
     state_file = tmp_path / "workspaces" / "studio" / "scene_studio_saves.json"
     stored = json.loads(state_file.read_text(encoding="utf-8"))
     assert any(entry.get("refs") == ["images/a.png", "images/b.png"] for entry in stored)
+    assert any(entry.get("startImage") == "images/frame.png" for entry in stored)
 
 
 def test_saves_pose_validation_and_persistence(tmp_path):
@@ -593,6 +615,7 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
         "form": {"cast": "fm", "toys": True},
         "text": "Scene with history",
         "refs": ["images/a.png", "images/a.png", "images/b.png"],
+        "startImage": "images/start.png",
         "pose": pose,
         "result": {
             "jobId": "job-1",
@@ -613,6 +636,7 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
     assert item["form"]["toys"] is True
     assert item["text"] == "Scene with history"
     assert item["refs"] == ["images/a.png", "images/b.png"]
+    assert item["startImage"] == "images/start.png"
     assert item["pose"]["path"] == "images/pose-map.png"
     assert item["result"] == {
         "jobId": "job-1",
@@ -652,10 +676,12 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
     assert [entry["id"] for entry in second.json()["history"]] == ["client-hist-2", "client-hist-1"]
     assert second.json()["item"]["result"] is None
     assert "pose" not in second.json()["item"]
+    assert "startImage" not in second.json()["item"]
 
     reloaded = _client(tmp_path)
     listed = reloaded.get("/cockpit/api/scene-studio/history").json()["history"]
     assert [entry["id"] for entry in listed] == ["client-hist-2", "client-hist-1"]
+    assert listed[1]["startImage"] == "images/start.png"
     assert listed[1]["pose"]["record"]["version"] == 1
     assert listed[1]["pose"]["subject"] == "<Subject 1>"
 
@@ -676,6 +702,10 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
     assert client.post(
         "/cockpit/api/scene-studio/history",
         json={"label": "x", "text": "t", "result": {"jobId": "j"}},
+    ).status_code == 400
+    assert client.post(
+        "/cockpit/api/scene-studio/history",
+        json={"label": "x", "text": "t", "startImage": ["images/start.png"]},
     ).status_code == 400
 
     deleted = client.delete("/cockpit/api/scene-studio/history/client-hist-1")

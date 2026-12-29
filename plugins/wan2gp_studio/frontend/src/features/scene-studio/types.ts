@@ -192,6 +192,7 @@ export interface SceneStudioSave {
   label: string;
   text: string;
   refs?: string[];
+  startImage?: string;
   pose?: ScenePoseState | null;
   extraPoses?: ScenePoseState[];
 }

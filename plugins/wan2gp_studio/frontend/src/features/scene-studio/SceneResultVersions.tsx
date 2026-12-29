@@ -1,4 +1,5 @@
 import { sceneText, type SceneLang } from "./sceneI18n";
+import { isSceneImagePath } from "./sceneGeneration";
 import type { SceneHistoryEntry, SceneResultVersion } from "./sceneHistory";
 
 interface SceneResultVersionsProps {
@@ -8,6 +9,7 @@ interface SceneResultVersionsProps {
   disabled?: boolean;
   onRestore: (entry: SceneHistoryEntry) => void;
   onUseAsReference: (path: string) => void;
+  onUseAsStartFrame?: (path: string) => void;
 }
 
 function fileName(path: string): string {
@@ -21,6 +23,7 @@ export function SceneResultVersions({
   disabled = false,
   onRestore,
   onUseAsReference,
+  onUseAsStartFrame,
 }: SceneResultVersionsProps) {
   const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
   if (versions.length === 0) return null;
@@ -73,6 +76,17 @@ export function SceneResultVersions({
                 >
                   {t("useResultAsReference")}
                 </button>
+                {onUseAsStartFrame && isSceneImagePath(result.path) && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-secondary"
+                    data-testid="scene-studio-result-version-start-frame"
+                    disabled={disabled}
+                    onClick={() => onUseAsStartFrame(result.path)}
+                  >
+                    {t("useResultAsStartFrame")}
+                  </button>
+                )}
                 {active && (
                   <span className="scene-result-version-active" data-testid="scene-studio-result-version-current">
                     {t("resultVersionCurrent")}

@@ -7,7 +7,11 @@ describe("generateUiStore scene handoff", () => {
   });
 
   it("stores and clears an atomic Scene Studio handoff", () => {
-    const handoff = { prompt: "scene prompt", imageRefs: ["images/a.png", "images/b.png"] };
+    const handoff = {
+      prompt: "scene prompt",
+      imageRefs: ["images/a.png", "images/b.png"],
+      startImage: "images/frame.png",
+    };
     generateUiStore.getState().queueSceneHandoff(handoff);
     expect(generateUiStore.getState().pendingSceneHandoff).toEqual(handoff);
 

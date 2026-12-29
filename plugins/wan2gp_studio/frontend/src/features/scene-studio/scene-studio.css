@@ -954,6 +954,17 @@
   }
 }
 
+.scene-start-frame-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
 .scene-generate-result {
   display: flex;
   flex-direction: column;

@@ -11,10 +11,13 @@ import { sceneText, type SceneLang } from "./sceneI18n";
 import {
   buildSceneGenerationPayload,
   detailAcceptsReferenceImages,
+  detailAcceptsStartImage,
   detailSupportsScenePoses,
+  isSceneImagePath,
   lowestSceneResolution,
   modelOutputKind,
   pickLightSceneModel,
+  posesTargetStartImage,
   sceneResolutionChoices,
   sceneStrengthControls,
   type SceneOutputKind,
@@ -27,6 +30,7 @@ interface SceneGenerateCardProps {
   models: ModelMetadataRecord[];
   prompt: string;
   refs: SceneReference[];
+  startImage?: string;
   pose: ScenePoseState | null;
   extraPoses?: ScenePoseState[];
   defaultModelType?: string;
@@ -34,6 +38,8 @@ interface SceneGenerateCardProps {
   result?: SceneGenerationResult | null;
   onResultChange?: (result: SceneGenerationResult) => void;
   onUseAsReference?: (path: string) => void;
+  onUseAsStartFrame?: (path: string) => void;
+  onClearStartImage?: () => void;
 }
 
 export function SceneGenerateCard({
@@ -41,6 +47,7 @@ export function SceneGenerateCard({
   models,
   prompt,
   refs,
+  startImage = "",
   pose,
   extraPoses = [],
   defaultModelType,
@@ -48,6 +55,8 @@ export function SceneGenerateCard({
   result = null,
   onResultChange,
   onUseAsReference,
+  onUseAsStartFrame,
+  onClearStartImage,
 }: SceneGenerateCardProps) {
   const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
   const [kind, setKind] = useState<SceneOutputKind>("video");
@@ -150,6 +159,10 @@ export function SceneGenerateCard({
   const hasPrompt = Boolean(normalizeScenePrompt(prompt));
   const hasRefs = refs.some((item) => item.path.trim());
   const refsAccepted = !detail || !hasRefs || detailAcceptsReferenceImages(detail);
+  const startAccepted = !detail || !startImage || detailAcceptsStartImage(detail);
+  const startPoseConflict = Boolean(
+    detail && startImage && detailAcceptsStartImage(detail) && posesTargetStartImage(detail, poses),
+  );
   const poseSupported = !detail || detailSupportsScenePoses(detail, poses);
   const canRun = Boolean(
     hasPrompt
@@ -198,6 +211,7 @@ export function SceneGenerateCard({
       modelType: selectedModel,
       prompt,
       refs,
+      startImage,
       pose,
       extraPoses,
       strengthValues: strengthPayload,
@@ -217,7 +231,12 @@ export function SceneGenerateCard({
       setLastJobId(result.job_id);
       jobsStore.getState().pushToast("success", t("generateNowStarted", { model: selectedModelName }));
       if (built.droppedRefs) jobsStore.getState().pushToast("info", t("generateNowRefsDropped"));
-      if (built.droppedPose) jobsStore.getState().pushToast("info", t("generateNowPoseDropped"));
+      if (built.droppedStartImage) jobsStore.getState().pushToast("info", t("generateNowStartDropped"));
+      if (built.startPoseConflict) {
+        jobsStore.getState().pushToast("info", t("generateNowStartPoseConflict"));
+      } else if (built.droppedPose) {
+        jobsStore.getState().pushToast("info", t("generateNowPoseDropped"));
+      }
     } catch (err) {
       const message = formatApiError(err, t("generateNowFailed"));
       setError(message);
@@ -354,9 +373,41 @@ export function SceneGenerateCard({
           <span className="muted scene-refs-hint">{t("generateNowResolutionHint")}</span>
         </div>
       )}
+      {startImage && (
+        <div className="scene-start-frame-row" data-testid="scene-studio-gen-start-frame" data-start-path={startImage}>
+          <span className="cap scene-ref-badge">{t("startFrameBadge")}</span>
+          <div className="scene-ref-info">
+            <strong title={startImage}>{startImage.split(/[\\/]/).pop() || startImage}</strong>
+            <small className="muted">{t("startFrameHint")}</small>
+          </div>
+          {onClearStartImage && (
+            <div className="scene-refs-toolbar scene-ref-actions">
+              <button
+                type="button"
+                className="btn btn-xs btn-quiet"
+                data-testid="scene-studio-gen-start-clear"
+                disabled={starting || disabled}
+                onClick={onClearStartImage}
+              >
+                {t("startFrameClear")}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {detail && !refsAccepted && (
         <p className="muted scene-refs-warning" data-testid="scene-studio-gen-refs-warning">
           {t("generateNowRefsDropped")}
+        </p>
+      )}
+      {detail && !startAccepted && (
+        <p className="muted scene-refs-warning" data-testid="scene-studio-gen-start-warning">
+          {t("generateNowStartDropped")}
+        </p>
+      )}
+      {detail && startPoseConflict && (
+        <p className="muted scene-refs-warning" data-testid="scene-studio-gen-start-pose-warning">
+          {t("generateNowStartPoseConflict")}
         </p>
       )}
       {detail && !poseSupported && (
@@ -414,6 +465,17 @@ export function SceneGenerateCard({
                 onClick={() => onUseAsReference(result.path)}
               >
                 {t("useResultAsReference")}
+              </button>
+            )}
+            {onUseAsStartFrame && isSceneImagePath(result.path) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="scene-studio-gen-use-start"
+                disabled={disabled}
+                onClick={() => onUseAsStartFrame(result.path)}
+              >
+                {t("useResultAsStartFrame")}
               </button>
             )}
             <a className="btn btn-quiet btn-sm" href="#/gallery" data-testid="scene-studio-gen-result-media">

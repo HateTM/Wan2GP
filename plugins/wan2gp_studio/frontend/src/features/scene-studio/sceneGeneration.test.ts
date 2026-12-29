@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, lowestSceneResolution, modelOutputKind, pickLightSceneModel, poseEnhanceContext, sceneResolutionChoices, sceneStrengthControls, sceneStrengthSetting } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailAcceptsStartImage, detailSupportsScenePose, isSceneImagePath, lowestSceneResolution, modelAcceptsStartImage, modelOutputKind, pickLightSceneModel, poseEnhanceContext, posesTargetStartImage, sceneResolutionChoices, sceneStrengthControls, sceneStrengthSetting } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -110,6 +110,70 @@ describe("scene generation helpers", () => {
       "/assets/pose-2.png",
     ]);
     expect(result!.payload.studio_pose_camera).toEqual(poseState().record);
+  });
+
+  it("applies a start frame separately from references and skips conflicting start poses", () => {
+    const startDetail = detail({
+      metadata: { model_type: "vid", media_inputs: { image: { start: true, reference: true } } },
+      defaults: { prompt: "", resolution: "768x1280", image_start: "" },
+      pose_targets: [
+        {
+          applyMode: "image_start",
+          target_key: "image_start",
+          video_prompt_type_patch: "",
+          video_prompt_type_add: "",
+          map_kinds: ["pose"],
+          label: "Start frame",
+          note: "",
+        },
+        ...detail().pose_targets!,
+      ],
+    });
+    expect(modelAcceptsStartImage(startDetail.metadata)).toBe(true);
+    expect(detailAcceptsStartImage(startDetail)).toBe(true);
+    expect(isSceneImagePath("/assets/frame.png")).toBe(true);
+    expect(isSceneImagePath("/assets/clip.mp4")).toBe(false);
+
+    const startPose = poseState({
+      targetKey: "image_start",
+      applyMode: "image_start",
+      record: { ...poseState().record, targetKey: "image_start", applyMode: "image_start" },
+    });
+    expect(posesTargetStartImage(startDetail, [startPose])).toBe(true);
+    expect(posesTargetStartImage(startDetail, [poseState()])).toBe(false);
+
+    const result = buildSceneGenerationPayload({
+      detail: startDetail,
+      modelType: "vid",
+      prompt: "a prompt",
+      refs: [{ path: "/assets/ref.png", name: "ref.png" }],
+      startImage: " /assets/frame.png ",
+      pose: startPose,
+    });
+    expect(result).not.toBeNull();
+    expect(result!.payload.image_start).toBe("/assets/frame.png");
+    expect(result!.payload.image_refs).toEqual(["/assets/ref.png"]);
+    expect(result!.payload.studio_pose_camera).toBeUndefined();
+    expect(result!.droppedStartImage).toBe(false);
+    expect(result!.startPoseConflict).toBe(true);
+    expect(result!.droppedPose).toBe(true);
+
+    const noStartDetail = detail({
+      metadata: { model_type: "vid", media_inputs: { image: { reference: true } } },
+      pose_targets: detail().pose_targets,
+    });
+    expect(detailAcceptsStartImage(noStartDetail)).toBe(false);
+    const dropped = buildSceneGenerationPayload({
+      detail: noStartDetail,
+      modelType: "vid",
+      prompt: "a prompt",
+      refs: [],
+      startImage: "/assets/frame.png",
+      pose: null,
+    });
+    expect(dropped!.payload.image_start).toBeUndefined();
+    expect(dropped!.droppedStartImage).toBe(true);
+    expect(dropped!.startPoseConflict).toBe(false);
   });
 
   it("drops refs and pose when the target model cannot accept them", () => {
