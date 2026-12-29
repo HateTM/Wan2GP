@@ -241,6 +241,15 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         expect(prompt_box).to_have_value(
             re.compile(r"<Subject 1> uses control map 1, <Subject 2> uses control map 2"),
         )
+        variants = page.get_by_test_id("scene-studio-variants")
+        expect(variants).to_be_visible()
+        expect(page.get_by_test_id("scene-studio-variant-card")).to_have_count(1)
+        expect(page.get_by_test_id("scene-studio-variant-card")).to_contain_text("ENHANCED STORYBOARD")
+        page.get_by_test_id("scene-studio-variation").click()
+        expect(page.get_by_test_id("scene-studio-variant-card")).to_have_count(2, timeout=15000)
+        expect(page.get_by_test_id("scene-studio-variant-card").first).to_have_attribute("data-variant-mode", "variation")
+        page.get_by_test_id("scene-studio-variant-use").last.click()
+        expect(prompt_box).to_have_value(re.compile("^ENHANCED STORYBOARD: "), timeout=5000)
         page.get_by_test_id("scene-studio-enhance-undo").click()
 
         page.get_by_test_id("scene-studio-send").click()

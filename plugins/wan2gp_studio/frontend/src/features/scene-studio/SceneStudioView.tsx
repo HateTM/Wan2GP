@@ -36,6 +36,7 @@ import {
   type SceneSnapshot,
 } from "./sceneHistory";
 import { poseEnhanceContext } from "./sceneGeneration";
+import { removePromptVariant, pushPromptVariant, type PromptVariant } from "./sceneVariants";
 import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings, sceneSubjectOptions, withPoseSubject } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import {
@@ -410,6 +411,7 @@ function SceneStudioEditor({
   const [compact, setCompact] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
   const [previousPrompt, setPreviousPrompt] = useState<string | null>(null);
+  const [promptVariants, setPromptVariants] = useState<PromptVariant[]>([]);
   const [enhancing, setEnhancing] = useState(false);
   const [enhanceMode, setEnhanceMode] = useState<"enhance" | "variation">("enhance");
   const [enhanceError, setEnhanceError] = useState("");
@@ -768,6 +770,7 @@ function SceneStudioEditor({
       setPreviousPrompt(prompt);
       setPrompt(response.prompt);
       onPromptChange(response.prompt);
+      setPromptVariants((current) => pushPromptVariant(current, mode, response.prompt));
       recordHistory(t(mode === "variation" ? "historyVariation" : "historyEnhanced"), { prompt: response.prompt });
       jobsStore.getState().pushToast("success", t(mode === "variation" ? "variationReady" : "enhanced"));
     } catch (error) {
@@ -781,6 +784,17 @@ function SceneStudioEditor({
 
   const enhanceCurrentPrompt = () => runPromptEnhance("enhance");
   const createPromptVariation = () => runPromptEnhance("variation");
+
+  const usePromptVariant = (variant: PromptVariant) => {
+    if (enhancing || busy) return;
+    if (normalizeScenePrompt(prompt) === normalizeScenePrompt(variant.prompt)) return;
+    setPreviousPrompt(prompt);
+    recordHistory(t("historyVariantUsed"), { prompt: variant.prompt });
+    setPrompt(variant.prompt);
+    onPromptChange(variant.prompt);
+    setEnhanceError("");
+    jobsStore.getState().pushToast("info", t("variantApplied"));
+  };
 
   const restorePreviousPrompt = () => {
     if (previousPrompt === null) return;
@@ -1419,6 +1433,62 @@ function SceneStudioEditor({
               </p>
             )}
           </div>
+          {promptVariants.length > 0 && (
+            <section className="scene-variants" data-testid="scene-studio-variants">
+              <div className="scene-variants-head">
+                <span className="cap">{t("variantsTitle")} · {promptVariants.length}</span>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-quiet"
+                  data-testid="scene-studio-variants-clear"
+                  disabled={enhancing || busy}
+                  onClick={() => setPromptVariants([])}
+                >
+                  {t("variantsClear")}
+                </button>
+              </div>
+              <div className="scene-variants-grid">
+                {promptVariants.map((variant) => {
+                  const active = normalizeScenePrompt(variant.prompt) === normalizeScenePrompt(prompt);
+                  return (
+                    <article
+                      key={variant.id}
+                      className={`scene-variant-card${active ? " is-active" : ""}`}
+                      data-testid="scene-studio-variant-card"
+                      data-variant-mode={variant.mode}
+                    >
+                      <div className="scene-variant-head">
+                        <span className="cap">
+                          {variant.mode === "variation" ? t("variantsVariation") : t("variantsEnhanced")}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-quiet"
+                          aria-label={t("deleteBtn")}
+                          title={t("deleteBtn")}
+                          data-testid="scene-studio-variant-remove"
+                          disabled={enhancing || busy}
+                          onClick={() => setPromptVariants((current) => removePromptVariant(current, variant.id))}
+                        >
+                          ×
+                        </button>
+                      </div>
+                      <p className="scene-variant-prompt" title={variant.prompt}>{variant.prompt}</p>
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-secondary"
+                        data-testid="scene-studio-variant-use"
+                        disabled={enhancing || busy || active}
+                        onClick={() => usePromptVariant(variant)}
+                      >
+                        {active ? t("variantsCurrent") : t("variantsUse")}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
           <SceneGenerateCard
             lang={lang}
             models={models}

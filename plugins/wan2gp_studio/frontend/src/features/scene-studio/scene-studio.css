@@ -565,6 +565,66 @@
   font-size: 11px;
 }
 
+.scene-variants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.scene-variants-head,
+.scene-variant-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scene-variants-head .cap,
+.scene-variant-head .cap {
+  margin: 0;
+}
+
+.scene-variants-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+
+.scene-variant-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.scene-variant-card.is-active {
+  border-color: var(--accent);
+}
+
+.scene-variant-prompt {
+  flex: 1 1 auto;
+  margin: 0;
+  max-height: 132px;
+  overflow: auto;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.scene-variant-card .btn {
+  align-self: flex-start;
+}
+
 /* References */
 .scene-refs-card,
 .scene-pose-card,
