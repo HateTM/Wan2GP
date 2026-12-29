@@ -1,3 +1,4 @@
+import { SceneTimeline } from "./SceneTimeline";
 import { PoseLibraryPanel, ReferenceRoles } from "./PoseLibraryPanel";
 import type { QuickPose } from "./poseQuick";
 import { uploadMediaFile } from "../../api/media";
@@ -1401,6 +1402,7 @@ function SceneStudioEditor({
               ))}
             </div>
           </section>
+          <SceneTimeline key={[...sceneMeta.poses,...sceneMeta.references].map(b=>b.id).join()} schema={schema} meta={sceneMeta} change={onMetaChange} form={form} update={updateField}/>
           <PoseLibraryPanel apply={applyQuick} disabled={!poseCanOpen}/>
           <ScenePoseCard
             lang={lang}

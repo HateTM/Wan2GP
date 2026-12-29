@@ -637,6 +637,14 @@ def _attach_scene_meta(item: dict, source: dict, *, strict: bool) -> None:
             clean[key] = [{k: v for k, v in row.items() if k in (
                 "id", "path", "enabled", "stageId", "subject", "source", "roles"
             )} for row in rows]
+        if "names" in meta:
+            names = meta["names"]
+            if not isinstance(names, dict) or len(names) > 32 or any(
+                not k.startswith("sec") or len(k) > 64 or not isinstance(v, str) or len(v) > 70
+                for k, v in names.items()
+            ):
+                raise ValueError
+            clean["names"] = names
         item["sceneMeta"] = clean
     except ValueError:
         if strict:

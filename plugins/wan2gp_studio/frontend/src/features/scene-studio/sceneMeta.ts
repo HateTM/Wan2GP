@@ -13,6 +13,7 @@ export interface Binding {
 
 export interface StudioSceneMetaV2 {
   version: 2;
+  names?: Record<string,string>;
   poses: Binding[];
   references: Binding[];
 }
@@ -39,6 +40,7 @@ export function readMeta(raw: unknown, refs: SceneReference[], pose: ScenePoseSt
   const previous = data?.version === 2 ? data : {};
   return {
     version: 2,
+    names: previous.names && Object.fromEntries(Object.entries(previous.names).filter(([k,v])=>/^sec[A-Za-z]+$/.test(k) && typeof v==="string")),
     references: bindings(previous.references, refs.map(r => r.path)),
     poses: bindings(previous.poses, (pose ? [pose, ...extras] : extras).map(p => p.path)),
   };
