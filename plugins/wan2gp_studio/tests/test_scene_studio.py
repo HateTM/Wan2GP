@@ -548,3 +548,145 @@ def test_enhance_busy_and_engine_failure(tmp_path):
         enhance_module._ENHANCE_LOCK.release()
     assert busy.status_code == 409
     assert "уже выполняется" in busy.json()["detail"]
+
+
+def test_history_api_persists_dedupes_and_validates(tmp_path):
+    client = _client(tmp_path)
+    workspaces = tmp_path / "workspaces"
+    assert client.get("/cockpit/api/scene-studio/history").json() == {"history": []}
+
+    pose = {
+        "modelType": "minimax_h3_ref2va",
+        "targetKey": "image_start",
+        "applyMode": "image_start",
+        "mapKind": "pose",
+        "path": "images/pose-map.png",
+        "mediaId": "media-1",
+        "name": "pose-map.png",
+        "record": {
+            "version": 1,
+            "mapKind": "pose",
+            "applyMode": "image_start",
+            "targetKey": "image_start",
+            "rendered": {"mediaId": "media-1", "path": "images/pose-map.png", "at": 1},
+        },
+    }
+    payload = {
+        "id": "client-hist-1",
+        "at": 1767000000000,
+        "label": "Enhanced <one>",
+        "form": {"cast": "fm", "toys": True},
+        "text": "Scene with history",
+        "refs": ["images/a.png", "images/a.png", "images/b.png"],
+        "pose": pose,
+        "result": {
+            "jobId": "job-1",
+            "modelType": "minimax_h3_ref2va",
+            "modelName": "H3",
+            "kind": "video",
+            "path": "out/clip.mp4",
+            "at": 1767000000123,
+        },
+    }
+    created = client.post("/cockpit/api/scene-studio/history", json=payload)
+    assert created.status_code == 200
+    item = created.json()["item"]
+    assert item["id"] == "client-hist-1"
+    assert item["at"] == 1767000000000
+    assert item["label"] == "Enhanced one"
+    assert item["form"]["cast"] == "fm"
+    assert item["form"]["toys"] is True
+    assert item["text"] == "Scene with history"
+    assert item["refs"] == ["images/a.png", "images/b.png"]
+    assert item["pose"]["path"] == "images/pose-map.png"
+    assert item["result"] == {
+        "jobId": "job-1",
+        "modelType": "minimax_h3_ref2va",
+        "modelName": "H3",
+        "kind": "video",
+        "path": "out/clip.mp4",
+        "at": 1767000000123,
+    }
+
+    state_file = workspaces / "studio" / "scene_studio_history.json"
+    stored = json.loads(state_file.read_text(encoding="utf-8"))
+    assert [entry["id"] for entry in stored] == ["client-hist-1"]
+    assert list(workspaces.glob("*.json")) == []
+
+    duplicate = client.post(
+        "/cockpit/api/scene-studio/history",
+        json={**payload, "id": "client-hist-2", "label": "Duplicate snapshot"},
+    )
+    assert duplicate.status_code == 200
+    assert duplicate.json()["item"]["id"] == "client-hist-1"
+    assert len(duplicate.json()["history"]) == 1
+
+    second = client.post(
+        "/cockpit/api/scene-studio/history",
+        json={
+            "id": "client-hist-2",
+            "at": 1767000001000,
+            "label": "Variation",
+            "form": {"cast": "mf"},
+            "text": "Second prompt",
+            "refs": [],
+            "result": None,
+        },
+    )
+    assert second.status_code == 200
+    assert [entry["id"] for entry in second.json()["history"]] == ["client-hist-2", "client-hist-1"]
+    assert second.json()["item"]["result"] is None
+    assert "pose" not in second.json()["item"]
+
+    reloaded = _client(tmp_path)
+    listed = reloaded.get("/cockpit/api/scene-studio/history").json()["history"]
+    assert [entry["id"] for entry in listed] == ["client-hist-2", "client-hist-1"]
+    assert listed[1]["pose"]["record"]["version"] == 1
+
+    # Invalid entries are rejected instead of poisoning storage.
+    assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "form": {}}).status_code == 400
+    assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "text": 5}).status_code == 400
+    assert client.post("/cockpit/api/scene-studio/history", json={"text": "x", "label": ""}).status_code == 400
+    assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "text": "t", "refs": "images/a.png"}).status_code == 400
+    assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "text": "t", "pose": "images/p.png"}).status_code == 400
+    assert client.post(
+        "/cockpit/api/scene-studio/history",
+        json={"label": "x", "text": "t", "result": {"jobId": 1}},
+    ).status_code == 400
+    assert client.post(
+        "/cockpit/api/scene-studio/history",
+        json={"label": "x", "text": "t", "result": {"jobId": "j"}},
+    ).status_code == 400
+
+    deleted = client.delete("/cockpit/api/scene-studio/history/client-hist-1")
+    assert deleted.status_code == 200
+    assert [entry["id"] for entry in deleted.json()["history"]] == ["client-hist-2"]
+
+    cleared = client.delete("/cockpit/api/scene-studio/history")
+    assert cleared.status_code == 200 and cleared.json() == {"history": []}
+    assert json.loads(state_file.read_text(encoding="utf-8")) == []
+
+
+def test_history_caps_entries_and_ignores_corrupt_storage(tmp_path):
+    client = _client(tmp_path)
+    state_file = tmp_path / "workspaces" / "studio" / "scene_studio_history.json"
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    state_file.write_text("{bad json", encoding="utf-8")
+    assert client.get("/cockpit/api/scene-studio/history").json() == {"history": []}
+
+    for index in range(22):
+        response = client.post(
+            "/cockpit/api/scene-studio/history",
+            json={
+                "id": f"hist-{index}",
+                "at": 1767000000000 + index,
+                "label": f"Version {index}",
+                "form": {"cast": "fm"},
+                "text": f"prompt {index}",
+            },
+        )
+        assert response.status_code == 200
+    listed = client.get("/cockpit/api/scene-studio/history").json()["history"]
+    assert len(listed) == 20
+    assert listed[0]["text"] == "prompt 21"
+    assert listed[-1]["text"] == "prompt 2"

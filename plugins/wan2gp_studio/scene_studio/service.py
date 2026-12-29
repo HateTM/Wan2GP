@@ -17,6 +17,7 @@ from . import engine as E
 from . import runtime as R
 
 MAX_SAVES = 40
+MAX_HISTORY = 20
 MAX_PROMPT_CHARS = 200_000
 MAX_LABEL_CHARS = 240
 MAX_REFS = 9
@@ -46,6 +47,7 @@ _SCHEMA_PATH = Path(__file__).with_name("schema.json")
 _SCHEMA_RU_PATH = Path(__file__).with_name("schema.ru.json")
 _engine_lock = threading.RLock()
 _saves_lock = threading.Lock()
+_history_lock = threading.Lock()
 
 
 class SceneStudioEngineError(RuntimeError):
@@ -682,4 +684,189 @@ def delete_save(rt: Any, save_id: str) -> list[dict[str, Any]]:
 def clear_saves(rt: Any) -> list[dict[str, Any]]:
     with _saves_lock:
         _write_saves(_saves_path(rt), [])
+        return []
+
+
+def _history_path(rt: Any) -> Path:
+    return Path(rt.history.state_dir()) / "scene_studio_history.json"
+
+
+def _coerce_history_result(raw: Any) -> dict[str, Any] | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError("Поле result должно быть JSON-объектом.")
+    job_id = raw.get("jobId")
+    path = raw.get("path")
+    if not isinstance(job_id, str) or not job_id.strip():
+        raise ValueError("Поле result.jobId обязательно.")
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("Поле result.path обязательно.")
+    if len(path) > MAX_REF_PATH_CHARS:
+        raise ValueError("Слишком длинный путь result.path.")
+    kind = raw.get("kind")
+    at = raw.get("at")
+    return {
+        "jobId": job_id.strip()[:128],
+        "modelType": str(raw.get("modelType") or "")[:128],
+        "modelName": str(raw.get("modelName") or "")[:240],
+        "kind": "image" if kind == "image" else "video",
+        "path": path.strip(),
+        "at": int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at > 0 else int(time.time() * 1000),
+    }
+
+
+def _history_key(item: dict[str, Any]) -> str:
+    return json.dumps(
+        [
+            item.get("form"),
+            item.get("text"),
+            item.get("refs"),
+            item.get("pose"),
+            item.get("extraPoses"),
+            item.get("result"),
+        ],
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+
+
+def _read_history(path: Path) -> list[dict[str, Any]]:
+    try:
+        with path.open(encoding="utf-8") as handle:
+            raw = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    items: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        text = entry.get("text")
+        if not isinstance(text, str):
+            continue
+        item_id = entry.get("id")
+        if not isinstance(item_id, str) or not item_id.strip():
+            item_id = f"hist-{int(time.time() * 1000)}"
+        item_id = item_id.strip()[:128]
+        if item_id in seen_ids:
+            continue
+        seen_ids.add(item_id)
+        try:
+            refs = _coerce_refs(entry.get("refs"))
+        except ValueError:
+            refs = []
+        try:
+            pose = _coerce_pose(entry.get("pose"))
+        except ValueError:
+            pose = None
+        try:
+            extra_poses = _coerce_extra_poses(entry.get("extraPoses"))
+        except ValueError:
+            extra_poses = []
+        try:
+            result = _coerce_history_result(entry.get("result"))
+        except ValueError:
+            result = None
+        at = entry.get("at")
+        item: dict[str, Any] = {
+            "id": item_id,
+            "at": int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at > 0 else int(time.time() * 1000),
+            "label": str(entry.get("label") or "сцена").replace("<", "").replace(">", "").strip()[:MAX_LABEL_CHARS] or "сцена",
+            "form": _coerce_form(entry.get("form")),
+            "text": text[:MAX_PROMPT_CHARS],
+            "refs": refs,
+            "result": result,
+        }
+        if pose is not None:
+            item["pose"] = pose
+        if extra_poses:
+            item["extraPoses"] = extra_poses
+        items.append(item)
+        if len(items) >= MAX_HISTORY:
+            break
+    return items
+
+
+def _write_history(path: Path, items: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    with temp.open("w", encoding="utf-8") as handle:
+        json.dump(items[:MAX_HISTORY], handle, ensure_ascii=False, indent=2)
+    os.replace(temp, path)
+
+
+def list_history(rt: Any) -> list[dict[str, Any]]:
+    with _history_lock:
+        return _read_history(_history_path(rt))
+
+
+def add_history_entry(rt: Any, payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("Данные истории должны быть JSON-объектом.")
+    text = payload.get("text")
+    if not isinstance(text, str):
+        raise ValueError("Не передан текст промпта.")
+    if len(text) > MAX_PROMPT_CHARS:
+        raise ValueError("Промпт слишком большой для истории.")
+    label = payload.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError("Не передана метка версии.")
+    label = label.replace("<", "").replace(">", "").strip()[:MAX_LABEL_CHARS]
+    form = _coerce_form(payload.get("form"))
+    refs = _coerce_refs(payload.get("refs"))
+    pose = _coerce_pose(payload.get("pose"))
+    extra_poses = _coerce_extra_poses(payload.get("extraPoses"))
+    result = _coerce_history_result(payload.get("result"))
+    at = payload.get("at")
+    timestamp = int(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and at > 0 else int(time.time() * 1000)
+    item: dict[str, Any] = {
+        "id": "",
+        "at": timestamp,
+        "label": label,
+        "form": form,
+        "text": text,
+        "refs": refs,
+        "result": result,
+    }
+    if pose is not None:
+        item["pose"] = pose
+    if extra_poses:
+        item["extraPoses"] = extra_poses
+    with _history_lock:
+        path = _history_path(rt)
+        items = _read_history(path)
+        if items and _history_key(items[0]) == _history_key(item):
+            return {"item": items[0], "history": items}
+        raw_id = payload.get("id")
+        identifier = raw_id.strip()[:128] if isinstance(raw_id, str) and raw_id.strip() else ""
+        if not identifier:
+            identifier = f"hist-{timestamp}"
+        if any(existing["id"] == identifier for existing in items):
+            base = identifier
+            suffix = 1
+            while any(existing["id"] == identifier for existing in items):
+                identifier = f"{base}-{suffix}"
+                suffix += 1
+        item["id"] = identifier
+        items.insert(0, item)
+        items = items[:MAX_HISTORY]
+        _write_history(path, items)
+        return {"item": item, "history": items}
+
+
+def delete_history_entry(rt: Any, entry_id: str) -> list[dict[str, Any]]:
+    wanted = str(entry_id)
+    with _history_lock:
+        path = _history_path(rt)
+        items = [item for item in _read_history(path) if item["id"] != wanted]
+        _write_history(path, items)
+        return items
+
+
+def clear_history(rt: Any) -> list[dict[str, Any]]:
+    with _history_lock:
+        _write_history(_history_path(rt), [])
         return []

@@ -487,6 +487,19 @@ def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
     finally:
         context.close()
 
+def _wait_backend_history(url: str, context, expected_count: int) -> list[dict]:
+    deadline = time.time() + 10
+    last: list[dict] = []
+    while time.time() < deadline:
+        response = context.request.get(f"{url}/cockpit/api/scene-studio/history")
+        if response.ok:
+            last = response.json().get("history", [])
+            if len(last) == expected_count:
+                return last
+        time.sleep(0.1)
+    raise AssertionError(f"Expected {expected_count} persisted history entries, got {len(last)}")
+
+
 def test_scene_studio_templates(scene_server_url, scene_browser):
     context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
     page = context.new_page()
@@ -494,6 +507,8 @@ def test_scene_studio_templates(scene_server_url, scene_browser):
     page.on("pageerror", lambda err: page_errors.append(str(err)))
     page.add_init_script("localStorage.clear()")
     try:
+        cleared_history = context.request.delete(f"{scene_server_url}/cockpit/api/scene-studio/history")
+        assert cleared_history.ok
         page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
         expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("scene-studio-templates")).to_be_visible(timeout=15000)
@@ -506,12 +521,16 @@ def test_scene_studio_templates(scene_server_url, scene_browser):
         quick_prompt = prompt_box.input_value()
         expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(1, timeout=10000)
         expect(page.get_by_test_id("scene-studio-history-row").first).to_contain_text("Быстрая сцена")
+        persisted = _wait_backend_history(scene_server_url, context, 1)
+        assert "Быстрая сцена" in persisted[0]["label"]
+        assert persisted[0]["text"] == quick_prompt
 
         page.get_by_test_id("scene-studio-template-date").click()
         expect(page.get_by_test_id("scene-studio-field-useIntro")).to_be_checked(timeout=15000)
         expect(page.get_by_test_id("scene-studio-field-useSex")).to_be_checked()
         expect(page.get_by_test_id("scene-studio-field-useBj")).not_to_be_checked()
         expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(2, timeout=10000)
+        _wait_backend_history(scene_server_url, context, 2)
 
         # Restore the older template snapshot, then delete and clear history.
         page.get_by_test_id("scene-studio-history-row").nth(1).get_by_test_id("scene-studio-history-restore").click()
@@ -519,8 +538,10 @@ def test_scene_studio_templates(scene_server_url, scene_browser):
         expect(page.get_by_test_id("scene-studio-field-useBj")).to_be_checked(timeout=10000)
         page.get_by_test_id("scene-studio-history-row").first.get_by_test_id("scene-studio-history-delete").click()
         expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(1, timeout=10000)
+        _wait_backend_history(scene_server_url, context, 1)
         page.get_by_test_id("scene-studio-history-clear").click()
         expect(page.get_by_test_id("scene-studio-history-row")).to_have_count(0, timeout=10000)
+        _wait_backend_history(scene_server_url, context, 0)
         expect(page.get_by_test_id("scene-studio-history-clear")).to_be_disabled()
         assert not page_errors
     finally:

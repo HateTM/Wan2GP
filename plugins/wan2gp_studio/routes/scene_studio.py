@@ -9,10 +9,14 @@ from ..runtime import StudioRuntime
 from ..scene_studio.enhance import EnhanceError, enhance_prompt, enhance_status
 from ..scene_studio.service import (
     SceneStudioEngineError,
+    add_history_entry,
     add_save,
+    clear_history,
     clear_saves,
+    delete_history_entry,
     delete_save,
     handle_action,
+    list_history,
     list_saves,
     load_schema,
 )
@@ -81,3 +85,23 @@ def register_scene_studio_routes(app: FastAPI, rt: StudioRuntime) -> None:
     @app.delete("/api/scene-studio/saves/{save_id}")
     def scene_studio_delete_save(save_id: str):
         return {"saves": delete_save(rt, save_id)}
+
+    @app.get("/api/scene-studio/history")
+    def scene_studio_history():
+        return {"history": list_history(rt)}
+
+    @app.post("/api/scene-studio/history")
+    async def scene_studio_add_history(request: Request):
+        payload = await _json_object(request)
+        try:
+            return add_history_entry(rt, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.delete("/api/scene-studio/history/{entry_id}")
+    def scene_studio_delete_history(entry_id: str):
+        return {"history": delete_history_entry(rt, entry_id)}
+
+    @app.delete("/api/scene-studio/history")
+    def scene_studio_clear_history():
+        return {"history": clear_history(rt)}

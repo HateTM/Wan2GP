@@ -27,7 +27,11 @@ import {
   clearSceneHistory,
   deleteSceneHistoryEntry,
   loadSceneHistory,
+  mergeSceneHistory,
+  normalizeSceneHistory,
   pushSceneHistory,
+  replaceSceneHistory,
+  serializeSceneHistoryEntry,
   type SceneHistoryEntry,
   type SceneSnapshot,
 } from "./sceneHistory";
@@ -426,7 +430,9 @@ function SceneStudioEditor({
       ...overrides,
     };
     const next = pushSceneHistory(historyRef.current, snapshot, label);
-    if (next !== historyRef.current) updateHistory(next);
+    if (next === historyRef.current) return;
+    updateHistory(next);
+    void postJson("scene-studio/history", serializeSceneHistoryEntry(next[0])).catch(() => undefined);
   }, [prompt, refs, pose, extraPoses, result, updateHistory]);
   const handleGenerationResult = useCallback((next: SceneGenerationResult) => {
     setResult(next);
@@ -447,6 +453,24 @@ function SceneStudioEditor({
   useEffect(() => {
     if (savesQuery.data) setSaves(savesQuery.data.saves);
   }, [savesQuery.data]);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ history?: unknown }>("scene-studio/history")
+      .then((response) => {
+        if (cancelled) return;
+        const remote = normalizeSceneHistory(response?.history);
+        const merged = mergeSceneHistory(remote, historyRef.current);
+        updateHistory(replaceSceneHistory(merged.entries));
+        for (const entry of [...merged.missingLocal].sort((left, right) => left.at - right.at)) {
+          void postJson("scene-studio/history", serializeSceneHistoryEntry(entry)).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [updateHistory]);
 
   useEffect(() => {
     writeSceneDraft({ form, prompt, refs, pose, extraPoses, result });
@@ -775,10 +799,12 @@ function SceneStudioEditor({
 
   const removeHistoryEntry = (id: string) => {
     updateHistory(deleteSceneHistoryEntry(historyRef.current, id));
+    void deleteJson(`scene-studio/history/${encodeURIComponent(id)}`).catch(() => undefined);
   };
 
   const clearHistory = () => {
     updateHistory(clearSceneHistory());
+    void deleteJson("scene-studio/history").catch(() => undefined);
     jobsStore.getState().pushToast("success", t("historyCleared"));
   };
 

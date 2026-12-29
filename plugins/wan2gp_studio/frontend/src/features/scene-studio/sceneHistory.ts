@@ -41,6 +41,13 @@ function parseRefs(value: unknown): SceneReference[] {
   const result: SceneReference[] = [];
   const seen = new Set<string>();
   for (const entry of value) {
+    if (typeof entry === "string") {
+      const path = entry.trim();
+      if (!path || seen.has(path)) continue;
+      seen.add(path);
+      result.push({ path, name: path.split(/[\\/]/).filter(Boolean).pop() || path });
+      continue;
+    }
     const raw = entry && typeof entry === "object" && !Array.isArray(entry)
       ? entry as Record<string, unknown>
       : null;
@@ -75,14 +82,19 @@ function parseEntry(value: unknown): SceneHistoryEntry | null {
   const raw = value as Record<string, unknown>;
   const id = typeof raw.id === "string" ? raw.id.trim() : "";
   const label = typeof raw.label === "string" ? raw.label.trim() : "";
-  if (!id || !label || typeof raw.prompt !== "string") return null;
+  const prompt = typeof raw.prompt === "string"
+    ? raw.prompt
+    : typeof raw.text === "string"
+      ? raw.text
+      : null;
+  if (!id || !label || prompt === null) return null;
   const posePair = normalizeScenePosePair(parseScenePose(raw.pose), parseScenePoseList(raw.extraPoses));
   return {
     id,
     at: typeof raw.at === "number" && Number.isFinite(raw.at) ? raw.at : Date.now(),
     label,
     form: parseForm(raw.form),
-    prompt: raw.prompt,
+    prompt,
     refs: parseRefs(raw.refs),
     pose: posePair.pose,
     extraPoses: posePair.extraPoses,
@@ -110,22 +122,57 @@ function writeHistory(entries: SceneHistoryEntry[]): void {
   }
 }
 
+export function normalizeSceneHistory(value: unknown): SceneHistoryEntry[] {
+  if (!Array.isArray(value)) return [];
+  const result: SceneHistoryEntry[] = [];
+  const seenIds = new Set<string>();
+  for (const entry of value) {
+    const item = parseEntry(entry);
+    if (!item || seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    result.push(item);
+    if (result.length >= MAX_SCENE_HISTORY) break;
+  }
+  return result;
+}
+
+export function serializeSceneHistoryEntry(entry: SceneHistoryEntry): Record<string, unknown> {
+  return {
+    id: entry.id,
+    at: entry.at,
+    label: entry.label,
+    form: entry.form,
+    text: entry.prompt,
+    refs: entry.refs.map((item) => item.path),
+    pose: entry.pose,
+    extraPoses: entry.extraPoses,
+    result: entry.result,
+  };
+}
+
+export function mergeSceneHistory(
+  remote: SceneHistoryEntry[],
+  local: SceneHistoryEntry[],
+): { entries: SceneHistoryEntry[]; missingLocal: SceneHistoryEntry[] } {
+  const remoteIds = new Set(remote.map((entry) => entry.id));
+  const byId = new Map<string, SceneHistoryEntry>();
+  for (const entry of remote) byId.set(entry.id, entry);
+  for (const entry of local) {
+    if (!byId.has(entry.id)) byId.set(entry.id, entry);
+  }
+  const entries = Array.from(byId.values())
+    .sort((left, right) => right.at - left.at)
+    .slice(0, MAX_SCENE_HISTORY);
+  const missingLocal = local.filter((entry) => !remoteIds.has(entry.id));
+  return { entries, missingLocal };
+}
+
 export function loadSceneHistory(): SceneHistoryEntry[] {
   const store = storage();
   if (!store) return [];
   try {
     const parsed = JSON.parse(store.getItem(SCENE_HISTORY_STORAGE_KEY) || "[]");
-    if (!Array.isArray(parsed)) return [];
-    const result: SceneHistoryEntry[] = [];
-    const seenIds = new Set<string>();
-    for (const entry of parsed) {
-      const item = parseEntry(entry);
-      if (!item || seenIds.has(item.id)) continue;
-      seenIds.add(item.id);
-      result.push(item);
-      if (result.length >= MAX_SCENE_HISTORY) break;
-    }
-    return result;
+    return normalizeSceneHistory(parsed);
   } catch {
     return [];
   }
@@ -165,4 +212,10 @@ export function deleteSceneHistoryEntry(entries: SceneHistoryEntry[], id: string
 export function clearSceneHistory(): SceneHistoryEntry[] {
   writeHistory([]);
   return [];
+}
+
+export function replaceSceneHistory(entries: SceneHistoryEntry[]): SceneHistoryEntry[] {
+  const next = entries.slice(0, MAX_SCENE_HISTORY);
+  writeHistory(next);
+  return next;
 }

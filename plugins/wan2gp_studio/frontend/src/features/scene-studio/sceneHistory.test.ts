@@ -5,7 +5,10 @@ import {
   clearSceneHistory,
   deleteSceneHistoryEntry,
   loadSceneHistory,
+  mergeSceneHistory,
+  normalizeSceneHistory,
   pushSceneHistory,
+  serializeSceneHistoryEntry,
   type SceneSnapshot,
 } from "./sceneHistory";
 
@@ -99,5 +102,63 @@ describe("scene history", () => {
     expect(loaded[0].label).toBe("Valid");
     expect(loaded[0].refs).toEqual([{ path: "/a.png", name: "a.png" }]);
     expect(loaded[1].result).toBeNull();
+  });
+
+  it("normalizes backend entries and serializes them for the API", () => {
+    const remote = normalizeSceneHistory([
+      {
+        id: "hist-1",
+        at: 1767000000000,
+        label: "Enhanced",
+        form: { cast: "fm", toys: true },
+        text: "Backend prompt",
+        refs: ["images/a.png"],
+        pose: null,
+        extraPoses: [],
+        result: null,
+      },
+      { id: "hist-1", at: 1, label: "Duplicate", text: "Ignore me" },
+      { id: "", at: 2, label: "No id", text: "Ignore me" },
+      { id: "hist-2", at: 3, label: "No text" },
+    ]);
+    expect(remote).toHaveLength(1);
+    expect(remote[0]).toMatchObject({
+      id: "hist-1",
+      label: "Enhanced",
+      prompt: "Backend prompt",
+      form: { cast: "fm", toys: true },
+      refs: [{ path: "images/a.png", name: "a.png" }],
+      pose: null,
+      extraPoses: [],
+      result: null,
+    });
+    const serialized = serializeSceneHistoryEntry(remote[0]);
+    expect(serialized.text).toBe("Backend prompt");
+    expect(serialized.prompt).toBeUndefined();
+    expect(serialized.id).toBe("hist-1");
+    expect(serialized.refs).toEqual(["images/a.png"]);
+  });
+
+  it("merges remote and local history by id and reports unsynced local entries", () => {
+    const localFirst = pushSceneHistory([], snapshot({ prompt: "Local older" }), "Local older");
+    const localSecond = pushSceneHistory(localFirst, snapshot({ prompt: "Local newer" }), "Local newer");
+    const remoteEntry = {
+      ...localFirst[0],
+      id: "remote-only",
+      at: localFirst[0].at + 5000,
+      prompt: "Remote prompt",
+    };
+    const remoteDuplicate = {
+      ...localFirst[0],
+      prompt: "Remote wins",
+    };
+    const merged = mergeSceneHistory([remoteEntry, remoteDuplicate], localSecond);
+    expect(merged.entries.map((entry) => entry.id)).toEqual([
+      "remote-only",
+      localFirst[0].id,
+      localSecond[0].id,
+    ]);
+    expect(merged.entries[1].prompt).toBe("Remote wins");
+    expect(merged.missingLocal.map((entry) => entry.id)).toEqual([localSecond[0].id]);
   });
 });
