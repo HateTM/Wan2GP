@@ -187,6 +187,10 @@ const RU = {
   useResultAsReference: "Взять как референс",
   resultAddedReference: "Результат добавлен в референсы сцены.",
   resultAlreadyReference: "Этот результат уже есть в референсах.",
+  resultVersionsTitle: "Результаты и версии сцены",
+  resultVersionsHint: "Каждый результат связан со снимком сцены: можно вернуть сцену или взять файл как референс.",
+  resultVersionRestore: "Вернуть сцену",
+  resultVersionCurrent: "Текущий результат",
 } as const;
 
 export type SceneTextKey = keyof typeof RU;
@@ -358,6 +362,10 @@ const EN: Record<SceneTextKey, string> = {
   useResultAsReference: "Use as reference",
   resultAddedReference: "Result added to the scene references.",
   resultAlreadyReference: "This result is already in the references.",
+  resultVersionsTitle: "Scene results and versions",
+  resultVersionsHint: "Each result is tied to a scene snapshot: restore the scene or seed the file as a reference.",
+  resultVersionRestore: "Restore scene",
+  resultVersionCurrent: "Current result",
 };
 
 export const SCENE_TEXT: Record<SceneLang, Record<SceneTextKey, string>> = { ru: RU, en: EN };

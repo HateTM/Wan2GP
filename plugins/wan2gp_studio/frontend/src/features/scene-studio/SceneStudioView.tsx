@@ -22,6 +22,7 @@ import { isH3Ref2vaModel, normalizeScenePrompt, pickH3Ref2vaModel } from "./hand
 import { SceneReferences } from "./SceneReferences";
 import { ScenePoseCard } from "./ScenePoseCard";
 import { SceneGenerateCard } from "./SceneGenerateCard";
+import { SceneResultVersions } from "./SceneResultVersions";
 import { SCENE_TEMPLATES, applySceneTemplate } from "./sceneTemplates";
 import {
   clearSceneHistory,
@@ -31,6 +32,7 @@ import {
   normalizeSceneHistory,
   pushSceneHistory,
   replaceSceneHistory,
+  sceneResultVersions,
   serializeSceneHistoryEntry,
   type SceneHistoryEntry,
   type SceneSnapshot,
@@ -440,6 +442,7 @@ function SceneStudioEditor({
     setResult(next);
     recordHistory(t("historyGenerated"), { result: next });
   }, [recordHistory, t]);
+  const resultVersions = useMemo(() => sceneResultVersions(history), [history]);
   const refsCompatible = supportsReferenceImages(targetModel);
   const outRef = useRef<HTMLTextAreaElement>(null);
   const copyTimerRef = useRef<number | null>(null);
@@ -1500,6 +1503,14 @@ function SceneStudioEditor({
             disabled={busy}
             result={result}
             onResultChange={handleGenerationResult}
+            onUseAsReference={addResultAsReference}
+          />
+          <SceneResultVersions
+            lang={lang}
+            versions={resultVersions}
+            activePath={result?.path}
+            disabled={busy}
+            onRestore={restoreHistory}
             onUseAsReference={addResultAsReference}
           />
           <p className="dock-label" style={{ marginTop: 12 }}>{schema.texts.savedPrompts}</p>

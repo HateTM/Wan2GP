@@ -500,6 +500,13 @@ def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
         result_path = result.get_attribute("data-result-path") or ""
         assert result_path.endswith(".png") and Path(result_path).exists()
 
+        expect(page.get_by_test_id("scene-studio-result-versions")).to_be_visible(timeout=10000)
+        expect(page.get_by_test_id("scene-studio-result-version")).to_have_count(1, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-result-version").first).to_have_attribute(
+            "data-result-path", result_path
+        )
+        expect(page.get_by_test_id("scene-studio-result-version-current")).to_be_visible()
+
         page.get_by_test_id("scene-studio-gen-use-result").click()
         expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(1, timeout=10000)
         expect(page.get_by_test_id("scene-studio-ref-item").first).to_contain_text(Path(result_path).name)

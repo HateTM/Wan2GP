@@ -16,6 +16,11 @@ export interface SceneHistoryEntry extends SceneSnapshot {
   label: string;
 }
 
+export interface SceneResultVersion {
+  entry: SceneHistoryEntry;
+  result: SceneGenerationResult;
+}
+
 export const SCENE_HISTORY_STORAGE_KEY = "studio.sceneStudio.history.v1";
 export const MAX_SCENE_HISTORY = 20;
 
@@ -218,4 +223,16 @@ export function replaceSceneHistory(entries: SceneHistoryEntry[]): SceneHistoryE
   const next = entries.slice(0, MAX_SCENE_HISTORY);
   writeHistory(next);
   return next;
+}
+
+export function sceneResultVersions(entries: SceneHistoryEntry[]): SceneResultVersion[] {
+  const byPath = new Map<string, SceneResultVersion>();
+  for (const entry of entries) {
+    const result = entry.result;
+    if (!result) continue;
+    const key = result.path || result.jobId;
+    const existing = byPath.get(key);
+    if (!existing || entry.at < existing.entry.at) byPath.set(key, { entry, result });
+  }
+  return Array.from(byPath.values()).sort((left, right) => right.result.at - left.result.at);
 }

@@ -8,7 +8,9 @@ import {
   mergeSceneHistory,
   normalizeSceneHistory,
   pushSceneHistory,
+  sceneResultVersions,
   serializeSceneHistoryEntry,
+  type SceneHistoryEntry,
   type SceneSnapshot,
 } from "./sceneHistory";
 
@@ -137,6 +139,35 @@ describe("scene history", () => {
     expect(serialized.prompt).toBeUndefined();
     expect(serialized.id).toBe("hist-1");
     expect(serialized.refs).toEqual(["images/a.png"]);
+  });
+
+  it("lists result versions once, bound to the producing scene snapshot", () => {
+    const result = {
+      jobId: "job-1",
+      modelType: "h3",
+      modelName: "H3 Ref2VA",
+      kind: "video" as const,
+      path: "/assets/out-1.mp4",
+      at: 2000,
+    };
+    const secondResult = {
+      jobId: "job-2",
+      modelType: "h3",
+      modelName: "H3 Ref2VA",
+      kind: "image" as const,
+      path: "/assets/out-2.png",
+      at: 4000,
+    };
+    const entries: SceneHistoryEntry[] = [
+      { id: "later", at: 3500, label: "Later edit", ...snapshot({ prompt: "Edited prompt", result }) },
+      { id: "second", at: 4000, label: "Generation result", ...snapshot({ prompt: "Second prompt", result: secondResult }) },
+      { id: "produced", at: 2500, label: "Generation result", ...snapshot({ prompt: "Producing prompt", result }) },
+      { id: "plain", at: 1000, label: "Scene", ...snapshot() },
+    ];
+    const versions = sceneResultVersions(entries);
+    expect(versions.map((item) => item.result.path)).toEqual(["/assets/out-2.png", "/assets/out-1.mp4"]);
+    expect(versions[1].entry.id).toBe("produced");
+    expect(versions[1].entry.prompt).toBe("Producing prompt");
   });
 
   it("merges remote and local history by id and reports unsynced local entries", () => {
