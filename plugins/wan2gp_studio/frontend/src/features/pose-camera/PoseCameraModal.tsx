@@ -37,6 +37,7 @@ import {
 import { createMapExporter, normalizeRenderSize, type MapExportBridge, type MapExporter } from "./renderMaps";
 import { patchPoseIntoNodeParams, patchPoseIntoSettings, renderBlobToUploadedPose } from "./usePoseApply";
 import { PoseSceneContent, type BridgeRefs, type PoseDiagnostics } from "./PoseScene3D";
+import { deleteUserPosePreset, loadUserPosePresets, saveUserPosePreset, type UserPosePreset } from "./userPresets";
 import "./pose-camera.css";
 
 export type { PoseDiagnostics };
@@ -109,6 +110,8 @@ export function PoseCameraModal({
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [userPresets, setUserPresets] = useState<UserPosePreset[]>(() => loadUserPosePresets());
+  const [presetName, setPresetName] = useState("");
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -206,6 +209,25 @@ export function PoseCameraModal({
 
   const handleCancel = () => {
     if (!busy) onClose();
+  };
+
+  const applyUserPreset = (preset: UserPosePreset) => {
+    setJoints(normalizeJoints(preset.joints));
+    if (preset.camera) setCameraState({ ...preset.camera, position: [...preset.camera.position], target: [...preset.camera.target] });
+  };
+
+  const saveCurrentPreset = () => {
+    const name = presetName.trim();
+    if (!name) return;
+    const next = saveUserPosePreset(name, joints, effectiveCameraSnapshot());
+    setUserPresets(next);
+    setPresetName("");
+    onToast?.(`Pose preset "${name}" saved.`);
+  };
+
+  const removeUserPreset = (preset: UserPosePreset) => {
+    setUserPresets(deleteUserPosePreset(preset.id));
+    onToast?.(`Pose preset "${preset.name}" deleted.`);
   };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, current: "pose" | "camera") => {
@@ -366,6 +388,59 @@ export function PoseCameraModal({
                       </button>
                     ))}
                   </div>
+                  <div className="pose-user-preset-row">
+                    <input
+                      type="text"
+                      value={presetName}
+                      maxLength={60}
+                      placeholder="Save current pose as…"
+                      aria-label="Custom pose preset name"
+                      data-testid="pose-preset-name"
+                      onChange={(event) => setPresetName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                          saveCurrentPreset();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-secondary"
+                      data-testid="pose-preset-save"
+                      disabled={!presetName.trim() || busy}
+                      onClick={saveCurrentPreset}
+                    >
+                      Save pose
+                    </button>
+                  </div>
+                  {userPresets.length > 0 ? (
+                    <div className="pose-user-preset-list">
+                      {userPresets.map((preset) => (
+                        <span className="pose-user-preset-chip" key={preset.id}>
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-quiet"
+                            data-pose-user-preset={preset.id}
+                            title={preset.name}
+                            onClick={() => applyUserPreset(preset)}
+                          >
+                            {preset.name}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-quiet pose-user-preset-delete"
+                            aria-label={`Delete preset ${preset.name}`}
+                            title={`Delete ${preset.name}`}
+                            data-testid={`pose-preset-delete-${preset.id}`}
+                            onClick={() => removeUserPreset(preset)}
+                          >
+                            ✕
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                 </section>
 
                 <section className="pose-section" aria-labelledby="pose-sec-joint">

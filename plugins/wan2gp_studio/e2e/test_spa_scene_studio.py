@@ -193,6 +193,10 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         expect(page.locator('[data-testid="pose-viewport"] canvas')).to_have_count(1)
         page.locator('[data-map-kind="pose"]').click()
         page.locator('[data-pose-preset="raised-arm"]').click()
+        page.get_by_test_id("pose-preset-name").fill("E2E custom pose")
+        page.get_by_test_id("pose-preset-save").click()
+        expect(page.locator("[data-pose-user-preset]")).to_have_count(1, timeout=5000)
+        expect(page.locator("[data-pose-user-preset]")).to_contain_text("E2E custom pose")
         page.get_by_test_id("pose-apply").click()
         expect(modal).to_be_hidden(timeout=30000)
 
