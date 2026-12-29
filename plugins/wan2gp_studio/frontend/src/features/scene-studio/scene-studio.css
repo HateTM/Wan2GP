@@ -854,3 +854,11 @@
     justify-content: flex-end;
   }
 }
+
+.scene-generate-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+}

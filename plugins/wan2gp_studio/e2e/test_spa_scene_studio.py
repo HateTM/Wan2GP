@@ -437,6 +437,22 @@ def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
         expect(status).to_be_visible(timeout=10000)
         expect(status).to_have_attribute("data-job-status", "completed", timeout=20000)
 
+        result = page.get_by_test_id("scene-studio-gen-result")
+        expect(result).to_be_visible(timeout=10000)
+        result_path = result.get_attribute("data-result-path") or ""
+        assert result_path.endswith(".png") and Path(result_path).exists()
+
+        page.get_by_test_id("scene-studio-gen-use-result").click()
+        expect(page.get_by_test_id("scene-studio-ref-item")).to_have_count(1, timeout=10000)
+        expect(page.get_by_test_id("scene-studio-ref-item").first).to_contain_text(Path(result_path).name)
+
+        # The result-to-scene binding survives a reload through the scene draft.
+        page.reload()
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-gen-result")).to_have_attribute(
+            "data-result-path", result_path, timeout=15000
+        )
+
         assert submitted
         payload = submitted[-1].get("settings", {})
         assert payload["model_type"] == MODEL_H3

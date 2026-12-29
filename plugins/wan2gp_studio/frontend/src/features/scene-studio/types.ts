@@ -200,6 +200,15 @@ export interface SceneReference {
   name: string;
 }
 
+export interface SceneGenerationResult {
+  jobId: string;
+  modelType: string;
+  modelName: string;
+  kind: "image" | "video";
+  path: string;
+  at: number;
+}
+
 export interface SceneEnhanceStatus {
   enabled: boolean;
   reason: string | null;

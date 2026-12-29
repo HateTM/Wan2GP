@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -115,5 +115,14 @@ describe("scene generation helpers", () => {
       refs: [],
       pose: null,
     })).toBeNull();
+  });
+
+  it("describes pose and camera for prompt enhancement", () => {
+    expect(poseEnhanceContext(null)).toBe("");
+    const context = poseEnhanceContext(poseState());
+    expect(context).toContain("pose control map");
+    expect(context).toContain("camera position [0.00, 1.00, 3.00]");
+    expect(context).toContain("target [0.00, 1.00, 0.00]");
+    expect(context).toContain("fov 40.0 degrees");
   });
 });

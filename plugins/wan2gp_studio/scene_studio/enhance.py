@@ -194,6 +194,14 @@ def enhance_prompt(rt: Any, payload: dict[str, Any]) -> dict[str, str]:
     model_type = model_type.strip() if isinstance(model_type, str) else ""
     if not model_type:
         raise EnhanceError("Не выбрана модель H3 для Prompt Enhancer.", 400)
+    raw_context = payload.get("context")
+    if raw_context is not None and not isinstance(raw_context, str):
+        raise EnhanceError("Поле context должно быть строкой.", 400)
+    context = raw_context.strip()[:4000] if isinstance(raw_context, str) else ""
+    if context:
+        source_prompt = f"{prompt}\n\nControl guidance: {context}"
+    else:
+        source_prompt = prompt
 
     plugin = rt.plugin
     wrapper_fn = _plugin_attr(plugin, "enhance_prompt")
@@ -210,7 +218,7 @@ def enhance_prompt(rt: Any, payload: dict[str, Any]) -> dict[str, str]:
         model_def = _get_model_def(plugin, session, model_type)
         if model_def is None:
             raise EnhanceError(f"Модель «{model_type}» не найдена.", 400)
-        inputs = _inputs_for(session, model_type, prompt)
+        inputs = _inputs_for(session, model_type, source_prompt)
         mode = _select_text_mode(model_def, choices_fn, inputs)
         state = _build_state(session, model_type, inputs)
         try:
@@ -222,7 +230,7 @@ def enhance_prompt(rt: Any, payload: dict[str, Any]) -> dict[str, str]:
         try:
             result = wrapper_fn(
                 state,
-                prompt,
+                source_prompt,
                 str(inputs.get("alt_prompt") or ""),
                 mode,
                 inputs.get("multi_images_gen_type", 1),
@@ -240,7 +248,7 @@ def enhance_prompt(rt: Any, payload: dict[str, Any]) -> dict[str, str]:
         enhanced = _extract_prompt(result)
         if not enhanced:
             raise EnhanceError("Prompt Enhancer не вернул улучшенный промпт. Попробуйте ещё раз.", 409)
-        if enhanced == prompt:
+        if enhanced == source_prompt:
             raise EnhanceError("Prompt Enhancer не изменил промпт. Попробуйте изменить исходный текст.", 409)
         return {"prompt": enhanced}
     finally:

@@ -456,6 +456,26 @@ def test_enhance_success_isolated_state_and_validation(tmp_path):
     assert call["state"]["model_type"] == "fake_h3_ref2va"
     assert holder["session"]._state == {"active_form": "add", "all_settings": {}, "untouched": True}
 
+    context_response = client.post(
+        "/cockpit/api/scene-studio/enhance",
+        json={
+            "prompt": "A scene",
+            "model_type": "fake_h3_ref2va",
+            "context": "Control map: openpose pose; follow framing.",
+        },
+    )
+    assert context_response.status_code == 200
+    assert context_response.json() == {
+        "prompt": "ENHANCED: A scene\n\nControl guidance: Control map: openpose pose; follow framing."
+    }
+    context_call = holder["calls"]["engine"][-1]
+    assert context_call["prompt"].startswith("A scene\n\nControl guidance:")
+    bad_context = client.post(
+        "/cockpit/api/scene-studio/enhance",
+        json={"prompt": "A scene", "model_type": "fake_h3_ref2va", "context": ["bad"]},
+    )
+    assert bad_context.status_code == 400
+
     empty = client.post("/cockpit/api/scene-studio/enhance", json={"prompt": "   ", "model_type": "fake_h3_ref2va"})
     assert empty.status_code == 400
     missing_model = client.post("/cockpit/api/scene-studio/enhance", json={"prompt": "A scene"})

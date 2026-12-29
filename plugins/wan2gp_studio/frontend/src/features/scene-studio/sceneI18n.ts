@@ -138,6 +138,10 @@ const RU = {
   generateNowOpenQueue: "Очередь",
   generateNowOpenMedia: "Media Center",
   generateNowStatus: "Задача: {status}",
+  resultTitle: "Результат сцены",
+  useResultAsReference: "Взять как референс",
+  resultAddedReference: "Результат добавлен в референсы сцены.",
+  resultAlreadyReference: "Этот результат уже есть в референсах.",
 } as const;
 
 export type SceneTextKey = keyof typeof RU;
@@ -260,6 +264,10 @@ const EN: Record<SceneTextKey, string> = {
   generateNowOpenQueue: "Queue",
   generateNowOpenMedia: "Media Center",
   generateNowStatus: "Job: {status}",
+  resultTitle: "Scene result",
+  useResultAsReference: "Use as reference",
+  resultAddedReference: "Result added to the scene references.",
+  resultAlreadyReference: "This result is already in the references.",
 };
 
 export const SCENE_TEXT: Record<SceneLang, Record<SceneTextKey, string>> = { ru: RU, en: EN };

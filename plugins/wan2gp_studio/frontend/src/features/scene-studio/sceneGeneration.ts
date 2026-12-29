@@ -95,3 +95,19 @@ export function buildSceneGenerationPayload(args: {
     droppedPose,
   };
 }
+
+function cameraVector(value: unknown): string {
+  const items = Array.isArray(value) ? value.slice(0, 3) : [0, 0, 0];
+  while (items.length < 3) items.push(0);
+  return `[${items.map((item) => (Number.isFinite(Number(item)) ? Number(item).toFixed(2) : "0.00")).join(", ")}]`;
+}
+
+export function poseEnhanceContext(pose: ScenePoseState | null | undefined): string {
+  if (!pose || !pose.path || !pose.record || !pose.record.camera) return "";
+  const { position, target, fov } = pose.record.camera;
+  const mapKind = pose.mapKind || pose.record.mapKind || "pose";
+  const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+  return (`The scene uses a ${mapKind} control map from 3D Pose & Camera `
+    + `(camera position ${cameraVector(position)}, target ${cameraVector(target)}, fov ${cleanFov} degrees). `
+    + "Preserve the body pose, silhouette and camera framing implied by this control map.").replace(/\s+/g, " ").trim();
+}

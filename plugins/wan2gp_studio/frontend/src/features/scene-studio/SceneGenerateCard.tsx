@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getModelDetail } from "../../api/models";
 import { submitJob } from "../../api/jobs";
@@ -14,7 +14,7 @@ import {
   modelOutputKind,
   type SceneOutputKind,
 } from "./sceneGeneration";
-import type { ScenePoseState, SceneReference } from "./types";
+import type { SceneGenerationResult, ScenePoseState, SceneReference } from "./types";
 
 interface SceneGenerateCardProps {
   lang: SceneLang;
@@ -24,6 +24,9 @@ interface SceneGenerateCardProps {
   pose: ScenePoseState | null;
   defaultModelType?: string;
   disabled?: boolean;
+  result?: SceneGenerationResult | null;
+  onResultChange?: (result: SceneGenerationResult) => void;
+  onUseAsReference?: (path: string) => void;
 }
 
 export function SceneGenerateCard({
@@ -34,6 +37,9 @@ export function SceneGenerateCard({
   pose,
   defaultModelType,
   disabled = false,
+  result = null,
+  onResultChange,
+  onUseAsReference,
 }: SceneGenerateCardProps) {
   const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
   const [kind, setKind] = useState<SceneOutputKind>("video");
@@ -42,6 +48,7 @@ export function SceneGenerateCard({
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const [lastJobId, setLastJobId] = useState<string | null>(null);
+  const submittedMetaRef = useRef<{ jobId: string; modelType: string; modelName: string; kind: SceneOutputKind } | null>(null);
 
   const kindModels = useMemo(
     () => models.filter((model) => {
@@ -100,6 +107,24 @@ export function SceneGenerateCard({
 
   const lastJob = useJobsStore((state) => (lastJobId ? state.jobs[lastJobId] : undefined));
 
+  useEffect(() => {
+    if (!lastJob || lastJob.status !== "completed" || !onResultChange) return;
+    const path = lastJob.generatedFiles.find((item) => typeof item === "string" && item.trim());
+    if (!path) return;
+    if (result && result.jobId === lastJob.id && result.path === path) return;
+    const meta = submittedMetaRef.current && submittedMetaRef.current.jobId === lastJob.id
+      ? submittedMetaRef.current
+      : { jobId: lastJob.id, modelType: lastJob.modelType || selectedModel, modelName: selectedModelName, kind };
+    onResultChange({
+      jobId: lastJob.id,
+      modelType: meta.modelType,
+      modelName: meta.modelName,
+      kind: meta.kind,
+      path,
+      at: Date.now(),
+    });
+  }, [lastJob, result, onResultChange, selectedModel, selectedModelName, kind]);
+
   const runGeneration = async () => {
     if (starting || disabled) return;
     if (!normalizeScenePrompt(prompt)) {
@@ -118,6 +143,7 @@ export function SceneGenerateCard({
       const result = await submitJob(built.payload);
       if (!result?.job_id) throw new Error("The server did not return a job id.");
       jobSubscriptions.startTracked(result.job_id, selectedModel);
+      submittedMetaRef.current = { jobId: result.job_id, modelType: selectedModel, modelName: selectedModelName, kind };
       setLastJobId(result.job_id);
       jobsStore.getState().pushToast("success", t("generateNowStarted", { model: selectedModelName }));
       if (built.droppedRefs) jobsStore.getState().pushToast("info", t("generateNowRefsDropped"));
@@ -236,6 +262,30 @@ export function SceneGenerateCard({
             ? ` · ${lastJob.progress}%`
             : ""}
         </p>
+      )}
+      {result && (
+        <div className="scene-generate-result" data-testid="scene-studio-gen-result" data-result-path={result.path}>
+          <p className="muted scene-generate-status">
+            {t("resultTitle")}: {result.path.split(/[\\/]/).pop() || result.path}
+            {result.modelName ? ` · ${result.modelName}` : ""}
+          </p>
+          <div className="scene-refs-toolbar">
+            {onUseAsReference && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                data-testid="scene-studio-gen-use-result"
+                disabled={disabled}
+                onClick={() => onUseAsReference(result.path)}
+              >
+                {t("useResultAsReference")}
+              </button>
+            )}
+            <a className="btn btn-quiet btn-sm" href="#/gallery" data-testid="scene-studio-gen-result-media">
+              {t("generateNowOpenMedia")}
+            </a>
+          </div>
+        </div>
       )}
       {error && (
         <p className="error-text" role="alert" data-testid="scene-studio-gen-error">{error}</p>

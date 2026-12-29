@@ -22,6 +22,7 @@ import { isH3Ref2vaModel, normalizeScenePrompt, pickH3Ref2vaModel } from "./hand
 import { SceneReferences } from "./SceneReferences";
 import { ScenePoseCard } from "./ScenePoseCard";
 import { SceneGenerateCard } from "./SceneGenerateCard";
+import { poseEnhanceContext } from "./sceneGeneration";
 import { parseScenePose, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import {
@@ -40,6 +41,7 @@ import type {
   FormValue,
   SchemaField,
   SceneEnhanceStatus,
+  SceneGenerationResult,
   ScenePoseState,
   SceneReference,
   SceneStudioActionResponse,
@@ -142,6 +144,7 @@ interface SceneDraft {
   prompt: string;
   refs: SceneReference[];
   pose: ScenePoseState | null;
+  result: SceneGenerationResult | null;
 }
 
 function readSceneDraft(): Partial<SceneDraft> | null {
@@ -159,7 +162,12 @@ function readSceneDraft(): Partial<SceneDraft> | null {
       ? (parsed.refs as SceneReference[]).filter((item) => item && typeof item.path === "string")
       : undefined;
     const pose = parseScenePose(parsed.pose);
-    return { form, prompt, refs, pose };
+    const rawResult = parsed.result;
+    const result = rawResult && typeof rawResult === "object" && !Array.isArray(rawResult)
+      && typeof (rawResult as Record<string, unknown>).path === "string"
+      ? rawResult as SceneGenerationResult
+      : null;
+    return { form, prompt, refs, pose, result };
   } catch {
     return null;
   }
@@ -359,6 +367,7 @@ function SceneStudioEditor({
   const formRef = useRef(form);
   const stateRef = useRef<unknown>(null);
   const [prompt, setPrompt] = useState(() => restoredDraftRef.current?.prompt ?? schema.texts.defaultOut);
+  const [result, setResult] = useState<SceneGenerationResult | null>(() => restoredDraftRef.current?.result ?? null);
   const [draftRestored] = useState(() => Boolean(restoredDraftRef.current));
   const [meta, setMeta] = useState<SceneStudioMeta>(EMPTY_META);
   const [stages, setStages] = useState<string[]>([]);
@@ -394,8 +403,8 @@ function SceneStudioEditor({
   }, [savesQuery.data]);
 
   useEffect(() => {
-    writeSceneDraft({ form, prompt, refs, pose });
-  }, [form, prompt, refs, pose]);
+    writeSceneDraft({ form, prompt, refs, pose, result });
+  }, [form, prompt, refs, pose, result]);
 
   const isDirty = useMemo(() => {
     if (prompt !== schema.texts.defaultOut) return true;
@@ -617,6 +626,21 @@ function SceneStudioEditor({
     }
   };
 
+  const addResultAsReference = (path: string) => {
+    const clean = path.trim();
+    if (!clean) return;
+    if (refs.some((item) => item.path === clean)) {
+      jobsStore.getState().pushToast("info", t("resultAlreadyReference"));
+      return;
+    }
+    if (refs.length >= 9) {
+      jobsStore.getState().pushToast("error", t("refLimitHit", { max: 9 }));
+      return;
+    }
+    onRefsChange([...refs, { path: clean, name: referenceName(clean) }]);
+    jobsStore.getState().pushToast("success", t("resultAddedReference"));
+  };
+
   const canEnhance = Boolean(
     normalizeScenePrompt(prompt)
     && targetModel
@@ -645,15 +669,16 @@ function SceneStudioEditor({
     setEnhancing(true);
     setEnhanceError("");
     try {
-      const result = await postJson<{ prompt: string }>(
+      const context = poseEnhanceContext(pose);
+      const response = await postJson<{ prompt: string }>(
         "scene-studio/enhance",
-        { prompt: source, model_type: modelType },
+        { prompt: source, model_type: modelType, ...(context ? { context } : {}) },
         240_000,
       );
-      if (!result.prompt) throw new Error(t("enhanceEmpty"));
+      if (!response.prompt) throw new Error(t("enhanceEmpty"));
       setPreviousPrompt(prompt);
-      setPrompt(result.prompt);
-      onPromptChange(result.prompt);
+      setPrompt(response.prompt);
+      onPromptChange(response.prompt);
       jobsStore.getState().pushToast("success", t("enhanced"));
     } catch (error) {
       const message = errorMessage(error, t("enhanceFailed"));
@@ -1214,6 +1239,9 @@ function SceneStudioEditor({
             pose={pose}
             defaultModelType={targetModel ? String(targetModel.model_type || "") : undefined}
             disabled={busy}
+            result={result}
+            onResultChange={setResult}
+            onUseAsReference={addResultAsReference}
           />
           <p className="dock-label" style={{ marginTop: 12 }}>{schema.texts.savedPrompts}</p>
           <div className="row">
