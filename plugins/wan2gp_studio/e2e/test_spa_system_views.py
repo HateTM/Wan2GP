@@ -104,7 +104,7 @@ def test_stage6_system_views_end_to_end(sys_server_url, sys_browser):
         page.set_viewport_size(original_size)
         expect(page.get_by_test_id("settings-open-wangp")).to_have_attribute("href", "/")
         assert page.get_by_test_id("settings-open-classic-studio").count() == 0
-        expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.2.0-rc.1")
+        expect(page.get_by_test_id("topbar-plugin-version")).to_contain_text("2.2.0")
         expect(page.locator("#settings-registry-table, [data-testid='settings-registry-table'] tbody tr").first).to_be_visible()
         page.get_by_test_id("settings-licenses-toggle").click()
         expect(page.get_by_test_id("license-text")).to_contain_text("Apache", timeout=10000)

@@ -172,7 +172,8 @@ def test_pose_camera_stage3_end_to_end(pose_server_url, pose_browser):
         page.wait_for_function("() => document.querySelector('[data-testid=\"active-jobs-count\"]').textContent === '0'", timeout=15000)
         assert session.submitted, "submit_task never called"
         first_job_settings = session.submitted[-1]
-        assert first_job_settings.get("studio_pose_camera", {}).get("joints", {}).get("elbowL", {}).get("x") == expected_elbow
+        assert "studio_pose_camera" not in first_job_settings
+        assert first_job_settings["image_guide"] == applied["image_guide"]
 
         # Find completed job id via server jobs list or history.
         import httpx

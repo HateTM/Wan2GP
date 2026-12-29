@@ -35,10 +35,20 @@ def _commit(repo, message, version):
 
 
 @pytest.fixture()
-def health_root(tmp_path):
+def health_root(tmp_path, request):
     """A plugins folder exercising every state except unreachable-on-fetch."""
     root = tmp_path / "plugins"
     root.mkdir()
+
+    base = None
+    if os.getenv("STUDIO_TEST_GIT_FILE_REMOTES") != "1":
+        from fixture_git_transport import serve_fixtures
+        transport = serve_fixtures(root)
+        base = transport.__enter__()
+        request.addfinalizer(lambda: transport.__exit__(None, None, None))
+
+    def remote(path):
+        return f"{base}/{path.name}" if base else str(path)
 
     builtin = root / "Builtin-Plugin"
     builtin.mkdir()
@@ -55,13 +65,13 @@ def health_root(tmp_path):
     upstream.mkdir()
     _git("init", "-b", "main", str(upstream), cwd=root)
     _commit(upstream, "base", "1.0.0")
-    _git("clone", "-q", str(upstream), str(root / "Current-Clone"), cwd=root)
+    _git("clone", "-q", remote(upstream), str(root / "Current-Clone"), cwd=root)
 
     fork_origin = root / "Fork-Plugin"
     fork_origin.mkdir()
     _git("init", "-b", "main", str(fork_origin), cwd=root)
     _commit(fork_origin, "base", "0.1.0")
-    _git("clone", "-q", str(fork_origin), str(root / "Fork-Clone"), cwd=root)
+    _git("clone", "-q", remote(fork_origin), str(root / "Fork-Clone"), cwd=root)
     (root / "Fork-Clone" / "extra.py").write_text("# local\n", encoding="utf-8")
     _git("add", "-A", cwd=root / "Fork-Clone")
     _git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "Add local feature", cwd=root / "Fork-Clone")
@@ -70,29 +80,29 @@ def health_root(tmp_path):
     behind_origin.mkdir()
     _git("init", "-b", "main", str(behind_origin), cwd=root)
     _commit(behind_origin, "base", "1.0.0")
-    _git("clone", "-q", str(behind_origin), str(root / "Behind-Clone"), cwd=root)
+    _git("clone", "-q", remote(behind_origin), str(root / "Behind-Clone"), cwd=root)
     _commit(behind_origin, "upstream fix", "1.1.0")
 
     dead = root / "Dead-Clone"
-    _git("clone", "-q", str(upstream), str(dead), cwd=root)
-    _git("remote", "set-url", "origin", str(tmp_path / "nowhere"), cwd=dead)
+    _git("clone", "-q", remote(upstream), str(dead), cwd=root)
+    _git("remote", "set-url", "origin", remote(tmp_path / "nowhere"), cwd=dead)
 
     dead_fork = root / "DeadFork-Clone"
-    _git("clone", "-q", str(upstream), str(dead_fork), cwd=root)
-    _git("remote", "set-url", "origin", str(tmp_path / "nowhere"), cwd=dead_fork)
+    _git("clone", "-q", remote(upstream), str(dead_fork), cwd=root)
+    _git("remote", "set-url", "origin", remote(tmp_path / "nowhere"), cwd=dead_fork)
     (dead_fork / "local.py").write_text("# local\n", encoding="utf-8")
     _git("add", "-A", cwd=dead_fork)
     _git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "Maintain locally after upstream died", cwd=dead_fork)
 
     refused = root / "RefusedFork-Clone"
-    _git("clone", "-q", str(upstream), str(refused), cwd=root)
+    _git("clone", "-q", remote(upstream), str(refused), cwd=root)
     _git("remote", "set-url", "origin", "http://127.0.0.1:9/repo.git", cwd=refused)
     (refused / "local.py").write_text("# local\n", encoding="utf-8")
     _git("add", "-A", cwd=refused)
     _git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "Local work, remote refuses connections", cwd=refused)
 
     stale = root / "Stale-Clone"
-    _git("clone", "-q", str(upstream), str(stale), cwd=root)
+    _git("clone", "-q", remote(upstream), str(stale), cwd=root)
     _git("remote", "set-url", "origin", "http://127.0.0.1:9/repo.git", cwd=stale)
 
     for clone in ("Current-Clone", "Fork-Clone", "Behind-Clone", "Dead-Clone"):

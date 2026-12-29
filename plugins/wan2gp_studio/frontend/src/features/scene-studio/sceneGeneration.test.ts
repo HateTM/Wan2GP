@@ -382,6 +382,19 @@ describe("scene generation helpers", () => {
     expect(context).toContain("fov 40.0 degrees");
   });
 
+  it("includes library metadata hints and camera without a pose record camera", () => {
+    const withMetadata = poseState({ promptHint: "hands on hips", camera: "low angle" });
+    const single = poseEnhanceContext(withMetadata);
+    expect(single).toContain("Pose library camera: low angle");
+    expect(single).toContain("Pose library hint: hands on hips");
+    const metadataOnly = { path: "/assets/meta.png", record: { version: 1 }, promptHint: "wide stance", camera: "eye level" } as ScenePoseState;
+    const hintOnly = poseEnhanceContext(metadataOnly);
+    expect(hintOnly).toContain("pose library reference");
+    expect(hintOnly).toContain("Pose library hint: wide stance");
+    const multiple = poseEnhanceContext([poseState(), metadataOnly]);
+    expect(multiple).toContain("Pose library hint: wide stance");
+  });
+
   it("describes multiple pose maps for prompt enhancement", () => {
     const extra = poseState({ path: "/assets/pose-2.png", mediaId: "m2" });
     const context = poseEnhanceContext([poseState(), extra]);

@@ -27,7 +27,7 @@ from .graph.store import BlockStore, GraphStore
 from .media_index import MediaIndex
 from .plugin_health import PluginHealthService, host_wan2gp_version
 from .runtime_jobs import JobRecord, StudioCallbacks, StudioHistoryStore, dedupe_messages
-from .submission import normalize_submission_settings
+from .submission import cleanup_vace_work_dir, prepare_engine_task, normalize_submission_settings, vace_work_dir
 from .telemetry import Telemetry
 
 _SPA_BOOT_META_MARKER = "<!--STUDIO_API_BASE_META-->"
@@ -291,6 +291,8 @@ class StudioRuntime:
         self._warm_thumbnails()
 
         state_dir = self.history.state_dir()
+        self.vace_work_dir = vace_work_dir(state_dir)
+        cleanup_vace_work_dir(self.vace_work_dir)
         self.graph_store = GraphStore(state_dir / "graphs")
         self.block_store = BlockStore(state_dir / "blocks")
         self.graph_outputs_dir = state_dir / "graph_outputs"
@@ -506,9 +508,15 @@ class StudioRuntime:
             monitor.bind(record)
         record.message = "Waiting in WanGP queue"
         record.emit("queued", {"job_id": job_id, "model_type": model_type})
+        resources = contextlib.ExitStack()
         try:
-            job = await run_in_threadpool(session.submit_task, settings, callbacks=StudioCallbacks(record, monitor))
+            task = await run_in_threadpool(
+                prepare_engine_task, settings, resources,
+                model_def=model_def, work_dir=self.vace_work_dir,
+            )
+            job = await run_in_threadpool(session.submit_task, task, callbacks=StudioCallbacks(record, monitor))
         except Exception as exc:
+            resources.close()
             record.submit_failed = True
             self.history.finish_job(record, "failed", error=str(exc))
             if monitor:
@@ -536,6 +544,7 @@ class StudioRuntime:
             else:
                 self.history.finish_job(record, status)
             finally:
+                resources.close()
                 if monitor:
                     monitor.finish(record.status, record.errors)
 

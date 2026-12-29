@@ -2,9 +2,11 @@
 """Execute Studio IR graphs through public WanGPSession methods with responsive cancel."""
 from __future__ import annotations
 
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from ..submission import prepare_engine_task
 from . import media_ops
 from .cache import OutputReuse, content_hashes, input_signature, make_output_entry, restore_variables
 from .exec_support import (
@@ -241,9 +243,13 @@ def execute_graph(
                     variables=variables,
                 )
                 cbs = JobCallbacks(lambda pct: mark_node_progress(node_id, pct))
-                job = session.submit_task(task_settings, callbacks=cbs)
                 try:
-                    result = wait_session_job(job, cancel_check, mark_node_progress)
+                    with ExitStack() as resources:
+                        job = session.submit_task(
+                            prepare_engine_task(task_settings, resources, model_def=model_def if isinstance(model_def, dict) else None),
+                            callbacks=cbs,
+                        )
+                        result = wait_session_job(job, cancel_check, mark_node_progress)
                 except InterruptedError:
                     raise GraphCancelled("Generation cancelled.", partial_outputs=all_produced)
                 files = [str(f) for f in (getattr(result, "generated_files", None) or []) if f]

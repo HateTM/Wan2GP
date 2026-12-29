@@ -201,8 +201,8 @@ def test_cutover_version_and_legacy_removed(sse_server):
     with httpx.Client(timeout=10.0) as client:
         health = client.get(f"{base_url}/cockpit/api/health").json()
         info = json.loads((Path(PLUGIN_DIR) / "plugin_info.json").read_text(encoding="utf-8"))
-        assert info["version"] == "2.2.0-rc.1"
-        assert health["version"] == "2.2.0-rc.1"
+        assert info["version"] == "2.2.0"
+        assert health["version"] == "2.2.0"
 
         spa = client.get(f"{base_url}/cockpit/")
         assert spa.status_code == 200 and '<div id="root"></div>' in spa.text

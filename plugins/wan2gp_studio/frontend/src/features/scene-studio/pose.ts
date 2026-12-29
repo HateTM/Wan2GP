@@ -71,6 +71,8 @@ export function parseScenePose(value: unknown): ScenePoseState | null {
     path,
     mediaId: raw.mediaId != null ? String(raw.mediaId) : typedRecord.rendered?.mediaId ?? null,
     name: raw.name != null ? String(raw.name) : undefined,
+    ...(typeof raw.promptHint === "string" && raw.promptHint.trim() ? { promptHint: raw.promptHint.trim() } : {}),
+    ...(typeof raw.camera === "string" && raw.camera.trim() ? { camera: raw.camera.trim() } : {}),
     ...(subject ? { subject } : {}),
     record: typedRecord,
   };

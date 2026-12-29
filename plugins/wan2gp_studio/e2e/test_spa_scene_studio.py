@@ -719,3 +719,76 @@ def test_scene_library_windowing(scene_server_url, scene_browser):
         expect(gallery.get_by_role("button", name="Rig 3123", exact=True)).to_be_visible()
     finally:
         context.close()
+
+
+
+def test_scene_library_pack_metadata_filters_and_detail(scene_server_url, scene_browser):
+    import io
+    import json
+    import zipfile
+    from PIL import Image
+
+    stream = io.BytesIO()
+    Image.new("RGB", (32, 32), (230, 190, 40)).save(stream, "PNG")
+    marker = {
+        "version": 1,
+        "poses": [{
+            "id": "kneel",
+            "name": "PD-E2E Kneel",
+            "control": {"pose": "control/kneel-pose.png"},
+            "category": "floor",
+            "people": ["female"],
+            "acts": ["oral", "pose"],
+            "stages": ["tease", "bj"],
+            "aliases": ["on knees"],
+            "camera_en": "low angle",
+            "orientation": "front",
+            "geometry_en": "Both knees on the floor",
+            "brief_en": "Hands on thighs",
+        }],
+    }
+    pack = io.BytesIO()
+    with zipfile.ZipFile(pack, "w") as archive:
+        archive.writestr("resources/poses/poses.json", json.dumps(marker))
+        archive.writestr("resources/poses/control/kneel-pose.png", stream.getvalue())
+
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        page.locator("summary").filter(has_text="Pose Library").click()
+        page.locator(".scene-library-tools input[type=file]").first.set_input_files({
+            "name": "paintdeck-pack.zip",
+            "mimeType": "application/zip",
+            "buffer": pack.getvalue(),
+        })
+        page.get_by_role("button", name="Import (1)").click(timeout=10000)
+        page.get_by_placeholder("Search poses").fill("PD-E2E")
+        gallery = page.locator(".scene-gallery")
+        card = gallery.get_by_role("button", name="PD-E2E Kneel", exact=True)
+        expect(card).to_be_visible(timeout=10000)
+        expect(card.locator("img")).to_be_visible()
+
+        page.get_by_label("Details PD-E2E Kneel").click()
+        detail = page.get_by_test_id("scene-pose-detail")
+        expect(detail).to_be_visible()
+        expect(detail).to_contain_text("GPL-3.0")
+        expect(detail).to_contain_text("paintdeck-pack")
+        expect(detail).to_contain_text("pose")
+
+        page.get_by_label("Pose category").select_option("floor")
+        expect(card).to_be_visible()
+        page.get_by_label("Pose person").select_option("female")
+        page.get_by_label("Pose act").select_option("oral")
+        page.get_by_label("Pose stage").select_option("tease")
+        page.get_by_label("Pose map type").select_option("pose")
+        expect(card).to_be_visible()
+        page.get_by_label("Pose map type").select_option("reference")
+        expect(card).to_have_count(0, timeout=5000)
+        expect(page.locator("summary").filter(has_text="Pose Library")).to_contain_text("Pose Library · 0")
+        assert not errors
+    finally:
+        context.close()

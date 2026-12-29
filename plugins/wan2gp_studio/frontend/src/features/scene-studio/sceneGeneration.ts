@@ -359,6 +359,13 @@ function cameraVector(value: unknown): string {
   return `[${items.map((item) => (Number.isFinite(Number(item)) ? Number(item).toFixed(2) : "0.00")).join(", ")}]`;
 }
 
+function poseLibraryHint(pose: ScenePoseState): string {
+  const hint = typeof pose.promptHint === "string" ? pose.promptHint.trim() : "";
+  const camera = typeof pose.camera === "string" ? pose.camera.trim() : "";
+  return [camera ? `Pose library camera: ${camera}.` : "", hint ? `Pose library hint: ${hint}` : ""]
+    .filter(Boolean).join(" ");
+}
+
 function singlePoseEnhanceContext(pose: ScenePoseState): string {
   if (!pose.path || !pose.record || !pose.record.camera) return "";
   const { position, target, fov } = pose.record.camera;
@@ -369,27 +376,44 @@ function singlePoseEnhanceContext(pose: ScenePoseState): string {
     ? ` This control map is bound to ${subject}: apply the body pose and silhouette to ${subject} only, `
       + "keeping other characters consistent with the prompt and references."
     : "";
+  const hint = poseLibraryHint(pose);
   return (`The scene uses a ${mapKind} control map from 3D Pose & Camera `
     + `(camera position ${cameraVector(position)}, target ${cameraVector(target)}, fov ${cleanFov} degrees). `
-    + `Preserve the body pose, silhouette and camera framing implied by this control map.${binding}`).replace(/\s+/g, " ").trim();
+    + `Preserve the body pose, silhouette and camera framing implied by this control map.${binding}`
+    + `${hint ? " " + hint : ""}`).replace(/\s+/g, " ").trim();
 }
 
 export function poseEnhanceContext(
   input: ScenePoseState | ScenePoseState[] | null | undefined,
 ): string {
   const poses = (Array.isArray(input) ? input : input ? [input] : [])
-    .filter((pose) => Boolean(pose && pose.path && pose.record && pose.record.camera));
+    .filter((pose) => Boolean(pose && pose.path && (
+      (pose.record && pose.record.camera) || pose.promptHint || pose.camera
+    )));
   if (poses.length === 0) return "";
-  if (poses.length === 1) return singlePoseEnhanceContext(poses[0]);
+  if (poses.length === 1) {
+    if (poses[0].record?.camera) return singlePoseEnhanceContext(poses[0]);
+    const hint = poseLibraryHint(poses[0]);
+    return hint ? `The scene uses a pose library reference. ${hint}`.replace(/\s+/g, " ").trim() : "";
+  }
   const bindings: string[] = [];
   const details = poses.map((pose, index) => {
-    const { position, target, fov } = pose.record.camera!;
-    const mapKind = pose.mapKind || pose.record.mapKind || "pose";
-    const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+    const camera = pose.record?.camera;
+    const mapKind = pose.mapKind || pose.record?.mapKind || "pose";
     const subject = normalizePoseSubject(pose.subject);
     if (subject) bindings.push(`${subject} uses control map ${index + 1}`);
-    return `${index + 1}) ${mapKind} map with camera position ${cameraVector(position)}, `
+    if (!camera) {
+      const hint = poseLibraryHint(pose);
+      return `${index + 1}) ${mapKind} pose reference${subject ? ` (bound to ${subject})` : ""}`
+        + `${hint ? `: ${hint}` : ""}`;
+    }
+    const { position, target, fov } = camera;
+    const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+    let detail = `${index + 1}) ${mapKind} map with camera position ${cameraVector(position)}, `
       + `target ${cameraVector(target)}, fov ${cleanFov} degrees${subject ? ` (bound to ${subject})` : ""}`;
+    const hint = poseLibraryHint(pose);
+    if (hint) detail += ` (${hint})`;
+    return detail;
   }).join("; ");
   const bindingNote = bindings.length > 0
     ? `Apply each bound control map to its named subject only (${bindings.join(", ")}); `

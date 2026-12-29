@@ -50,10 +50,10 @@ class WanGPStudioPlugin(WAN2GPPlugin):
             self.version = (
                 json.loads((Path(__file__).resolve().parent / "plugin_info.json").read_text(encoding="utf-8"))
                 .get("version")
-                or "2.2.0-rc.1"
+                or "2.2.0"
             )
         except Exception:
-            self.version = "2.2.0-rc.1"
+            self.version = "2.2.0"
         self.description = "Lightweight full-screen workspace for WanGP models, generation and workflows."
         self.type = ["app"]
         self._session = None

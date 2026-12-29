@@ -1,9 +1,11 @@
 import { SceneTimeline } from "./SceneTimeline";
-import { PoseLibraryPanel, ReferenceRoles } from "./PoseLibraryPanel";
-import type { QuickPose } from "./poseQuick";
+import { SceneActionStages } from "./SceneActionStages";
+import { SCENE_STAGES, STAGE_ORDER, STAGE_USE, stageBySection } from "./sceneStages";
+import { PoseLibraryPanel } from "./PoseLibraryPanel";
+import { chooseControlMap, isReferenceOnlyPose, type QuickPose } from "./poseQuick";
 import { uploadMediaFile } from "../../api/media";
 import { apiUrl } from "../../api/client";
-import { buildStudioPoseCameraRecord, mapKindsForTarget } from "../pose-camera/poseTargets";
+import { buildStudioPoseCameraRecord } from "../pose-camera/poseTargets";
 import { DEFAULT_CAMERA } from "../pose-camera/presets";
 import { DEFAULT_JOINTS } from "../pose-camera/rig";
 import { projectScene, readMeta, type StudioSceneMetaV2 } from "./sceneMeta";
@@ -83,17 +85,6 @@ const PoseCameraModal = lazy(() =>
   import("../pose-camera/PoseCameraModal").then((module) => ({ default: module.PoseCameraModal })),
 );
 
-const STAGE_USE: Record<string, string> = {
-  intro: "useIntro",
-  tease: "useTease",
-  hj: "useHj",
-  bj: "useBj",
-  breast: "useBreast",
-  sex: "useSex",
-  cum: "useCum",
-};
-
-const STAGE_ORDER = ["intro", "tease", "hj", "bj", "breast", "sex", "cum"];
 
 const SCENE_VARIATION_CONTEXT =
   "Create a fresh variation of this scene: keep the same characters, setting and style, but change the camera angle, posing and action beats so it reads as an alternative take. Return a complete storyboard prompt.";
@@ -392,6 +383,8 @@ function SceneStudioEditor({
   onOpenPose,
   targetModel,
   enhanceStatus,
+  stagePick,
+  onStagePickChange,
 }: {
   schema: SceneStudioSchema;
   lang: SceneLang;
@@ -412,10 +405,12 @@ function SceneStudioEditor({
   poseCanOpen: boolean;
   poseNeedsModel: boolean;
   posePending: boolean;
-  applyQuick: (p: QuickPose, extra: boolean) => Promise<void>;
+  applyQuick: (p: QuickPose, extra: boolean, stageId?: string) => Promise<void>;
   onOpenPose: (target: ScenePoseOpenTarget) => void;
   targetModel: ModelMetadataRecord | null;
   enhanceStatus: SceneEnhanceStatus;
+  stagePick: string;
+  onStagePickChange: (stageId: string) => void;
 }) {
   const queryClient = useQueryClient();
   const t = useCallback(
@@ -440,6 +435,8 @@ function SceneStudioEditor({
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<SceneStudioSave | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => initialCollapsed(schema));
+  const [allStageParams, setAllStageParams] = useState(false);
+  const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
   const [showGuide, setShowGuide] = useState(true);
   const [compact, setCompact] = useState(false);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "manual">("idle");
@@ -553,6 +550,7 @@ function SceneStudioEditor({
     setBusy(true);
     if (expandSectionId) {
       setCollapsed((prev) => (prev[expandSectionId] ? { ...prev, [expandSectionId]: false } : prev));
+      setExpandedStages((prev) => (prev[expandSectionId] ? prev : { ...prev, [expandSectionId]: true }));
     }
     try {
       const response = await postJson<SceneStudioActionResponse>("scene-studio/action", {
@@ -826,7 +824,8 @@ function SceneStudioEditor({
     setEnhancing(true);
     setEnhanceError("");
     try {
-      const allPoses = pose ? [pose, ...extraPoses] : extraPoses;
+      const projected = projectScene(sceneMeta, refs, pose, extraPoses);
+      const allPoses = projected.pose ? [projected.pose, ...projected.extraPoses] : projected.extraPoses;
       const poseContext = poseEnhanceContext(allPoses);
       const context = mode === "variation"
         ? [poseContext, SCENE_VARIATION_CONTEXT].filter(Boolean).join("\n")
@@ -929,6 +928,14 @@ function SceneStudioEditor({
     void runAction("new_scene", undefined, undefined, t(template.labelKey)).then((ok) => {
       if (ok) jobsStore.getState().pushToast("success", t("templateApplied"));
     });
+  };
+
+  const insertPictureTag = (index: number) => {
+    const tag = `<Picture ${index + 1}>`;
+    const next = prompt.trim() ? `${prompt.trimEnd()} ${tag}` : tag;
+    setPrompt(next);
+    onPromptChange(next);
+    recordHistory(t("historyPictureTag"), { prompt: next });
   };
 
   const renderField = (field: SchemaField, options?: { checkboxTop?: boolean; ariaLabel?: string }) => {
@@ -1056,10 +1063,31 @@ function SceneStudioEditor({
     });
   };
 
-  const renderSection = (section: SceneStudioSection) => {
+  const renderMainStageFields = (section: SceneStudioSection, mainFields: string[]) => {
+    const wanted = new Set(mainFields);
+    const blocks = (section.blocks || []).flatMap((block) => {
+      if (block.type === "checks") return block.fields;
+      return block.items.flatMap((item) => item.fields);
+    }).filter((field) => wanted.has(field.id));
+    return (
+      <div className="controls scene-stage-main" data-testid={`scene-stage-main-${section.id}`}>
+        {blocks.map((field) => (
+          <div key={field.id}>
+            {field.cap && <label className="cap" htmlFor={field.id}>{field.cap}</label>}
+            {renderField(field, { ariaLabel: field.label || field.cap || field.id })}
+            {field.hint && <div className="star">{field.hint}</div>}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderSection = (section: SceneStudioSection, stageCompact = false) => {
     const useChecked = section.use ? Boolean(form[section.use.id]) : false;
     const isCollapsed = Boolean(collapsed[section.id]);
-    const classes = ["sec", useChecked ? "on" : "", isCollapsed ? "collapsed" : ""].filter(Boolean).join(" ");
+    const stage = stageBySection(section.id);
+    const stageLimited = Boolean(stage && stageCompact && !allStageParams && !expandedStages[section.id]);
+    const classes = ["sec", stage ? "scene-stage-card" : "", useChecked ? "on" : "", isCollapsed ? "collapsed" : "", stageLimited ? "stage-limited" : ""].filter(Boolean).join(" ");
     const forceChecked = section.force ? Boolean(form[section.force.checkbox.id]) : false;
     const customCount = Math.max(1, Math.min(4, Number(form.customN) || 2));
 
@@ -1117,6 +1145,7 @@ function SceneStudioEditor({
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
+                  setExpandedStages((prev) => ({ ...prev, [section.id]: true }));
                   randomizeSection(section);
                 }}
               >
@@ -1134,6 +1163,7 @@ function SceneStudioEditor({
                 onClick={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
+                  setExpandedStages((prev) => ({ ...prev, [section.id]: true }));
                   void runAction(
                     "toggle_force",
                     { forceId: section.force?.button.forceId, useId: section.force?.button.useId },
@@ -1164,7 +1194,19 @@ function SceneStudioEditor({
         </h2>
         <div className="sec-body" id={`${section.id}-body`}>
         {section.note && <p className="note">{section.note}</p>}
-        {(section.blocks || []).map((block, blockIndex) => {
+        {stageLimited && stage ? renderMainStageFields(section, stage.mainFields) : null}
+        {stage && stageCompact && !allStageParams && (
+          <button
+            type="button"
+            className="btn btn-xs btn-quiet scene-stage-more"
+            data-testid={`scene-studio-stage-more-${section.id}`}
+            aria-expanded={Boolean(expandedStages[section.id])}
+            onClick={() => setExpandedStages((prev) => ({ ...prev, [section.id]: !prev[section.id] }))}
+          >
+            {expandedStages[section.id] ? t("stageLess") : t("stageMore")}
+          </button>
+        )}
+        {!stageLimited && (section.blocks || []).map((block, blockIndex) => {
           if (block.type === "checks") return renderChecks(block, `${section.id}-checks-${blockIndex}`);
           const controls = block as ControlsBlock;
           return (
@@ -1338,7 +1380,29 @@ function SceneStudioEditor({
       </header>
       <div className="studio">
         <div className="col-edit">
-          {schema.sections.map(renderSection)}
+          {(() => {
+            const actionSections = new Set(SCENE_STAGES.map((stage) => stage.sectionId));
+            const stageSections = schema.sections.filter((section) => actionSections.has(section.id));
+            let stagesInserted = false;
+            return schema.sections.map((section) => {
+              if (!actionSections.has(section.id)) return renderSection(section);
+              if (stagesInserted) return null;
+              stagesInserted = true;
+              return (
+                <SceneActionStages
+                  key="scene-action-stages"
+                  sections={stageSections}
+                  compact={!allStageParams}
+                  onToggleAll={() => setAllStageParams((value) => !value)}
+                  renderSection={renderSection}
+                  title={t("stagesTitle")}
+                  moreLabel={t("stageMore")}
+                  allLabel={t("stageAll")}
+                  compactLabel={t("stageCompact")}
+                />
+              );
+            });
+          })()}
         </div>
         <div className="col-out">
           <p className="dock-label">{schema.texts.generate}</p>
@@ -1402,8 +1466,22 @@ function SceneStudioEditor({
               ))}
             </div>
           </section>
-          <SceneTimeline key={[...sceneMeta.poses,...sceneMeta.references].map(b=>b.id).join()} schema={schema} meta={sceneMeta} change={onMetaChange} form={form} update={updateField}/>
-          <PoseLibraryPanel apply={applyQuick} disabled={!poseCanOpen}/>
+          <SceneTimeline
+            key={[...sceneMeta.poses,...sceneMeta.references].map(b=>b.id).sort().join()}
+            schema={schema}
+            meta={sceneMeta}
+            change={onMetaChange}
+            form={form}
+            update={updateField}
+            poseCount={pose ? 1 + extraPoses.length : extraPoses.length}
+            onPickStagePose={(stageId) => onStagePickChange(stageId)}
+          />
+          <PoseLibraryPanel
+            apply={applyQuick}
+            disabled={!poseCanOpen}
+            stagePick={stagePick}
+            onStagePickDone={() => onStagePickChange("")}
+          />
           <ScenePoseCard
             lang={lang}
             pose={pose}
@@ -1435,13 +1513,16 @@ function SceneStudioEditor({
               )));
             }}
           />
-          <ReferenceRoles meta={sceneMeta} change={onMetaChange} names={refs.map(r=>r.name)} subjects={sceneSubjectOptions(form,refs).map(s=>s.value)}/>
           <SceneReferences
             refs={refs}
             lang={lang}
             onChange={onRefsChange}
             compatible={refsCompatible}
             disabled={busy}
+            meta={sceneMeta}
+            onMetaChange={onMetaChange}
+            subjects={sceneSubjectOptions(form, refs).map((s) => s.value)}
+            onInsertPicture={insertPictureTag}
           />
           <textarea
             ref={outRef}
@@ -1738,6 +1819,8 @@ export function SceneStudioView() {
     if (JSON.stringify(savedMeta) !== JSON.stringify(sceneMeta)) setSavedMeta(sceneMeta);
   }, [savedMeta, sceneMeta]);
   const [poseEditTarget, setPoseEditTarget] = useState<ScenePoseOpenTarget | null>(null);
+  const [stagePick, setStagePick] = useState("");
+  const [quickStageId, setQuickStageId] = useState("");
   const poseModalOpen = poseEditTarget !== null;
   const poseModel = targetModel ?? models.find((model) => String(model.model_type || "") === selectedModel) ?? null;
   const poseModelType = poseModel ? String(poseModel.model_type || "") : "";
@@ -1779,27 +1862,50 @@ export function SceneStudioView() {
   }, []);
 
   const [quickRig,setQuickRig] = useState<QuickPose>();
-  const applyQuick = async (quick: QuickPose, extra: boolean) => {
+  const assignPoseStage = (
+    path: string,
+    stageId?: string,
+    nextPose: ScenePoseState | null = pose,
+    nextExtras: ScenePoseState[] = extraPoses,
+  ) => {
+    if (!stageId) return;
+    setSavedMeta((current) => {
+      const nextMeta = readMeta(current, refs, nextPose, nextExtras);
+      return { ...nextMeta, poses: nextMeta.poses.map((binding) => (
+        binding.path === path ? { ...binding, stageId } : binding
+      )) };
+    });
+  };
+
+  const applyQuick = async (quick: QuickPose, extra: boolean, stageId?: string) => {
     if (extra && extraPoses.length >= MAX_EXTRA_POSES) throw new Error(t("poseExtraLimit",{max:MAX_EXTRA_POSES}));
     if (quick.joints) {
       setQuickRig(quick);
+      if (stageId) setQuickStageId(stageId);
       setPoseEditTarget({kind:extra?"add":"primary"});
       return;
     }
-    const mapKind = quick.maps?.depth ? "depth" : "pose";
-    const target = poseTargets.find(v=>mapKindsForTarget(v).includes(mapKind));
-    if (!target || !quick.preview) throw new Error("Unsupported control map");
-    const response = await fetch(apiUrl("scene-studio/assets/"+quick.preview));
-    if (!response.ok) throw new Error("Cannot load pose");
+    if (isReferenceOnlyPose(quick)) throw new Error(t("poseReferenceOnly"));
+    const choice = chooseControlMap(poseTargets, quick, extra && !!pose);
+    if (!choice) throw new Error(t("poseNoCompatibleMap"));
+    const {mapKind, target} = choice;
+    const response = await fetch(apiUrl("scene-studio/assets/"+choice.asset));
+    if (!response.ok) throw new Error(t("poseLoadFailed"));
     const blob = await response.blob();
-    const {item} = await uploadMediaFile(new File([blob],quick.id+"."+blob.type.split("/")[1],{type:blob.type}),()=>{});
+    const extension = (blob.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    const {item} = await uploadMediaFile(new File([blob],quick.id+"."+extension,{type:blob.type || "image/png"}),()=>{});
     if (!item.path) throw new Error("No pose path");
     const path = String(item.path);
     const record = buildStudioPoseCameraRecord({mapKind,applyMode:target.applyMode,targetKey:target.target_key,
       videoPromptTypePatch:target.video_prompt_type_patch,resolution:String(poseDetail?.defaults?.resolution || "1024x1024"),
       camera:DEFAULT_CAMERA,joints:DEFAULT_JOINTS,path,mediaId:item.id?String(item.id):null});
-    const next = {modelType:poseModelType, name:quick.name, targetKey:target.target_key, applyMode:target.applyMode,mapKind,path,record};
-    if (extra && pose) setExtraPoses([...extraPoses,next]); else setPose(next);
+    const next = {modelType:poseModelType, name:quick.name, targetKey:target.target_key, applyMode:target.applyMode,mapKind,path,record,
+      ...(quick.promptHint ? { promptHint: quick.promptHint } : {}),
+      ...(quick.camera ? { camera: quick.camera } : {})};
+    const nextPose = extra && pose ? pose : next;
+    const nextExtras = extra && pose ? [...extraPoses,next] : extraPoses;
+    if (extra && pose) setExtraPoses(nextExtras); else setPose(nextPose);
+    assignPoseStage(path, stageId, nextPose, nextExtras);
   };
 
   const activeModalPose = poseEditTarget?.kind === "primary"
@@ -1905,9 +2011,11 @@ export function SceneStudioView() {
           poseNeedsModel={poseNeedsModel}
           posePending={poseDetailQuery.isLoading}
           applyQuick={applyQuick}
-          onOpenPose={target=>{setQuickRig(undefined);setPoseEditTarget(target);}}
+          onOpenPose={target=>{setQuickRig(undefined);setQuickStageId("");setPoseEditTarget(target);}}
           targetModel={targetModel}
           enhanceStatus={enhanceStatus}
+          stagePick={stagePick}
+          onStagePickChange={setStagePick}
         />
       )}
       {poseModalOpen && poseDetail && poseModelType ? (
@@ -1928,10 +2036,24 @@ export function SceneStudioView() {
                   : null;
               const freshPose = scenePoseFromSettings(poseModelType, nextSettings, meta);
               if (!freshPose) return;
-              const nextPose = previousPose?.subject ? { ...freshPose, subject: previousPose.subject } : freshPose;
+              const promptHint = previousPose?.promptHint ?? quickRig?.promptHint;
+              const camera = previousPose?.camera ?? quickRig?.camera;
+              const nextPose = {
+                ...freshPose,
+                ...(previousPose?.subject ? { subject: previousPose.subject } : {}),
+                ...(promptHint ? { promptHint } : {}),
+                ...(camera ? { camera } : {}),
+              };
+              const finishStage = (path: string, nextPrimary: ScenePoseState | null, nextExtras: ScenePoseState[]) => {
+                if (!quickStageId) return;
+                assignPoseStage(path, quickStageId, nextPrimary, nextExtras);
+                setQuickStageId("");
+                setStagePick("");
+              };
               if (poseEditTarget.kind === "add") {
                 if (!pose) {
                   setPose(nextPose);
+                  finishStage(nextPose.path, nextPose, extraPoses);
                   jobsStore.getState().pushToast("success", t("poseApplied"));
                   return;
                 }
@@ -1940,7 +2062,9 @@ export function SceneStudioView() {
                   jobsStore.getState().pushToast("error", t("poseExtraLimit", { max: MAX_EXTRA_POSES }));
                   return;
                 }
-                setExtraPoses([...candidateExtras, nextPose]);
+                const nextExtras = [...candidateExtras, nextPose];
+                setExtraPoses(nextExtras);
+                finishStage(nextPose.path, pose, nextExtras);
                 jobsStore.getState().pushToast("success", t("poseExtraApplied"));
                 return;
               }
@@ -1950,14 +2074,16 @@ export function SceneStudioView() {
                 const pair = normalizeScenePosePair(pose, updated);
                 setPose(pair.pose);
                 setExtraPoses(pair.extraPoses);
+                finishStage(nextPose.path, pair.pose, pair.extraPoses);
               } else {
                 const pair = normalizeScenePosePair(nextPose, extraPoses);
                 setPose(pair.pose);
                 setExtraPoses(pair.extraPoses);
+                finishStage(nextPose.path, pair.pose, pair.extraPoses);
               }
               jobsStore.getState().pushToast("success", t("poseApplied"));
             }}
-            onClose={() => {setQuickRig(undefined);setPoseEditTarget(null);}}
+            onClose={() => {setQuickRig(undefined);setQuickStageId("");setStagePick("");setPoseEditTarget(null);}}
             onToast={(message, isError) => jobsStore.getState().pushToast(isError ? "error" : "info", message)}
           />
         </Suspense>

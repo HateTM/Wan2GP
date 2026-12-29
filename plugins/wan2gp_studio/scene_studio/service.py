@@ -579,6 +579,10 @@ def _coerce_pose(raw: Any) -> dict[str, Any] | None:
     }
     if subject:
         item["subject"] = subject
+    for field, limit in (("promptHint", 1000), ("camera", 256)):
+        value = raw.get(field)
+        if isinstance(value, str) and value.strip():
+            item[field] = value.strip()[:limit]
     return item
 
 

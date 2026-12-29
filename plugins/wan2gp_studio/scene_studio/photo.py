@@ -18,6 +18,21 @@ def photo_points(rt, filename, data):
             if any(j.snapshot()["status"] not in {"completed", "failed", "cancelled"}
                    for j in rt.jobs.values()):
                 raise RuntimeError("Busy")
+        session = None
+        try:
+            getter = getattr(getattr(rt, "plugin", None), "_get_session", None)
+            if callable(getter):
+                session = getter()
+        except Exception:
+            session = None
+        list_queue = getattr(session, "list_queue", None)
+        if callable(list_queue):
+            try:
+                queue = list_queue()
+            except Exception:
+                queue = None
+            if isinstance(queue, dict) and int(queue.get("total_count", 0) or 0) > 0:
+                raise RuntimeError("Busy")
         from shared.utils import files_locator
         from preprocessing.dwpose.assets import DETECTOR_FILE, ESTIMATOR_FILE
         for name in (DETECTOR_FILE, ESTIMATOR_FILE):
