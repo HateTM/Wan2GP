@@ -14,8 +14,9 @@ import {
   detailSupportsScenePoses,
   modelOutputKind,
   sceneResolutionChoices,
-  sceneStrengthSetting,
+  sceneStrengthControls,
   type SceneOutputKind,
+  type SceneStrengthSetting,
 } from "./sceneGeneration";
 import type { SceneGenerationResult, ScenePoseState, SceneReference } from "./types";
 
@@ -101,14 +102,23 @@ export function SceneGenerateCard({
     const normalized = normalizeScenePosePair(pose, extraPoses);
     return normalized.pose ? [normalized.pose, ...normalized.extraPoses] : [];
   }, [pose, extraPoses]);
-  const strengthSetting = sceneStrengthSetting(detail);
-  const [controlStrength, setControlStrength] = useState("");
+  const strengthControls = useMemo(() => sceneStrengthControls(detail), [detail]);
+  const [strengthValues, setStrengthValues] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!detail || !strengthSetting) return;
-    const rawDefault = (detail.defaults as Record<string, unknown> | undefined)?.[strengthSetting];
-    const parsedDefault = Number(rawDefault);
-    setControlStrength(Number.isFinite(parsedDefault) ? String(parsedDefault) : "1");
-  }, [selectedModel, strengthSetting, detail]);
+    if (!detail || strengthControls.length === 0) {
+      setStrengthValues({});
+      return;
+    }
+    setStrengthValues((current) => {
+      const next: Record<string, string> = {};
+      for (const control of strengthControls) {
+        const existing = current[control.key];
+        const parsedExisting = existing !== undefined && existing.trim() !== "" ? Number(existing) : Number.NaN;
+        next[control.key] = Number.isFinite(parsedExisting) ? existing : String(control.defaultValue);
+      }
+      return next;
+    });
+  }, [selectedModel, detail, strengthControls]);
   const resolutionChoices = useMemo(() => sceneResolutionChoices(detail), [detail]);
   const [resolution, setResolution] = useState("");
   useEffect(() => {
@@ -164,9 +174,12 @@ export function SceneGenerateCard({
       return;
     }
     if (!detail || !selectedModel) return;
-    const parsedStrength = strengthSetting && controlStrength.trim() !== ""
-      ? Number(controlStrength)
-      : null;
+    const strengthPayload: Partial<Record<SceneStrengthSetting, number>> = {};
+    for (const control of strengthControls) {
+      const raw = strengthValues[control.key];
+      const parsed = raw !== undefined && raw.trim() !== "" ? Number(raw) : Number.NaN;
+      if (Number.isFinite(parsed)) strengthPayload[control.key] = parsed;
+    }
     const built = buildSceneGenerationPayload({
       detail,
       modelType: selectedModel,
@@ -174,7 +187,7 @@ export function SceneGenerateCard({
       refs,
       pose,
       extraPoses,
-      controlStrength: parsedStrength != null && Number.isFinite(parsedStrength) ? parsedStrength : null,
+      strengthValues: strengthPayload,
       resolution: resolution || null,
     });
     if (!built) {
@@ -263,26 +276,38 @@ export function SceneGenerateCard({
           {formatApiError(detailQuery.error, t("generateNowFailed"))}
         </p>
       )}
-      {detail && strengthSetting && poses.length > 0 && (
-        <div className="scene-generate-field" data-testid="scene-studio-gen-strength">
-          <label className="cap" htmlFor="scene-gen-strength">{t("generateNowStrength")}</label>
-          <input
-            id="scene-gen-strength"
-            type="number"
-            min={0}
-            max={strengthSetting === "control_net_weight" ? 2 : 1}
-            step={0.05}
-            value={controlStrength}
-            data-testid="scene-studio-gen-strength-input"
-            disabled={starting || disabled}
-            onChange={(event) => {
-              setControlStrength(event.target.value);
-              setError("");
-            }}
-          />
-          <span className="muted scene-refs-hint">{t("generateNowStrengthHint")}</span>
-        </div>
-      )}
+      {detail && poses.length > 0 && strengthControls.map((control, index) => {
+        const isPrimary = index === 0;
+        const inputId = isPrimary ? "scene-gen-strength" : `scene-gen-strength-${control.key}`;
+        const label = strengthControls.length > 1 ? control.label : t("generateNowStrength");
+        return (
+          <div
+            key={control.key}
+            className="scene-generate-field"
+            data-testid={isPrimary ? "scene-studio-gen-strength" : `scene-studio-gen-strength-${control.key}`}
+          >
+            <label className="cap" htmlFor={inputId}>{label}</label>
+            <input
+              id={inputId}
+              type="number"
+              min={control.min}
+              max={control.max}
+              step={control.step}
+              value={strengthValues[control.key] ?? ""}
+              data-testid={isPrimary ? "scene-studio-gen-strength-input" : `scene-studio-gen-strength-${control.key}-input`}
+              disabled={starting || disabled}
+              onChange={(event) => {
+                const value = event.target.value;
+                setStrengthValues((current) => ({ ...current, [control.key]: value }));
+                setError("");
+              }}
+            />
+            {index === strengthControls.length - 1 && (
+              <span className="muted scene-refs-hint">{t("generateNowStrengthHint")}</span>
+            )}
+          </div>
+        );
+      })}
       {detail && resolutionChoices.length > 1 && (
         <div className="scene-generate-field" data-testid="scene-studio-gen-resolution">
           <label className="cap" htmlFor="scene-gen-resolution">{t("generateNowResolution")}</label>

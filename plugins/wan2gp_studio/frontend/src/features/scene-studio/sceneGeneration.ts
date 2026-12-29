@@ -73,16 +73,76 @@ export function sceneResolutionChoices(detail: ModelDetailResponse | null | unde
   return result;
 }
 
-export type SceneStrengthSetting = "control_net_weight" | "denoising_strength";
+export type SceneStrengthSetting = "control_net_weight" | "control_net_weight2" | "denoising_strength";
 
-export function sceneStrengthSetting(detail: ModelDetailResponse | null | undefined): SceneStrengthSetting | null {
-  if (!detail) return null;
+export interface SceneStrengthControl {
+  key: SceneStrengthSetting;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+}
+
+function finiteNumber(value: unknown): number | null {
+  const parsed = Number(value);
+  return value !== null && value !== undefined && value !== "" && Number.isFinite(parsed) ? parsed : null;
+}
+
+export function sceneStrengthControls(detail: ModelDetailResponse | null | undefined): SceneStrengthControl[] {
+  if (!detail) return [];
   const defaults = detail.defaults && typeof detail.defaults === "object" ? detail.defaults : {};
+  const descriptors = Array.isArray(detail.native_settings) && detail.native_settings.length > 0
+    ? detail.native_settings
+    : null;
+  if (descriptors) {
+    const byKey = new Map<string, (typeof descriptors)[number]>();
+    for (const descriptor of descriptors) {
+      if (descriptor && typeof descriptor.key === "string" && !byKey.has(descriptor.key)) {
+        byKey.set(descriptor.key, descriptor);
+      }
+    }
+    const weightKeys = (["control_net_weight", "control_net_weight2"] as const)
+      .filter((key) => byKey.has(key));
+    const keys: SceneStrengthSetting[] = weightKeys.length > 0
+      ? weightKeys
+      : byKey.has("denoising_strength")
+        ? ["denoising_strength"]
+        : [];
+    return keys.map((key) => {
+      const descriptor = byKey.get(key)!;
+      const rawDefault = finiteNumber((defaults as Record<string, unknown>)[key])
+        ?? finiteNumber(descriptor.default)
+        ?? 1;
+      const fallbackMax = key === "denoising_strength" ? 1 : 2;
+      return {
+        key,
+        label: descriptor.label || key,
+        min: finiteNumber(descriptor.min) ?? 0,
+        max: finiteNumber(descriptor.max) ?? fallbackMax,
+        step: finiteNumber(descriptor.step) ?? 0.05,
+        defaultValue: rawDefault,
+      };
+    });
+  }
   for (const key of ["control_net_weight", "denoising_strength"] as const) {
     if (!Object.prototype.hasOwnProperty.call(defaults, key)) continue;
-    if (Number.isFinite(Number((defaults as Record<string, unknown>)[key]))) return key;
+    const value = finiteNumber((defaults as Record<string, unknown>)[key]);
+    if (value === null) continue;
+    return [{
+      key,
+      label: key === "control_net_weight" ? "Control strength" : "Denoising strength",
+      min: 0,
+      max: key === "denoising_strength" ? 1 : 2,
+      step: 0.05,
+      defaultValue: value,
+    }];
   }
-  return null;
+  return [];
+}
+
+export function sceneStrengthSetting(detail: ModelDetailResponse | null | undefined): SceneStrengthSetting | null {
+  return sceneStrengthControls(detail)[0]?.key ?? null;
 }
 
 export interface SceneGenerationPayloadResult {
@@ -99,6 +159,7 @@ export function buildSceneGenerationPayload(args: {
   pose: ScenePoseState | null;
   extraPoses?: ScenePoseState[];
   controlStrength?: number | null;
+  strengthValues?: Partial<Record<SceneStrengthSetting, number>> | null;
   resolution?: string | null;
 }): SceneGenerationPayloadResult | null {
   const prompt = normalizeScenePrompt(args.prompt);
@@ -128,10 +189,13 @@ export function buildSceneGenerationPayload(args: {
     if (applied.appliedCount > 0) settings = applied.settings;
     droppedPose = applied.droppedCount > 0 || applied.appliedCount === 0;
   }
-  const strengthSetting = sceneStrengthSetting(args.detail);
-  const controlStrength = Number(args.controlStrength);
-  if (strengthSetting && args.controlStrength != null && Number.isFinite(controlStrength)) {
-    settings = { ...settings, [strengthSetting]: controlStrength };
+  const strengthControls = sceneStrengthControls(args.detail);
+  const primaryStrength = strengthControls[0]?.key;
+  const controlStrength = finiteNumber(args.controlStrength);
+  for (const control of strengthControls) {
+    const value = finiteNumber(args.strengthValues?.[control.key])
+      ?? (control.key === primaryStrength ? controlStrength : null);
+    if (value !== null) settings = { ...settings, [control.key]: value };
   }
   const resolution = typeof args.resolution === "string" ? args.resolution.trim() : "";
   const resolutionChoices = sceneResolutionChoices(args.detail);

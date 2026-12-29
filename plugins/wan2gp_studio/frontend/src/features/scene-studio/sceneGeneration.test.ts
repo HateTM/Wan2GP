@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ModelDetailResponse, ModelMetadataRecord } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneResolutionChoices, sceneStrengthSetting } from "./sceneGeneration";
+import { buildSceneGenerationPayload, detailAcceptsReferenceImages, detailSupportsScenePose, modelOutputKind, poseEnhanceContext, sceneResolutionChoices, sceneStrengthControls, sceneStrengthSetting } from "./sceneGeneration";
 import type { ScenePoseState } from "./types";
 
 function poseState(overrides: Partial<ScenePoseState> = {}): ScenePoseState {
@@ -169,6 +169,58 @@ describe("scene generation helpers", () => {
     });
     expect(withoutSupport!.payload.control_net_weight).toBeUndefined();
     expect(withoutSupport!.payload.denoising_strength).toBeUndefined();
+  });
+
+  it("uses native settings to detect VACE control weights and ignore unsupported strength", () => {
+    const vaceDetail = detail({
+      defaults: {
+        prompt: "",
+        resolution: "832x480",
+        control_net_weight: 1,
+        control_net_weight2: 1,
+        denoising_strength: 1,
+      },
+      native_settings: [
+        { key: "denoising_strength", label: "Denoising Strength", type: "number", min: 0, max: 1, step: 0.01 },
+        { key: "control_net_weight", label: "Vace Weight #1", type: "number", min: 0, max: 2, step: 0.01 },
+        { key: "control_net_weight2", label: "Vace Weight #2", type: "number", min: 0, max: 2, step: 0.01 },
+      ],
+    });
+    const controls = sceneStrengthControls(vaceDetail);
+    expect(controls.map((control) => control.key)).toEqual(["control_net_weight", "control_net_weight2"]);
+    expect(controls[0]).toMatchObject({ label: "Vace Weight #1", min: 0, max: 2, defaultValue: 1 });
+    expect(controls[1]).toMatchObject({ label: "Vace Weight #2", min: 0, max: 2, defaultValue: 1 });
+    const vacePayload = buildSceneGenerationPayload({
+      detail: vaceDetail,
+      modelType: "fake_h3",
+      prompt: "a prompt",
+      refs: [],
+      pose: poseState(),
+      strengthValues: { control_net_weight: 0.7, control_net_weight2: 0.4 },
+    });
+    expect(vacePayload!.payload.control_net_weight).toBe(0.7);
+    expect(vacePayload!.payload.control_net_weight2).toBe(0.4);
+    expect(vacePayload!.payload.denoising_strength).toBe(1);
+
+    const plainDetail = detail({
+      defaults: { prompt: "", resolution: "768x1280", control_net_weight: 1, denoising_strength: 1 },
+      native_settings: [{ key: "guidance_scale", label: "Guidance", type: "number" }],
+    });
+    expect(sceneStrengthControls(plainDetail)).toEqual([]);
+    expect(sceneStrengthSetting(plainDetail)).toBeNull();
+
+    const denoiseDetail = detail({
+      defaults: { prompt: "", resolution: "768x1280", control_net_weight: 1, denoising_strength: 0.9 },
+      native_settings: [{ key: "denoising_strength", label: "Denoising Strength", type: "number", min: 0, max: 1, step: 0.01 }],
+    });
+    expect(sceneStrengthControls(denoiseDetail)).toEqual([{
+      key: "denoising_strength",
+      label: "Denoising Strength",
+      min: 0,
+      max: 1,
+      step: 0.01,
+      defaultValue: 0.9,
+    }]);
   });
 
   it("extracts resolution choices and applies a valid quick resolution", () => {
