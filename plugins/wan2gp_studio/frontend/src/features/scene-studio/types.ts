@@ -182,6 +182,7 @@ export interface ScenePoseState {
   path: string;
   mediaId?: string | null;
   name?: string;
+  subject?: string;
   record: StudioPoseCameraRecord;
 }
 

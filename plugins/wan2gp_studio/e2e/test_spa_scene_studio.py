@@ -204,6 +204,11 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         expect(item).to_be_visible(timeout=10000)
         expect(item).to_contain_text("pose")
         expect(item).to_contain_text("image_refs")
+        subject_select = item.get_by_test_id("scene-studio-pose-subject")
+        expect(subject_select).to_be_visible()
+        expect(subject_select.locator("option")).to_have_count(3)
+        subject_select.select_option("<Subject 1>")
+        expect(subject_select).to_have_value("<Subject 1>")
 
         # Add a second pose map and verify both survive a reload.
         page.get_by_test_id("scene-studio-pose-add").click()
@@ -214,11 +219,29 @@ def test_scene_studio_pose_map_handoff(scene_server_url, scene_browser):
         page.get_by_test_id("pose-apply").click()
         expect(modal).to_be_hidden(timeout=30000)
         expect(page.get_by_test_id("scene-studio-pose-extra-item")).to_have_count(1, timeout=10000)
+        extra_subject = page.get_by_test_id("scene-studio-pose-extra-subject-0")
+        expect(extra_subject).to_be_visible()
+        extra_subject.select_option("<Subject 2>")
+        expect(extra_subject).to_have_value("<Subject 2>")
 
         page.reload()
         expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("scene-studio-pose-item")).to_be_visible(timeout=15000)
         expect(page.get_by_test_id("scene-studio-pose-extra-item")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-pose-subject")).to_have_value("<Subject 1>")
+        expect(page.get_by_test_id("scene-studio-pose-extra-subject-0")).to_have_value("<Subject 2>")
+
+        # Prompt Enhancer receives the per-character pose bindings.
+        page.get_by_test_id("scene-studio-enhance").click()
+        prompt_box = page.get_by_test_id("scene-studio-prompt")
+        expect(prompt_box).to_have_value(
+            re.compile("Apply each bound control map to its named subject only"),
+            timeout=15000,
+        )
+        expect(prompt_box).to_have_value(
+            re.compile(r"<Subject 1> uses control map 1, <Subject 2> uses control map 2"),
+        )
+        page.get_by_test_id("scene-studio-enhance-undo").click()
 
         page.get_by_test_id("scene-studio-send").click()
         expect(page).to_have_url(f"{scene_server_url}/cockpit/#/generate", timeout=10000)

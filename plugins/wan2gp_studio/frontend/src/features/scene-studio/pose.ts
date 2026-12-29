@@ -1,10 +1,47 @@
 import type { PoseTarget } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import type { ScenePoseState } from "./types";
+import type { FormState, ScenePoseState, SceneReference } from "./types";
 
 const TARGET_PRIORITY = ["image_guide", "image_start", "image_refs"];
 
 export const MAX_EXTRA_POSES = 3;
+export const MAX_SCENE_SUBJECTS = 4;
+const POSE_SUBJECT_PATTERN = /^<(?:Subject|Picture) \d+>$/;
+
+export function normalizePoseSubject(value: unknown): string | undefined {
+  const text = typeof value === "string" ? value.trim() : "";
+  return POSE_SUBJECT_PATTERN.test(text) ? text : undefined;
+}
+
+export function sceneSubjectCount(form: FormState): number {
+  const cast = String(form.cast ?? "fm").trim().toLowerCase();
+  if (cast === "custom") {
+    const parsed = Number.parseInt(String(form.customN ?? "2"), 10);
+    if (!Number.isFinite(parsed)) return 2;
+    return Math.min(Math.max(parsed, 1), MAX_SCENE_SUBJECTS);
+  }
+  const count = Array.from(cast).filter((char) => char === "f" || char === "m").length;
+  return count > 0 ? Math.min(count, MAX_SCENE_SUBJECTS) : 2;
+}
+
+export function sceneSubjectOptions(
+  form: FormState,
+  refs: SceneReference[],
+): Array<{ value: string; label: string }> {
+  return Array.from({ length: sceneSubjectCount(form) }, (_, index) => {
+    const value = `<Subject ${index + 1}>`;
+    const refName = refs[index]?.name?.trim();
+    return { value, label: refName ? `${value} · ${refName}` : value };
+  });
+}
+
+export function withPoseSubject(pose: ScenePoseState, value: unknown): ScenePoseState {
+  const subject = normalizePoseSubject(value);
+  const next = { ...pose };
+  if (subject) next.subject = subject;
+  else delete next.subject;
+  return next;
+}
 
 export function preferredPoseTargetKey(targets: PoseTarget[]): string | undefined {
   for (const key of TARGET_PRIORITY) {
@@ -25,6 +62,7 @@ export function parseScenePose(value: unknown): ScenePoseState | null {
   const renderedPath = typeof typedRecord.rendered?.path === "string" ? typedRecord.rendered.path.trim() : "";
   const path = rawPath || renderedPath;
   if (!path) return null;
+  const subject = normalizePoseSubject(raw.subject);
   return {
     modelType: String(raw.modelType || ""),
     targetKey: String(raw.targetKey || typedRecord.targetKey || ""),
@@ -33,6 +71,7 @@ export function parseScenePose(value: unknown): ScenePoseState | null {
     path,
     mediaId: raw.mediaId != null ? String(raw.mediaId) : typedRecord.rendered?.mediaId ?? null,
     name: raw.name != null ? String(raw.name) : undefined,
+    ...(subject ? { subject } : {}),
     record: typedRecord,
   };
 }

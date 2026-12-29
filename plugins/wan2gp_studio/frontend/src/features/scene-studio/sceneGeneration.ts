@@ -4,7 +4,7 @@ import { prepareJobSettings } from "../parameters/parameterState";
 import { setSlotPaths } from "../parameters/mediaRoles";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import { applyScenePosesToGenerateSettings, normalizeScenePrompt } from "./handoff";
-import { normalizeScenePosePair } from "./pose";
+import { normalizePoseSubject, normalizeScenePosePair } from "./pose";
 import type { ScenePoseState, SceneReference } from "./types";
 
 export type SceneOutputKind = "image" | "video";
@@ -157,9 +157,14 @@ function singlePoseEnhanceContext(pose: ScenePoseState): string {
   const { position, target, fov } = pose.record.camera;
   const mapKind = pose.mapKind || pose.record.mapKind || "pose";
   const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+  const subject = normalizePoseSubject(pose.subject);
+  const binding = subject
+    ? ` This control map is bound to ${subject}: apply the body pose and silhouette to ${subject} only, `
+      + "keeping other characters consistent with the prompt and references."
+    : "";
   return (`The scene uses a ${mapKind} control map from 3D Pose & Camera `
     + `(camera position ${cameraVector(position)}, target ${cameraVector(target)}, fov ${cleanFov} degrees). `
-    + "Preserve the body pose, silhouette and camera framing implied by this control map.").replace(/\s+/g, " ").trim();
+    + `Preserve the body pose, silhouette and camera framing implied by this control map.${binding}`).replace(/\s+/g, " ").trim();
 }
 
 export function poseEnhanceContext(
@@ -169,13 +174,20 @@ export function poseEnhanceContext(
     .filter((pose) => Boolean(pose && pose.path && pose.record && pose.record.camera));
   if (poses.length === 0) return "";
   if (poses.length === 1) return singlePoseEnhanceContext(poses[0]);
+  const bindings: string[] = [];
   const details = poses.map((pose, index) => {
     const { position, target, fov } = pose.record.camera!;
     const mapKind = pose.mapKind || pose.record.mapKind || "pose";
     const cleanFov = Number.isFinite(Number(fov)) ? Number(fov).toFixed(1) : "0.0";
+    const subject = normalizePoseSubject(pose.subject);
+    if (subject) bindings.push(`${subject} uses control map ${index + 1}`);
     return `${index + 1}) ${mapKind} map with camera position ${cameraVector(position)}, `
-      + `target ${cameraVector(target)}, fov ${cleanFov} degrees`;
+      + `target ${cameraVector(target)}, fov ${cleanFov} degrees${subject ? ` (bound to ${subject})` : ""}`;
   }).join("; ");
+  const bindingNote = bindings.length > 0
+    ? `Apply each bound control map to its named subject only (${bindings.join(", ")}); `
+      + "keep other characters consistent with the prompt and references. "
+    : "";
   return (`The scene uses ${poses.length} 3D Pose & Camera control maps (${details}). `
-    + "Preserve the body poses, silhouettes and camera framing implied by these control maps.").replace(/\s+/g, " ").trim();
+    + `${bindingNote}Preserve the body poses, silhouettes and camera framing implied by these control maps.`).replace(/\s+/g, " ").trim();
 }

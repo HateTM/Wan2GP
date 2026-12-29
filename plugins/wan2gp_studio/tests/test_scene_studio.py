@@ -377,10 +377,24 @@ def test_saves_pose_validation_and_persistence(tmp_path):
     )
     assert bad_extras.status_code == 400
 
+    bound = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Bound pose", "pose": {**pose, "subject": "<Subject 2>"}},
+    )
+    assert bound.status_code == 200
+    assert bound.json()["item"]["pose"]["subject"] == "<Subject 2>"
+    bad_subject = client.post(
+        "/cockpit/api/scene-studio/saves",
+        json={"text": "Bad subject", "pose": {**pose, "subject": "Alice"}},
+    )
+    assert bad_subject.status_code == 400
+    assert "pose.subject" in bad_subject.json()["detail"]
+
     state_file = tmp_path / "workspaces" / "studio" / "scene_studio_saves.json"
     stored = json.loads(state_file.read_text(encoding="utf-8"))
     assert any(entry.get("pose", {}).get("path") == "images/pose-map.png" for entry in stored)
     assert any(entry.get("extraPoses", [{}])[0].get("path") == "images/pose-map-2.png" for entry in stored)
+    assert any(entry.get("pose", {}).get("subject") == "<Subject 2>" for entry in stored)
 
 
 class _FakeEnhanceSession:
@@ -570,6 +584,7 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
             "targetKey": "image_start",
             "rendered": {"mediaId": "media-1", "path": "images/pose-map.png", "at": 1},
         },
+        "subject": "<Subject 1>",
     }
     payload = {
         "id": "client-hist-1",
@@ -642,6 +657,7 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
     listed = reloaded.get("/cockpit/api/scene-studio/history").json()["history"]
     assert [entry["id"] for entry in listed] == ["client-hist-2", "client-hist-1"]
     assert listed[1]["pose"]["record"]["version"] == 1
+    assert listed[1]["pose"]["subject"] == "<Subject 1>"
 
     # Invalid entries are rejected instead of poisoning storage.
     assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "form": {}}).status_code == 400
@@ -649,6 +665,10 @@ def test_history_api_persists_dedupes_and_validates(tmp_path):
     assert client.post("/cockpit/api/scene-studio/history", json={"text": "x", "label": ""}).status_code == 400
     assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "text": "t", "refs": "images/a.png"}).status_code == 400
     assert client.post("/cockpit/api/scene-studio/history", json={"label": "x", "text": "t", "pose": "images/p.png"}).status_code == 400
+    assert client.post(
+        "/cockpit/api/scene-studio/history",
+        json={"label": "x", "text": "t", "pose": {**pose, "subject": "nope"}},
+    ).status_code == 400
     assert client.post(
         "/cockpit/api/scene-studio/history",
         json={"label": "x", "text": "t", "result": {"jobId": 1}},

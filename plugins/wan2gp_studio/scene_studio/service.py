@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime
@@ -24,6 +25,8 @@ MAX_REFS = 9
 MAX_REF_PATH_CHARS = 4096
 MAX_POSE_JSON_CHARS = 100_000
 MAX_POSE_NAME_CHARS = 256
+MAX_POSE_SUBJECT_CHARS = 64
+POSE_SUBJECT_PATTERN = re.compile(r"^<(?:Subject|Picture) \d+>$")
 MAX_EXTRA_POSES = 3
 QUICK_KINDS = ("intro", "tease", "hj", "bj", "breast", "sex", "cum")
 _ACTIONS = {
@@ -511,6 +514,19 @@ def _coerce_refs(raw: Any) -> list[str]:
     return result
 
 
+def _coerce_pose_subject(raw: Any) -> str:
+    if raw is None or raw == "":
+        return ""
+    if not isinstance(raw, str):
+        raise ValueError("Поле pose.subject должно быть строкой.")
+    text = raw.strip()
+    if not text:
+        return ""
+    if len(text) > MAX_POSE_SUBJECT_CHARS or not POSE_SUBJECT_PATTERN.match(text):
+        raise ValueError("Поле pose.subject должно иметь вид <Subject N> или <Picture N>.")
+    return text
+
+
 def _coerce_pose(raw: Any) -> dict[str, Any] | None:
     if raw is None:
         return None
@@ -535,7 +551,8 @@ def _coerce_pose(raw: Any) -> dict[str, Any] | None:
     if media_id is not None:
         media_id = str(media_id)[:128]
     name = str(raw.get("name") or "")[:MAX_POSE_NAME_CHARS]
-    return {
+    subject = _coerce_pose_subject(raw.get("subject"))
+    item = {
         "modelType": str(raw.get("modelType") or "")[:128],
         "targetKey": str(raw.get("targetKey") or record.get("targetKey") or "")[:128],
         "applyMode": str(raw.get("applyMode") or record.get("applyMode") or "")[:128],
@@ -545,6 +562,9 @@ def _coerce_pose(raw: Any) -> dict[str, Any] | None:
         "name": name,
         "record": record,
     }
+    if subject:
+        item["subject"] = subject
+    return item
 
 
 def _coerce_extra_poses(raw: Any) -> list[dict[str, Any]]:

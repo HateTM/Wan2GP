@@ -36,7 +36,7 @@ import {
   type SceneSnapshot,
 } from "./sceneHistory";
 import { poseEnhanceContext } from "./sceneGeneration";
-import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
+import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings, sceneSubjectOptions, withPoseSubject } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
 import {
   SCENE_DRAFT_STORAGE_KEY,
@@ -1337,6 +1337,15 @@ function SceneStudioEditor({
             }}
             onEditExtra={(index) => onOpenPose({ kind: "extra", index })}
             onRemoveExtra={(index) => onExtraPosesChange(extraPoses.filter((_, itemIndex) => itemIndex !== index))}
+            subjectOptions={sceneSubjectOptions(form, refs)}
+            onSubjectChange={(subject) => {
+              if (pose) onPoseChange(withPoseSubject(pose, subject));
+            }}
+            onExtraSubjectChange={(index, subject) => {
+              onExtraPosesChange(extraPoses.map((entry, itemIndex) => (
+                itemIndex === index ? withPoseSubject(entry, subject) : entry
+              )));
+            }}
           />
           <SceneReferences
             refs={refs}
@@ -1715,8 +1724,15 @@ export function SceneStudioView() {
             initialTargetKey={activeModalPose?.targetKey || preferredPoseTargetKey(poseTargets)}
             mode="settings"
             onApplySettings={(nextSettings, meta) => {
-              const nextPose = scenePoseFromSettings(poseModelType, nextSettings, meta);
-              if (!nextPose || !poseEditTarget) return;
+              if (!poseEditTarget) return;
+              const previousPose = poseEditTarget.kind === "primary"
+                ? pose
+                : poseEditTarget.kind === "extra"
+                  ? extraPoses[poseEditTarget.index] ?? null
+                  : null;
+              const freshPose = scenePoseFromSettings(poseModelType, nextSettings, meta);
+              if (!freshPose) return;
+              const nextPose = previousPose?.subject ? { ...freshPose, subject: previousPose.subject } : freshPose;
               if (poseEditTarget.kind === "add") {
                 if (!pose) {
                   setPose(nextPose);

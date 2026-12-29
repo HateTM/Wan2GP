@@ -1,5 +1,5 @@
 import { Thumbnail } from "../media/Thumbnail";
-import { MAX_EXTRA_POSES } from "./pose";
+import { MAX_EXTRA_POSES, normalizePoseSubject } from "./pose";
 import { sceneText, type SceneLang } from "./sceneI18n";
 import type { ScenePoseState } from "./types";
 
@@ -17,6 +17,9 @@ interface ScenePoseCardProps {
   onAdd?: () => void;
   onEditExtra?: (index: number) => void;
   onRemoveExtra?: (index: number) => void;
+  subjectOptions?: Array<{ value: string; label: string }>;
+  onSubjectChange?: (subject: string) => void;
+  onExtraSubjectChange?: (index: number, subject: string) => void;
 }
 
 export function ScenePoseCard({
@@ -33,10 +36,40 @@ export function ScenePoseCard({
   onAdd,
   onEditExtra,
   onRemoveExtra,
+  subjectOptions = [],
+  onSubjectChange,
+  onExtraSubjectChange,
 }: ScenePoseCardProps) {
   const t = (key: Parameters<typeof sceneText>[1], vars?: Record<string, string | number>) => sceneText(lang, key, vars);
   const poseCount = (pose ? 1 : 0) + extraPoses.length;
   const extraLimitReached = extraPoses.length >= MAX_EXTRA_POSES;
+  const choicesFor = (current: string | undefined) => {
+    const normalized = normalizePoseSubject(current);
+    if (!normalized || subjectOptions.some((option) => option.value === normalized)) return subjectOptions;
+    return [...subjectOptions, { value: normalized, label: normalized }];
+  };
+  const renderBinding = (current: string | undefined, testId: string, onChange?: (subject: string) => void) => {
+    const normalized = normalizePoseSubject(current);
+    if (subjectOptions.length <= 1 && !normalized) return null;
+    return (
+      <label className="scene-pose-binding">
+        <span className="cap">{t("poseSubject")}</span>
+        <select
+          data-testid={testId}
+          aria-label={t("poseSubjectLabel", { subject: normalized || t("poseSubjectAuto") })}
+          title={t("poseSubjectHint")}
+          value={normalized || ""}
+          disabled={disabled}
+          onChange={(event) => onChange?.(event.target.value)}
+        >
+          <option value="">{t("poseSubjectAuto")}</option>
+          {choicesFor(current).map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
+      </label>
+    );
+  };
   return (
     <section className="card scene-pose-card" data-testid="scene-studio-pose">
       <div className="scene-refs-head">
@@ -63,6 +96,7 @@ export function ScenePoseCard({
             <small className="muted" title={pose.path}>
               {modelType || pose.modelType} → {pose.targetKey}
             </small>
+            {renderBinding(pose.subject, "scene-studio-pose-subject", onSubjectChange)}
           </span>
           <span className="btn-row scene-ref-actions">
             <button
@@ -101,6 +135,11 @@ export function ScenePoseCard({
             <small className="muted" title={extra.path}>
               {modelType || extra.modelType} → {extra.targetKey}
             </small>
+            {renderBinding(
+              extra.subject,
+              `scene-studio-pose-extra-subject-${index}`,
+              (subject) => onExtraSubjectChange?.(index, subject),
+            )}
           </span>
           <span className="btn-row scene-ref-actions">
             <button

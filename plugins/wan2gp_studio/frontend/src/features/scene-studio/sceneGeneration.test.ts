@@ -238,4 +238,21 @@ describe("scene generation helpers", () => {
     expect(context).toContain("1) pose map with camera position [0.00, 1.00, 3.00]");
     expect(context).toContain("2) pose map with camera position [0.00, 1.00, 3.00]");
   });
+
+  it("includes character bindings in prompt enhancement guidance", () => {
+    const single = poseEnhanceContext(poseState({ subject: "<Subject 2>" }));
+    expect(single).toContain("bound to <Subject 2>");
+    expect(single).toContain("apply the body pose and silhouette to <Subject 2> only");
+
+    const first = poseState({ subject: "<Subject 1>" });
+    const second = poseState({
+      path: "/assets/pose-2.png",
+      mediaId: "m2",
+      subject: "<Subject 2>",
+    });
+    const multiple = poseEnhanceContext([first, second]);
+    expect(multiple).toContain("(bound to <Subject 1>)");
+    expect(multiple).toContain("(bound to <Subject 2>)");
+    expect(multiple).toContain("Apply each bound control map to its named subject only (<Subject 1> uses control map 1, <Subject 2> uses control map 2)");
+  });
 });

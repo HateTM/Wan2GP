@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { PoseTarget } from "../../api/types";
 import type { StudioPoseCameraRecord } from "../pose-camera/poseTargets";
-import { MAX_EXTRA_POSES, normalizeScenePosePair, parseScenePose, parseScenePoseList, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
+import {
+  MAX_EXTRA_POSES,
+  normalizePoseSubject,
+  normalizeScenePosePair,
+  parseScenePose,
+  parseScenePoseList,
+  preferredPoseTargetKey,
+  scenePoseFromSettings,
+  sceneSubjectCount,
+  sceneSubjectOptions,
+  withPoseSubject,
+} from "./pose";
 
 function record(overrides: Partial<StudioPoseCameraRecord> = {}): StudioPoseCameraRecord {
   return {
@@ -96,5 +107,26 @@ describe("scene pose state", () => {
     expect(preferredPoseTargetKey([target("image_start", "image_start"), target("image_guide", "image_guide")])).toBe("image_guide");
     expect(preferredPoseTargetKey([target("custom", "image_guide")])).toBe("custom");
     expect(preferredPoseTargetKey([])).toBeUndefined();
+  });
+
+  it("preserves a character binding and derives subject options from the cast", () => {
+    const bound = parseScenePose({ record: record(), path: "images/a.png", subject: "<Subject 2>" });
+    expect(bound?.subject).toBe("<Subject 2>");
+    expect(parseScenePose({ record: record(), subject: "Alice" })?.subject).toBeUndefined();
+    expect(withPoseSubject(bound!, "<Picture 1>").subject).toBe("<Picture 1>");
+    const cleared = withPoseSubject(bound!, "");
+    expect(cleared.subject).toBeUndefined();
+    expect("subject" in cleared).toBe(false);
+    expect(normalizePoseSubject(" <Subject 1> ")).toBe("<Subject 1>");
+    expect(normalizePoseSubject("bad")).toBeUndefined();
+    expect(sceneSubjectCount({ cast: "fm" })).toBe(2);
+    expect(sceneSubjectCount({ cast: "ffmm" })).toBe(4);
+    expect(sceneSubjectCount({ cast: "soloM" })).toBe(1);
+    expect(sceneSubjectCount({ cast: "custom", customN: "3" })).toBe(3);
+    expect(sceneSubjectCount({ cast: "custom", customN: "9" })).toBe(4);
+    expect(sceneSubjectOptions({ cast: "fm" }, [{ path: "images/a.png", name: "refA.png" }])).toEqual([
+      { value: "<Subject 1>", label: "<Subject 1> · refA.png" },
+      { value: "<Subject 2>", label: "<Subject 2>" },
+    ]);
   });
 });
