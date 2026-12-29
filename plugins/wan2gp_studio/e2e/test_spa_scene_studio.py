@@ -461,3 +461,26 @@ def test_scene_studio_generate_now_panel(scene_server_url, scene_browser):
     finally:
         context.close()
 
+def test_scene_studio_templates(scene_server_url, scene_browser):
+    context = scene_browser.new_context(viewport={"width": 1500, "height": 950})
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.add_init_script("localStorage.clear()")
+    try:
+        page.goto(f"{scene_server_url}/cockpit/#/scene-studio")
+        expect(page.get_by_test_id("scene-studio-shell")).to_be_visible(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-templates")).to_be_visible(timeout=15000)
+
+        page.get_by_test_id("scene-studio-template-quick").click()
+        expect(page.get_by_test_id("scene-studio-field-useBj")).to_be_checked(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-field-useSex")).not_to_be_checked()
+        expect(page.get_by_test_id("scene-studio-prompt")).not_to_have_value("Hit New scene.", timeout=15000)
+
+        page.get_by_test_id("scene-studio-template-date").click()
+        expect(page.get_by_test_id("scene-studio-field-useIntro")).to_be_checked(timeout=15000)
+        expect(page.get_by_test_id("scene-studio-field-useSex")).to_be_checked()
+        expect(page.get_by_test_id("scene-studio-field-useBj")).not_to_be_checked()
+        assert not page_errors
+    finally:
+        context.close()

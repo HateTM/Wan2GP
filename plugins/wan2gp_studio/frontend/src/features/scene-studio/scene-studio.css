@@ -568,7 +568,8 @@
 /* References */
 .scene-refs-card,
 .scene-pose-card,
-.scene-generate-card {
+.scene-generate-card,
+.scene-templates-card {
   display: flex;
   flex-direction: column;
   gap: 9px;
@@ -861,4 +862,14 @@
   gap: 6px;
   padding-top: 8px;
   border-top: 1px solid var(--line-soft);
+}
+
+.scene-templates-card {
+  gap: 8px;
+}
+
+.scene-templates-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

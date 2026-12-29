@@ -22,6 +22,7 @@ import { isH3Ref2vaModel, normalizeScenePrompt, pickH3Ref2vaModel } from "./hand
 import { SceneReferences } from "./SceneReferences";
 import { ScenePoseCard } from "./ScenePoseCard";
 import { SceneGenerateCard } from "./SceneGenerateCard";
+import { SCENE_TEMPLATES, applySceneTemplate } from "./sceneTemplates";
 import { poseEnhanceContext } from "./sceneGeneration";
 import { parseScenePose, preferredPoseTargetKey, scenePoseFromSettings } from "./pose";
 import { getPoseTargets } from "../pose-camera/availableTargets";
@@ -707,6 +708,17 @@ function SceneStudioEditor({
     void runAction(button.action, params);
   };
 
+  const applyTemplate = (templateId: string) => {
+    const template = SCENE_TEMPLATES.find((item) => item.id === templateId);
+    if (!template || busy) return;
+    const nextForm = applySceneTemplate(formRef.current, template);
+    formRef.current = nextForm;
+    setForm(nextForm);
+    void runAction("new_scene").then((ok) => {
+      if (ok) jobsStore.getState().pushToast("success", t("templateApplied"));
+    });
+  };
+
   const renderField = (field: SchemaField, options?: { checkboxTop?: boolean; ariaLabel?: string }) => {
     if (field.kind === "checkbox") {
       const style: CSSProperties | undefined = field.id === "noCam" || !options?.checkboxTop
@@ -1157,6 +1169,27 @@ function SceneStudioEditor({
               <span className="chip" key={index}>{chip}</span>
             ))}
           </div>
+          <section className="card scene-templates-card" data-testid="scene-studio-templates">
+            <div className="scene-refs-head">
+              <h3>{t("templatesTitle")}</h3>
+            </div>
+            <div className="scene-templates-grid">
+              {SCENE_TEMPLATES.map((template) => (
+                <button
+                  key={template.id}
+                  type="button"
+                  className="btn btn-quiet btn-sm"
+                  data-testid={`scene-studio-template-${template.id}`}
+                  title={t(template.hintKey)}
+                  aria-label={`${t(template.labelKey)} — ${t(template.hintKey)}`}
+                  disabled={busy}
+                  onClick={() => applyTemplate(template.id)}
+                >
+                  {t(template.labelKey)}
+                </button>
+              ))}
+            </div>
+          </section>
           <ScenePoseCard
             lang={lang}
             pose={pose}
