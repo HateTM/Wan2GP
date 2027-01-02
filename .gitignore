@@ -1,5 +1,5 @@
 .*
-!/.quoder/
+!.quoder/
 
 *.py[cod]
 !/mmgp/_graph_trace.pyd
