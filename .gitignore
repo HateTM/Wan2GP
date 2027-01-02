@@ -49,6 +49,8 @@ deepy_sessions/
 /user_skills/
 /envs.json
 /workspaces/
+triton_cache/
+wheel_cache/
 
 # Local engineering specifications and tests must never be committed.
 /specs/
