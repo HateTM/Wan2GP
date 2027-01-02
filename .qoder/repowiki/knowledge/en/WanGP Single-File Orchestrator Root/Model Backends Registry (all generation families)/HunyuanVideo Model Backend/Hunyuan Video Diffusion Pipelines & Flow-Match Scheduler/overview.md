@@ -1,0 +1,1 @@
+Diffusers-based inference pipelines for HunyuanVideo (video-only and audio-enabled variants) backed by a custom flow-matching discrete scheduler.

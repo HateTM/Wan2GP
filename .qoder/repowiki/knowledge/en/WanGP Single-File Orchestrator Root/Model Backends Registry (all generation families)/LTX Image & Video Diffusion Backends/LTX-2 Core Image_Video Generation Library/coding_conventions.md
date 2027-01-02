@@ -1,0 +1,2 @@
+- Cross-child data flows through frozen `@dataclass` / `NamedTuple` shapes from `types.py` rather than ad-hoc tuples.
+- Pluggable behaviors are exposed as `Protocol` classes (see `components/protocols.py`, `LatentTools`) with concrete `@dataclass(frozen=True)` implementations.

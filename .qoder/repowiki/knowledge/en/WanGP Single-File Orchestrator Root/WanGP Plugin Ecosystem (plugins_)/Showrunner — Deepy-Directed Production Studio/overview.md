@@ -1,0 +1,1 @@
+A WanGP application plugin that manages music videos, short films and stories: a production document with cast, shots and timeline is planned, shot and reviewed under the direction of a Deepy agent.

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/hi3d_and_supratex
+title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+scope:
+    - models/hi3d/
+    - models/supratex/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: aacc7d2d-0e04-4147-af2e-e79797690360
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: be5fa306-b9ed-4813-9e3e-3f4dfb5b6349
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+    coding_conventions:
+        id: 4fd2dfb3-2fde-4f0c-8743-a917a01477ad
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+    overview:
+        id: 105d581b-6b40-46c8-aa1d-99222b69e2c4
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+    tech_stack:
+        id: 3b545424-bccd-4526-ab55-61fd173c4c2a
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+    unique_setup_and_commands:
+        id: a51f8aab-46a4-4451-82e5-b1609c712c58
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation

@@ -1,0 +1,1 @@
+The `UploadQueue` defaults to a concurrency of 2 simultaneous XHR uploads and can be inspected via its `subscribe` listener; tests live alongside the source as `uploadQueue.test.ts` and `windowCache.test.ts`.

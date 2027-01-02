@@ -1,0 +1,1 @@
+JSON manifest files defining model tokens, speaker encoder, talker (code-predictor) sub-architecture, and generation parameters for Qwen3 text-to-speech variants.

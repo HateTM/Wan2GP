@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/graph_store_and_metadata
+title: Graph Persistence, Node Settings Assembly & Run Records
+scope:
+    - plugins/wan2gp_studio/graph/store.py
+    - plugins/wan2gp_studio/graph/nodes.py
+    - plugins/wan2gp_studio/graph/run_record.py
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+      reason: Workflow editor persists graphs through graph_store_and_metadata (node settings/run records) after normalizing to IR v1.
+kk_module_id: c750b3d9-a2cf-4a51-9ec4-90e1c36cbcaa
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 2a56bdda-d268-419d-9f9e-b8975e852464
+        title: Graph Persistence, Node Settings Assembly & Run Records
+    coding_conventions:
+        id: ae16622b-c325-4319-b073-b2638d6afe4a
+        title: Graph Persistence, Node Settings Assembly & Run Records
+    overview:
+        id: d5e0fb1c-267a-45e9-828f-bac05ff8fa64
+        title: Graph Persistence, Node Settings Assembly & Run Records
+    tech_stack:
+        id: ad2eadd4-f418-435a-955b-63f20f5188fd
+        title: Graph Persistence, Node Settings Assembly & Run Records

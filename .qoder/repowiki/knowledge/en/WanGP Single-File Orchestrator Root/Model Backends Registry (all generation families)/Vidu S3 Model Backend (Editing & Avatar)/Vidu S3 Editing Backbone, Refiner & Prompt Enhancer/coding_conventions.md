@@ -1,0 +1,5 @@
+- AdaLN modulations are stored as `ModulationTable` weight parameters in FP32 (shifts zero, scales kept as multiplier - 1) and accessed through `rows()` returning `(shifts, scale)` tuples.
+- Residual-modulate sums are performed in place via a `residual` argument passed through `modulate`, so the function writes back into the caller's tensor rather than allocating a new one.
+- MMGP-managed state tensors are allocated through `runtime.dynamic_state(blocks)` and bound via `state_ring(blocks, name, resident='dynamic')`, with explicit `begin` / `block` / `commit` lifecycle methods on caches.
+- Long model docstrings at the top of each file document shape contracts of the forward args (e.g. `[Lq, heads, dim]`, `[tokens, dim]`) instead of relying on type hints.
+- Backward-only dependencies are maintained by importing shared building blocks (`GatedMLP`, `ModulationTable`, `modulate`) from `editing_backbone` rather than duplicating them in `editing_refiner`.

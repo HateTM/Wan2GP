@@ -1,0 +1,1 @@
+FastAPI endpoint groupings for the WanGP Cockpit SPA, registering system, model, media, SendTo, job/history, graph, and scene-studio routes under a single `/api/` namespace.

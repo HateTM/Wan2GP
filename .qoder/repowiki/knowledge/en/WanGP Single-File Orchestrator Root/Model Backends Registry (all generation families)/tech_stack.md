@@ -1,0 +1,1 @@
+PyTorch / diffusers + mmgp-models checkpoint loaders for all backends; JSON-backed model catalogs consumed by `models/model_metadata.py`; shared `shared.prompt_enhancer` prompt-enhancement pipeline used across image/video families.

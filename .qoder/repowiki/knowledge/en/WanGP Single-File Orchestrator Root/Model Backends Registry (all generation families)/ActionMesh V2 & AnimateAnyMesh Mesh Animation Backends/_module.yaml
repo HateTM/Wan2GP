@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/actionmesh_and_animate_mesh
+title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+scope:
+    - models/actionmesh_v2/
+    - models/animate_any_mesh/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/trellis_and_glb_coder
+      reason: ActionMesh V2 (bone-based) and AnimateAnyMesh (vertex trajectory) both animate meshes from different inputs — one video-driven, other prompt+mesh driven.
+kk_module_id: 1f991eb3-cbf1-43e9-b0ee-3f56da89323a
+kk_ordinal: 14
+kk_cards:
+    architecture_design:
+        id: 34948d2b-dadb-4f5c-b7c6-262427085304
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+    coding_conventions:
+        id: 8bc49dbf-10a9-445f-8abf-a25be3decc1b
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+    overview:
+        id: c14773ce-b19f-4e29-90ed-9ea78855b279
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+    tech_stack:
+        id: 00a386e0-a220-43da-b0d4-0252b3a3f396
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+    unique_setup_and_commands:
+        id: 8347af84-e87d-4842-a39c-67310cbeab86
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends

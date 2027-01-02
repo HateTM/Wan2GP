@@ -1,0 +1,1 @@
+pytest + Playwright sync API (chromium) against a real FastAPI/uvicorn stack; test fixtures produce tiny PIL PNGs instead of real media.

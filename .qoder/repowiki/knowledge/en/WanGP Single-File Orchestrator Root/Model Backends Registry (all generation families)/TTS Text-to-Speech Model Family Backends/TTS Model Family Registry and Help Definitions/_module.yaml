@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/shared_handlers_and_utils
+title: TTS Model Family Registry and Help Definitions
+scope:
+    - models/TTS/
+    - models/TTS/__init__.py
+    - models/TTS/help.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: caa78ebf-be49-4bae-8112-3a6de01f447f
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: 60698a6f-bf21-4fc7-a88c-be4161bdac03
+        title: TTS Model Family Registry and Help Definitions
+    coding_conventions:
+        id: 269e4ac8-2c4d-4197-baad-5898c990edd9
+        title: TTS Model Family Registry and Help Definitions
+    overview:
+        id: de62f844-f0ef-4e8a-bca0-2f65d0302a9e
+        title: TTS Model Family Registry and Help Definitions
+    tech_stack:
+        id: 27216109-112a-46c0-8e9a-210102c303db
+        title: TTS Model Family Registry and Help Definitions

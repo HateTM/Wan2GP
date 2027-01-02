@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family
+title: LTX Image & Video Diffusion Backends
+scope:
+    - models/ltx2/
+    - models/ltx_video/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 97f6df55-7505-43a1-b96a-927d635d68b9
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 23bf519f-8e89-436c-a3c8-c2711094c145
+        title: LTX Image & Video Diffusion Backends
+    coding_conventions:
+        id: 84b177d0-a4a0-46eb-8543-58cf6d9e3d7e
+        title: LTX Image & Video Diffusion Backends
+    overview:
+        id: 6140340e-3703-47b0-b84f-d88df4d7575d
+        title: LTX Image & Video Diffusion Backends
+    tech_stack:
+        id: 76ab1c28-c2b0-47df-911e-f3c8e3aa0ad1
+        title: LTX Image & Video Diffusion Backends

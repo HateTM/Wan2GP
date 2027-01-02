@@ -1,0 +1,2 @@
+- Each plugin is declared in a sibling `plugin_info.json` file with name/author/version/description/uninstallable fields and a corresponding `plugin.py` whose class extends `WAN2GPPlugin`.
+- `setup_ui()` registers UI via `self.add_tab(tab_id=..., label=..., component_constructor=...)` after calling `self.request_global(...)` / `self.request_component(...)` for every dependency it needs.

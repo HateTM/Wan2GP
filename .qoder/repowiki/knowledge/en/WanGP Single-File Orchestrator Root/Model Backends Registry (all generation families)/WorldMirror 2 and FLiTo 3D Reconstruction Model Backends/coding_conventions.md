@@ -1,0 +1,5 @@
+- Model entry points register through a `family_handler` class implementing `query_supported_types`, `query_model_def`, `validate_generative_settings`, `query_model_files`, and `load_model` so WanGP can discover them generically.
+- Model configuration lives in module-level constants (`MODEL_MODES`, `RESOLUTIONS`, `CUSTOM_SETTINGS`, `DEFAULT_CUSTOM_SETTINGS`) and is mirrored between handler (UI declarations) and pipeline (defaults).
+- Checkpoints are loaded lazily via `mmgp.offload.load_model_data` combined with `accelerate.init_empty_weights`, using JSON config dictionaries passed as keyword args to constructor functions.
+- Output choices (shape / pbr / splats / gaussians / points) are expressed as string mode identifiers keyed in dictionaries like `OUTPUTS` / `MODEL_MODES`, rather than enums.
+- Long-running stages report progress through `PhaseProgress` / `generation_progress` / `set_phase_status` instead of print statements.

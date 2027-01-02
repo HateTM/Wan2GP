@@ -1,0 +1,3 @@
+- Graph artifacts are expressed as typed Studio IR v1 dicts rather than custom node classes, so importers, templates, and executors all read/write the same schema.
+- Node parameters are resolved at execution time by looking up the installed WanGP model/processor catalogs instead of hard-coding types inside IR nodes.
+- Per-run side effects (execution state, outputs, errors) are captured in structured records snapshotted for the RPC API rather than mutated on global state.

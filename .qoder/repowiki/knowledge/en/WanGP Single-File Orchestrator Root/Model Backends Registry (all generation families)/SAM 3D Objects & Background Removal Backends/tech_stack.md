@@ -1,0 +1,1 @@
+PyTorch with mmgp `cuda_graphs`/`runtime` for MMGP graph recording and tensor-pool offload; safetensors weight format; OpenCV/GLTF helpers from `shared`; DINOv2 and MoGe vision encoders loaded from HuggingFace Hub repo `DeepBeepMeep/3D`; BiRefNet/Swin/U²-Net weights adapted from open-source licenses.

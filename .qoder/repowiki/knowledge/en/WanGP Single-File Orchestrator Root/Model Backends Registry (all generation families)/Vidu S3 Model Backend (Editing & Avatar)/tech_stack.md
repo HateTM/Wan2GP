@@ -1,0 +1,1 @@
+PyTorch + mmgp (offload/runtime/CUDA graphs), T5Gemma encoder via transformers, CUDA-graph-accelerated DiT with Triton rotary kernels, StreamingVAE and Wan 2.2 encoders from the WanGP runtime.

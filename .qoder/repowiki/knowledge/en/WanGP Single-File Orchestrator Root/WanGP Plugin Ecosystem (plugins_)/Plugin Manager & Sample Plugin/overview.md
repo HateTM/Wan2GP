@@ -1,0 +1,1 @@
+Provides the Apps & Plugin Manager Gradio UI plus a reference sample plugin that illustrates building, configuring, and orchestrating plugins within WanGP.

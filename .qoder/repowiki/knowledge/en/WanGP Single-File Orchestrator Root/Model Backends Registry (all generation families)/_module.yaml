@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends
+title: Model Backends Registry (all generation families)
+scope:
+    - models/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/showrunner
+      reason: Showrunner plugin orchestrates media flows and generation through WanGP's models registry, leveraging handlers for music-video storyboard rendering.
+kk_module_id: 272cdf6e-7c0b-4312-b74e-c7adf6e822e8
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: c63f97eb-da4e-4132-a68f-5d6a2f8df8af
+        title: Model Backends Registry (all generation families)
+    coding_conventions:
+        id: 774de0f4-ff25-4f6e-a862-723bb5351e83
+        title: Model Backends Registry (all generation families)
+    overview:
+        id: dd10a035-21e2-43d5-862d-62cf6d23816b
+        title: Model Backends Registry (all generation families)
+    tech_stack:
+        id: e8fe3c34-b5a6-4d54-b8ab-7f578a73f74a
+        title: Model Backends Registry (all generation families)
+    unique_setup_and_commands:
+        id: 83909eb2-5416-47c4-a506-79cb8c88aa55
+        title: Model Backends Registry (all generation families)

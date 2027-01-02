@@ -1,0 +1,1 @@
+PyTorch + MMGP for weight loading / memory-mapped offloading; accelerate `init_empty_weights` for empty-module checkpoint wiring; Hunyuan3D DINOv2 for video embedding (ActionMesh); CLIP ViT-L/14 tokenizer + text model for prompts (AnimateAnyMesh); pytorch3d-style farthest-point sampling replaced by pure PyTorch in DyMeshVAE.

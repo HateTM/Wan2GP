@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core/text_encoders
+title: LTX-2 Gemma Text Encoders
+scope:
+    - models/ltx2/ltx_core/text_encoders/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/hunyuan_video_model/text_encoder
+      reason: "Both use Qwen2.5/Qwen3 multimodal bases: HunyuanVideo's text encoder wraps CLIP/byT5/Qwen2.5-VL, LTX-2 encoders wrap Gemma3 — different models, same pattern."
+    - path: model_backends/lingbot_map2_and_hidream
+      reason: HiDream's Qwen3-VL-based multimodal encoder parallels LTX-2's Gemma3 text/audio encoder — both fuse visual tokens into latent conditioning for diffusion.
+    - path: model_backends/ltx_image_family/ltx2_pipelines
+      reason: LTX2 Gemma text encoders are consumed by both the LTX-2 diffusion components and high-level video pipelines for audio/visual token encoding.
+kk_module_id: 5a244426-8c60-479b-b6bc-87a247d7a41d
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 4f229cae-6101-427b-93ff-be58bff5a1c1
+        title: LTX-2 Gemma Text Encoders
+    coding_conventions:
+        id: 2d6fe2fe-fe87-4649-9b83-027d47a7dabd
+        title: LTX-2 Gemma Text Encoders
+    overview:
+        id: a36fa791-4307-478b-b5da-2602b81b11a7
+        title: LTX-2 Gemma Text Encoders
+    tech_stack:
+        id: 85a3ff4a-e40c-44fe-80e9-af0a01d44bad
+        title: LTX-2 Gemma Text Encoders

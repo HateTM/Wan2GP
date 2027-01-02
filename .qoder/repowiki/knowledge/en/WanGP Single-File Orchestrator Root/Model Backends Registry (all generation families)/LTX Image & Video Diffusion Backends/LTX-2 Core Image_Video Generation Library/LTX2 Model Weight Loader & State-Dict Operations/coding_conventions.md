@@ -1,0 +1,5 @@
+- Public loader/registry interfaces are expressed as `typing.Protocol` classes (`Registry`, `StateDictLoader`, `ModelBuilderProtocol`, `LoRAAdaptableProtocol`, `KeyValueOperation`) so implementations can be freely substituted.
+- Configuration objects are declared as `@dataclass(frozen=True)` or frozen `NamedTuple`s (`StateDict`, `ModuleOps`, `LoraPathStrengthAndSDOps`, `LoraStateDictWithStrength`) and extended compositionally via `replace(self, ...)` rather than in-place mutation.
+- Key-name transformations are built incrementally using chained builder methods (`with_replacement`, `with_matching`, `with_kv_operation`) on the immutable `SDOps` instance.
+- LoRA registration is done immutably: `lora(path, strength, sd_ops)` returns a new `SingleGPUModelBuilder` instead of mutating the existing one.
+- Sharded model inputs are accepted uniformly as `str | list[str] | tuple[str, ...]` and normalized early in load/build logic before iteration.

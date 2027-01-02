@@ -1,0 +1,1 @@
+React + TypeScript; pure functional state without Redux, using vanilla Zustand (`createStore` + `useStore`) for the queue store; Server-Sent Events via the project's own `api/sse` wrapper; React Query only for the task-list poller.

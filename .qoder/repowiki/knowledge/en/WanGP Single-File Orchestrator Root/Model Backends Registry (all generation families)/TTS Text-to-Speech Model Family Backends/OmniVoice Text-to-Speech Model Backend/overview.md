@@ -1,0 +1,1 @@
+WanGP integration of Xiaomi's OmniVoice multimodal TTS, combining Qwen3 text modeling, HiggsAudioV2 audio tokenization, and voice cloning/design inference via MMGP offload.

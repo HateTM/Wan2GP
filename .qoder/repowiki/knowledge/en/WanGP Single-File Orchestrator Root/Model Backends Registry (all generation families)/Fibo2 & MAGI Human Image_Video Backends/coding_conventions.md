@@ -1,0 +1,5 @@
+- Each backend exposes a `family_handler` class with static methods (`query_supported_types`, `query_model_def`, `query_model_files`, `load_model`, `update_default_settings`, `validate_generative_settings`) that build an explicit model-definition dict merged into the shared schema.
+- Model definitions declare their HF repositories through `build_hf_url(REPO, TEXT_FOLDER, filename)` entries rather than hard-coded URLs, keeping repo names centralized.
+- Prompt/image enhancement behavior is configured via `prompt_enhancer_def.selection`, `text_prompt_enhancer_instructions`, and `image_prompt_enhancer_instructions` keys inside the returned model-def dict instead of ad-hoc strings.
+- Long-running generation uses `@generation_progress` / `set_phase_status` wrappers together with `TextEncoderCache` keyed on `(text, tuple(image.size, sha256(bytes)))` to avoid duplicate encoder calls.
+- VAEs extend the shared base (`Flux3VAE`, `Wan2_2_VAE`) and override dtype-locking via `_lock_dtype` / `_lock_dtype` attributes so mixed-precision tiles are handled consistently across encode/decode paths.

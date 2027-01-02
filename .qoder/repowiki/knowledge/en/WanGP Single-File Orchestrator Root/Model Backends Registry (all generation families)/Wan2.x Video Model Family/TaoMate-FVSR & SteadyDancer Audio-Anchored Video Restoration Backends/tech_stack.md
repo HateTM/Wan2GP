@@ -1,0 +1,1 @@
+PyTorch + HuggingFace-compatible `WanModel`/`Wan2_2_VAE` wrapper; HuBERT via `shared.hubert.HubertEncoder` for audio features; OpenCV/PIL/imageio for I/O; optional mmgp `offload` for GPU offloading control.

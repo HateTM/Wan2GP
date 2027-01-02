@@ -1,0 +1,6 @@
+- Virtualization uses a page-based approach with PAGE=200 items/page combined with `computeVirtualWindow` returning start/end row and index ranges, so renders are limited to visible rows plus an overscan buffer.
+- Component-local filter/sort/search state is kept in `useState` and debounced via a single `setTimeout` with cleanup returned from `useEffect`, rather than using a derived-store selector.
+- Cross-component lightweight UI state is published through a dedicated Zustand store file exposing typed selectors/actions (e.g. `mediaUiStore.ts` with `openLightbox`/`closeLightbox`), keeping list state out of global stores.
+- Long-running async work is encapsulated in a class (`UploadQueue`) exposing `subscribe`/`getSnapshot` for observers, with mutation methods returning derived snapshots instead of calling external state setters.
+- DOM listeners that mutate internal counters (resize observer, scroll handler, query cache subscription) return teardown callbacks from `useEffect` to disconnect them on unmount.
+- User-facing errors flow through `formatApiError` from `../../utils/format` before being rendered or pushed to the toast jobs store.

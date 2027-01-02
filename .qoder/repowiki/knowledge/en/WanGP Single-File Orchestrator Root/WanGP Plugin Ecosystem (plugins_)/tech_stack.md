@@ -1,0 +1,1 @@
+Gradio for all tab-based plugins; FastAPI plus a separate Vite-built React SPA (with TypeScript) layered on top for `wan2gp_studio`, `soulmancer`, `showrunner`, and `wandini`; Hugging Face API consumed by both `finetune_manager` and `downloads`. All plugins publish version/metadata through a per-plugin `plugin_info.json`.

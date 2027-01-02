@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/scail_family
+title: SCAIL Pose Preprocessing & WanGP Integration
+scope:
+    - models/wan/scail/
+    - models/wan/scail2/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/handlers_pipeline
+      reason: SCAIL pose preprocessing converts videos into 2D/3D pose tokens consumed downstream by diffusion transformers for motion-guided generation.
+    - path: model_backends/wan_video_family/vista4d_family
+      reason: Vista4D camera/Plucker-ray embedding and SCAIL pose preprocessing both generate conditioning tokens consumed downstream by Wan Video diffusion transformers.
+kk_module_id: 269eea80-349c-4667-9263-53f125a41254
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: f6a39880-92c7-4933-aa04-3c5796fe4778
+        title: SCAIL Pose Preprocessing & WanGP Integration
+    overview:
+        id: 42839f35-8cb4-4f1e-86de-1422c64ea17f
+        title: SCAIL Pose Preprocessing & WanGP Integration

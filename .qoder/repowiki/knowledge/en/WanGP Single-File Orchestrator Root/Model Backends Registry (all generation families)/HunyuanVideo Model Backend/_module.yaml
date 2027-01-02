@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model
+title: HunyuanVideo Model Backend
+scope:
+    - models/hyvideo/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 74ae0f80-0459-4429-ae8a-6a863f6e44b9
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 31c847da-f784-4337-8142-d1aea8067f50
+        title: HunyuanVideo Model Backend
+    coding_conventions:
+        id: 1ded23e5-f1ed-4d37-8672-3729c9e319d4
+        title: HunyuanVideo Model Backend
+    overview:
+        id: 8072bc8c-daa8-4f3f-b1bf-0037d8abaf81
+        title: HunyuanVideo Model Backend
+    tech_stack:
+        id: ee5021e6-4f02-424f-ac77-c459412026c8
+        title: HunyuanVideo Model Backend
+    unique_setup_and_commands:
+        id: 6f50da8f-5a49-48cd-ad1e-06c05b722f33
+        title: HunyuanVideo Model Backend

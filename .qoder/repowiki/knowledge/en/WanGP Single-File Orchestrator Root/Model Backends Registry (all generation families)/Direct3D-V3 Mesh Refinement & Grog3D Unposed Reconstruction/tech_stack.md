@@ -1,0 +1,1 @@
+PyTorch with `accelerate.init_empty_weights` for meta-loading, `mmgp` offload/loader (supports fused q/k/v split maps for INT8/BF16 paths), safetensors for checkpoints; image processing via PIL with optional ffmpeg-backed video frame decoding; upstream models are DeepTechAI/Direct3D-V3 (MIT) and facebookresearch/grog3d (FAIR Noncommercial Research License).

@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core/conditioning
+title: LTX-2 Conditioning Protocols & Type Implementations
+scope:
+    - models/ltx2/ltx_core/conditioning/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 6ffd76b0-613d-406c-b638-59a1fd66b2a2
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 6e22fe05-0ef1-4483-9932-693df17488aa
+        title: LTX-2 Conditioning Protocols & Type Implementations
+    coding_conventions:
+        id: 974e4f45-2eba-4169-819e-946b8ec6fc54
+        title: LTX-2 Conditioning Protocols & Type Implementations
+    overview:
+        id: af1a002f-1a76-4b24-a9c9-3a746f8f5527
+        title: LTX-2 Conditioning Protocols & Type Implementations
+    tech_stack:
+        id: e3ba7b45-a642-4a39-be78-82997245d287
+        title: LTX-2 Conditioning Protocols & Type Implementations

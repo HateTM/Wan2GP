@@ -1,0 +1,1 @@
+Provides the loading pipeline for LTX2 model weights and LoRAs, including safetensors state-dict readers, key-mapping SDOps, a weight registry, and a single-GPU builder that assembles models on meta/CUDA devices.

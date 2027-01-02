@@ -1,0 +1,1 @@
+diffusers `DiffusionPipeline` + `FlowMatchEulerDiscreteScheduler`/`DPMSolverMultistepScheduler`; T5 and Qwen-family transformers encoders; einops rearrange; PyAV (libx264, crf/yuv420p) for the frame compressor.

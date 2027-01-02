@@ -1,0 +1,5 @@
+- Model classes are exposed as a local `model_factory` inner class whose `__init__` accepts `(model_filename, model_type, base_model_type, save_quantized=False, ...)` and exposes weights through a small `pipe()` dict.
+- Models are constructed inside `accelerate.init_empty_weights()` context managers before being populated with checkpoint data via `mmgp.offload.load_model_data(..., default_dtype=None, fp32_dtype=torch.bfloat16, fused_split_map=...)`.
+- Checkpoint loading helpers (`_load`, `_keep_checkpoint_dtypes`) set `_convertWeightsFloatTo = None` and freeze modules with `.eval().requires_grad_(False)` so that MMGP does not remap checkpoint dtypes.
+- Multi-step sampling loops iterate with `tqdm` and drive progress/status through `PhaseProgress`, `set_phase_status`, and a callback that receives `(step, ..., True|False, override_num_inference_steps, progress_title)`, calling `check_abort()` between iterations.
+- Vision-conditioning results are memoised on CPU via the shared `TextEncoderCache` keyed by a SHA-1 digest of the processed image plus cache-key name.

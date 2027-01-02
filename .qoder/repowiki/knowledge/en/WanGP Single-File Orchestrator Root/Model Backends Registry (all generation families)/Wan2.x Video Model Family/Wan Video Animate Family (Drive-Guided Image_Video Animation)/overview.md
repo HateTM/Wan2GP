@@ -1,0 +1,1 @@
+Wan video animation backends that inject a driving reference into a diffusion transformer via pose conditioning, face-motion encoding, and an animated-reference attention variant.

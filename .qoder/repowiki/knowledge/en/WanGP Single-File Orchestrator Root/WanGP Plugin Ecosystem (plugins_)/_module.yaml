@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins
+title: WanGP Plugin Ecosystem (plugins/)
+scope:
+    - plugins/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 60ea512a-b6f8-4a88-997b-1e828fb4f800
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: ad89ffde-915e-4865-b7d1-1b215108b866
+        title: WanGP Plugin Ecosystem (plugins/)
+    coding_conventions:
+        id: 96c71e02-ef2b-4151-9db0-f5eb930b69b8
+        title: WanGP Plugin Ecosystem (plugins/)
+    overview:
+        id: 3233d3c5-aedb-43bf-96d1-6c480563ee1f
+        title: WanGP Plugin Ecosystem (plugins/)
+    tech_stack:
+        id: 04db0ada-88e7-49e8-b93c-2da5bd9e7159
+        title: WanGP Plugin Ecosystem (plugins/)
+    unique_setup_and_commands:
+        id: 15ca35c1-aaf8-41fc-ae35-c0b97df80ecd
+        title: WanGP Plugin Ecosystem (plugins/)

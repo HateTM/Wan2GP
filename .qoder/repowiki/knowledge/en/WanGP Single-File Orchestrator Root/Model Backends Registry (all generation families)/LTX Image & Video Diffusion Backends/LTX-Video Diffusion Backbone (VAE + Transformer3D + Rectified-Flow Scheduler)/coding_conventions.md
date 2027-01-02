@@ -1,0 +1,5 @@
+- Models that need configuration inheritance mix in both `diffusers.models.modeling_utils.ModelMixin` and `diffusers.configuration_utils.ConfigMixin`, with `@register_to_config` decorating `__init__`.
+- Custom output containers derive from `diffusers.utils.BaseOutput` and are annotated as `@dataclass` (e.g. `Transformer3DModelOutput`, `RectifiedFlowSchedulerOutput`).
+- Configurable components use `diffusers.configuration_utils.register_to_config` on constructors so hyperparameters are serializable through `config.json`.
+- State-dict key remapping is centralized in overridable converters (e.g. `load_state_dict` in `VideoAutoencoder` replacing `.resnets.` → `.res_blocks.`) rather than manual renaming at load sites.
+- N-dimensional convolutions and linears are created via `make_conv_nd` / `make_linear_nd` from `conv_nd_factory` instead of direct `nn.Conv*` calls, keyed by a `dims` attribute (2 / 3 / `(2,1)`).

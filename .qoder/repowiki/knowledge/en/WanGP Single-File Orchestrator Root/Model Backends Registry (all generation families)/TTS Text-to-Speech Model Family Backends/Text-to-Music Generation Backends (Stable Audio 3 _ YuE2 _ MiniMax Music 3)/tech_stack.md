@@ -1,0 +1,1 @@
+PyTorch on CUDA, MMGP (`mmgp.offload`, `mmgp.loras`) for tensor-pool and LoRA integration, Transformers `Qwen3` variants as text encoders, `torch.cuda` for all three (stable_audio3 explicitly raises if no CUDA).

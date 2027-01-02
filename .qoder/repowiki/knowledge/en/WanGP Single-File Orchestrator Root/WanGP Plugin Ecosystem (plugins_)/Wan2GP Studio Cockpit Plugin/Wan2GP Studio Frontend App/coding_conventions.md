@@ -1,0 +1,3 @@
+- Feature panes are organised as `features/<name>/` directories containing their view component plus module-scoped stores/logic and a sibling `.css` file.
+- Cross-cutting data access goes through the `api/` client layer (`client.ts`, `sse.ts`, feature-specific files) rather than ad-hoc fetch calls.
+- Navigation is performed by changing `window.location.hash` through `useHashRoute` / `ROUTE[route].hash`, not programmatic navigation APIs.

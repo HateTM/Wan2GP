@@ -1,0 +1,1 @@
+PyTorch + einops + accelerate's `init_empty_weights`; transformer backends run through `mmgp` offload/runtime/cuda_graphs; Krea2 shares the Qwen3-VL-4B vision-text encoder (BF16 or int8_convrot safetensors) hosted under `DeepBeepMeep/Fibo2`; Moss Image uses custom MOSSFET blocks and a proprietary VAE variant.

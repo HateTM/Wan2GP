@@ -1,0 +1,1 @@
+Gradio settings pages for the Deepy Prime agent — memory notes, skills editor, processor selector menus, plus the plugin entry wiring them into the global configuration UI.

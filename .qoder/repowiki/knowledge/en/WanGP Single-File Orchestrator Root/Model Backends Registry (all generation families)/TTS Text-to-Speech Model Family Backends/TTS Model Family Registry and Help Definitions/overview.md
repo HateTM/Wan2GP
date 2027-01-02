@@ -1,0 +1,1 @@
+Top-level registry, help text, and handler stubs that wire each TTS sub-model family (HeartMuLa, Qwen3-TTS, AceStep, Chatterbox, IndexTTS2, KugelAudio, OmniVoice) into the WAN shared TTS pipeline.

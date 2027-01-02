@@ -1,0 +1,1 @@
+Aggregates all Wan2GP Studio top-level feature panes — create, library, manage, system — registered as hash routes consumed by a single App.tsx router, sharing the api/ client, components/, and styles/ layers.

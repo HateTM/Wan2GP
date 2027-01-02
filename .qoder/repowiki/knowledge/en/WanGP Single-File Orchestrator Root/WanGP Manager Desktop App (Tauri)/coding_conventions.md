@@ -1,0 +1,5 @@
+- Platform-specific code is isolated behind `#[cfg(windows)]` / `#[cfg(target_os = "linux")]` attributes rather than runtime checks.
+- Frontend-to-backend communication goes exclusively through `window.__TAURI__.core.invoke("command_name")`/`listen` event streams, never direct Rust imports.
+- User-visible strings injected into HTML are passed through the local `esc` escape helper before rendering, with raw HTML templates holding markup and values filled by positional placeholders.
+- Long-running background work is modelled as job entries pushed into `state.jobs` Map keyed by action name and marked with `done`/`args`, rendered uniformly via `busyJob()` filtering.
+- Tauri dependency versions are pinned to exact semver (using `=`) in `Cargo.toml`, and the same version number (`0.1.26`) is mirrored across `Cargo.toml`, `package.json`, and `tauri.conf.json`.

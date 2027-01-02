@@ -1,0 +1,4 @@
+- Each plugin declares a class inheriting from `WAN2GPPlugin` and overrides `setup_ui` (and optionally `post_ui_setup`) to register tabs/components via `self.add_tab(...)`.
+- Plugin metadata (`name`, `version`, `description`) is set on `self` inside `__init__` after calling `super().__init__()`.
+- UI state/config is persisted to JSON written directly next to `plugin.py` using `os.path.dirname(__file__)` as the file root path.
+- Custom browser behavior is added by returning a JS string from `add_custom_js` and wiring it to Gradio events via `.then(...)` with inline JavaScript in `js=` parameters.

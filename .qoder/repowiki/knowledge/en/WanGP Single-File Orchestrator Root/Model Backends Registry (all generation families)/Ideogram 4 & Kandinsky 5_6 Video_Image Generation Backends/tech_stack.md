@@ -1,0 +1,5 @@
+- PyTorch + accelerate `init_empty_weights()` for meta-tensor construction, then weight loading via `mmgp.offload.load_model_data` / `fast_load_transformers_model`
+- Text encoders: Qwen3-VL-8B (ideogram4), Qwen2.5-VL-7B-Instruct (Kandinsky 5/6, BF16 or quanto int8)
+- VAEs: Flux2 autoencoder (ideogram4), Hunyuan Video causal 3D VAE (both Kandinskys), MMAudio audio VAE (Kandinsky 6)
+- Config parsing: omegaconf for Kandinsky 5, stdlib json for Kandinsky 6
+- Triton kernels (`triton_kernels.py`) for Kandinsky 6 transformer ops

@@ -1,0 +1,1 @@
+Orchestrates a collection of independent text-to-speech and text-to-music backends into WanGP's shared MMGP engine through per-family handler classes following a uniform lifecycle contract.

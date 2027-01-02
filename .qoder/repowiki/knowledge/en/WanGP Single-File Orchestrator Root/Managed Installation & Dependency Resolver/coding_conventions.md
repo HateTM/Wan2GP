@@ -1,0 +1,5 @@
+- CLI commands are declared via argparse subparsers inside `parser()` and dispatched through a single `run(args)` function keyed on `args.command`.
+- All structured return values are serialized with `json.dumps(...)` to stdout; error information follows a consistent `{status, code, error}` shape printed to stderr via the event callback.
+- Mutable on-disk state is written atomically through `atomic_json` / `atomic_copy` from `state.py` rather than direct writes, keeping `.manager/*.json` transaction-safe.
+- Subprocesses are launched exclusively through `execute.ProcessRunner` so cancellation, logging, and events flow uniformly across resolve/apply/recover paths.
+- Version/checkpoint identifiers are validated with regex fullmatch against fixed-hex patterns before being accepted by transaction code.

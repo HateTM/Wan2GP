@@ -1,0 +1,5 @@
+- Each model family exposes a `family_handler()` class (or class-level static methods) implementing `query_*` hooks, letting a dispatcher select implementation by `base_model_type` string without importing heavy code.
+- Variant detection is centralized as top-level predicate functions returning membership checks against lists of architecture names (e.g. `test_class_i2v`, `test_multitalk`, `test_wan_5B`), rather than hard-coded conditionals at call sites.
+- Heavy submodules (`configs`, `modules`, `DTT2V`, `WanAny2V`) are imported only through `lazy_exports(__name__, {...})` in `__init__.py`, deferring import cost until first access.
+- Per-workflow user-facing descriptions are composed into a single help function (`wan_help` / `*prompt_infos.*`) that mutates `info`, `short`, `prompt`/`short_prompt`, `strengths`, and `sources` based on the target `architecture`.
+- Config assets are paired per model: a `.json` file under `configs/` with an optional Python helper (`wan_t2v*.py`, `wan_i2v*.py`) sharing base fields via `shared_config.py`.

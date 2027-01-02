@@ -1,0 +1,3 @@
+- Multi-dimensional tensors are transformed using `einops.rearrange` rather than manual reshape/transpose chains.
+- Batch outputs in dataset code are assembled as a single `dict` of pre-computed, dtype-cast tensors keyed by their downstream encoder purpose (e.g. `text_ids` / `text_mask` vs `text_ids_2` / `text_mask_2`).
+- Device-aware tensors returned from loaders are explicitly moved to `ref_image.device` and cast to `torch.float16` before being placed on the batch.

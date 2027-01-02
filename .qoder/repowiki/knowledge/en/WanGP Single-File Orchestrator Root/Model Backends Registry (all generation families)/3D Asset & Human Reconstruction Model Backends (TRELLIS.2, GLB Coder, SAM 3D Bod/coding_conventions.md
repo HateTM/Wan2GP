@@ -1,0 +1,6 @@
+- Inference loops wrap progress tracking with `PhaseProgress` (from `shared.utils.phase_progress`) plus a `tqdm` bar, reporting token/block-level advancement through callbacks.
+- User-tunable options are declared as dicts/lists in a module-level `settings.py` (e.g. `CUSTOM_SETTINGS`, `MODEL_MODES`, `SETTINGS`) and imported by both the handler/UI and the pipeline rather than duplicated.
+- Cancellation is threaded through a `cancellation_context(check_abort)` block and explicit `check_abort()` checkpoints so long generations can be interrupted from the UI.
+- Model discovery registers a static `family_handler` class exposing `query_supported_types`, `query_family_infos`, `query_model_def` and `get_lora_dir`, keeping registry glue out of the pipeline modules.
+- Runtime device management goes through `mmgp.runtime.execution_device(...)` / `runtime.ensure_loaded(...)` instead of direct `.to(device)` calls, and loaded modules set `_convertWeightsFloatTo = None` after activation.
+- Heavy assets are loaded lazily inside an `@torch.inference_mode()` method decorated with `@generation_progress`, and resources such as LLM engines or hooks are released via `contextmanager` / `ExitStack`.

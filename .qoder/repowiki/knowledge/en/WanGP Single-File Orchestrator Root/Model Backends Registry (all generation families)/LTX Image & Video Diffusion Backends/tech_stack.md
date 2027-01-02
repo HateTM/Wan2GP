@@ -1,0 +1,1 @@
+PyTorch + diffusers for sampling; YAML configs in `models/ltx_video/configs/` versus JSON configs in `models/ltx2/configs/`; both use per-family config-to-model mapping classes (`transformer_args.py`, `diffusers_config_mapping.py`).

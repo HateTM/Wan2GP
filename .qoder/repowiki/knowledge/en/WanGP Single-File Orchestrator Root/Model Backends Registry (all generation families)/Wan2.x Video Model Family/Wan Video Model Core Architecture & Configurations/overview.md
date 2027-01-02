@@ -1,0 +1,1 @@
+Defines the shared Wan transformer blocks, VAEs, T5 encoders, tokenizers, and per-variant JSON/Python configs that compose the Wan2.x text/image-to-video family of models.

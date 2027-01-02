@@ -1,0 +1,1 @@
+PyTorch tensors wrapped in immutable `StateDict`; safetensors I/O via `safetensors.safe_open`; state-dict caching with SHA-256 keys; runtime integration with `mmgp.offload` and `mmgp.quant_router` during `build()`. Float8 (e4m3fn/e5m2) LoRA fusion paths require CUDA.

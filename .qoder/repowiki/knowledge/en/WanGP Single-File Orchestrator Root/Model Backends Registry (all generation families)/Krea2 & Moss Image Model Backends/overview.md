@@ -1,0 +1,1 @@
+Implements two image-generation model backends—Krea2 (Qwen3-VL-based DiT) and Moss Image (MOSSFET+VAE DiT)—as family handlers integrated into the WanGP generation pipeline.

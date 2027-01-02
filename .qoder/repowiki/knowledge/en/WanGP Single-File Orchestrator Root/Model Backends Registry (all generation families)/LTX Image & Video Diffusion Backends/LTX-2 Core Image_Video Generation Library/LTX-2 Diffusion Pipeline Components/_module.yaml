@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core/components
+title: LTX-2 Diffusion Pipeline Components
+scope:
+    - models/ltx2/ltx_core/components/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/ltx_image_family/ltx2_pipelines
+      reason: LTX2 core components (schedulers/guidance/latent patchifiers) are re-used by the high-level ltx_pipelines module for video/audio generation workflows.
+kk_module_id: 1b087a7d-8db7-42fb-b343-60f2e1aa9178
+kk_cards:
+    architecture_design:
+        id: fe9cf36c-3553-4c07-aac1-f906f6f266a4
+        title: LTX-2 Diffusion Pipeline Components
+    coding_conventions:
+        id: 1da4900e-9908-4b52-865b-40aef15a7e96
+        title: LTX-2 Diffusion Pipeline Components
+    overview:
+        id: f8218b3a-aa87-4e05-83d9-63f6425558ca
+        title: LTX-2 Diffusion Pipeline Components
+    tech_stack:
+        id: 1275fc89-66ef-44c3-9b1e-8ef5bc4ee679
+        title: LTX-2 Diffusion Pipeline Components

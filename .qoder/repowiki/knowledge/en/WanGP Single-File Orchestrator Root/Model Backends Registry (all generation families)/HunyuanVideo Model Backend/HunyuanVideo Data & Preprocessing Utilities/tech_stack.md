@@ -1,0 +1,1 @@
+PyTorch + einops for tensor reshaping; librosa + Transformers CLIP wavelace encoder for audio feature extraction; torchvision.transforms and PIL for image processing; cv2/OpenCV for geometry/padding; imageio for video writing; pandas for CSV metadata ingestion.

@@ -1,0 +1,1 @@
+WanGP transcription/translation backend using Nemotron 3.5 audio LM for speaker-attributed, word-timed transcripts with optional sentence-by-sentence translation and SRT subtitle output.

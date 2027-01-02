@@ -1,0 +1,1 @@
+PyTorch with HuggingFace diffusers `ModelMixin`/`ConfigMixin`; Rotary Position Embedding via `rope_params`/`rope_apply`; Flash-compatible attention dispatched through `shared.attention.pay_attention` and kernels in `shared.kernels`; config-driven model construction via JSON/YAML.

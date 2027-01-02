@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/ming_and_z_image
+title: Z-Image Text-to-Image Backend
+scope:
+    - models/z_image/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c4477f6a-0d88-4bad-8c40-7a28280222f3
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 9dafac04-f573-4d44-a7f2-ab3f85c5354d
+        title: Z-Image Text-to-Image Backend
+    coding_conventions:
+        id: 0871f089-13f1-4b37-a123-7e1e861210bc
+        title: Z-Image Text-to-Image Backend
+    overview:
+        id: 84fe4380-3823-46d2-a27c-a46759b4cde9
+        title: Z-Image Text-to-Image Backend
+    tech_stack:
+        id: 1abc5f8c-fa36-4a40-ba6d-b2ecc7f4d996
+        title: Z-Image Text-to-Image Backend

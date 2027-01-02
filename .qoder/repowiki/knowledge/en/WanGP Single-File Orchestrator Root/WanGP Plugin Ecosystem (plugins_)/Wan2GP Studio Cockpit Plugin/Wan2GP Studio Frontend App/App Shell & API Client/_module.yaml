@@ -1,0 +1,31 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/app_shell_and_api_client
+title: App Shell & API Client
+scope:
+    - plugins/wan2gp_studio/frontend/src/app/
+    - plugins/wan2gp_studio/frontend/src/api/
+    - plugins/wan2gp_studio/frontend/src/main.tsx
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/queue_and_parameters
+      reason: Queue view depends on API client to poll jobs; shared components (modals, command palette) are reused across product panes.
+    - path: plugins/wan2gp_studio/frontend_app/product_features
+      reason: Frontend app shell bootstraps lazy-loaded feature views registered in product_features via hash-based router consuming shared api/ client layer.
+kk_module_id: 0aac48cf-f545-4829-b2db-2e739823a17d
+kk_cards:
+    architecture_design:
+        id: c328e69f-a976-4e8a-b7a9-f33fd40f8711
+        title: App Shell & API Client
+    coding_conventions:
+        id: 77f033e1-d5d5-4ace-b490-0364b76915e2
+        title: App Shell & API Client
+    overview:
+        id: a5f5af0d-36e6-4072-aa40-ccbf20c06bd7
+        title: App Shell & API Client
+    tech_stack:
+        id: 8541ca7e-f6d3-4442-9cf4-404d47066f1b
+        title: App Shell & API Client
+    unique_setup_and_commands:
+        id: a2838c67-ae73-4a20-a808-3e025547f5be
+        title: App Shell & API Client

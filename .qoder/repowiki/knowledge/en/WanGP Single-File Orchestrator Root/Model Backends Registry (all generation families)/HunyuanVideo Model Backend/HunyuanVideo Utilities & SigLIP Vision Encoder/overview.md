@@ -1,0 +1,1 @@
+Shared helper utilities and a SigLIP-based vision encoder wrapper used by the HunyuanVideo model for image preprocessing, tensor reshaping, file I/O, and visual feature encoding.

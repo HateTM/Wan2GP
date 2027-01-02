@@ -1,0 +1,1 @@
+Top-level `parse_args()` in `config.py` builds the full inference CLI (used by standalone `run*.py` scripts); inside WanGP the backend is reached programmatically via the `Inference.from_pretrained(...)` factory, which is the only supported load path for the model family handlers.

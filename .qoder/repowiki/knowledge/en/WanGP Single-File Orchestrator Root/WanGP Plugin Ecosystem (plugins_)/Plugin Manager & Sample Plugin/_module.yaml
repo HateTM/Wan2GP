@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/plugin_infrastructure
+title: Plugin Manager & Sample Plugin
+scope:
+    - plugins/plugin_manager/
+    - plugins/sample/
+source_files: []
+depends_on: []
+related_to:
+    - path: profiles_and_defaults
+      reason: App & Plugin Manager Gradio UI surfaces profile/install options defined by the bundled JSON default profiles and accelerator presets.
+kk_module_id: c111a028-9cd8-4a50-ba57-30b6eb2528f5
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: f5e079c5-c7de-4982-a9b2-2fba1855ce59
+        title: Plugin Manager & Sample Plugin
+    coding_conventions:
+        id: b06b0060-6630-41d1-a782-02ac67a6d397
+        title: Plugin Manager & Sample Plugin
+    overview:
+        id: 4bf47bf9-b870-4b1e-bd4b-657734d2d961
+        title: Plugin Manager & Sample Plugin
+    tech_stack:
+        id: 057cab00-7734-4544-9554-8f692c84301a
+        title: Plugin Manager & Sample Plugin

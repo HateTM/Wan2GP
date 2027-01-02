@@ -1,0 +1,5 @@
+- Each sub-package exposes a `family_handler` class with static methods `query_supported_types`, `query_model_def`, `query_family_maps`, `get_lora_dir`, `update_default_settings`, and `validate_generative_settings` so the parent loader can introspect it without importing the heavy pipeline.
+- Heavy downstream code (pipelines, transformers, vae, text encoder) is imported lazily inside `load_model`, `query_model_def`, or prompt helper methods to keep handler import cheap.
+- Remote asset discovery is done via `shared.utils.hf.build_hf_url` with explicit `repoId`, `sourceFolderList`, and `fileList` specs rather than relative paths.
+- Generation loops call `shared.utils.phase_progress.check_abort` / `generation_progress` wrappers so the UI can abort long runs mid-step.
+- UI configuration is expressed declaratively through dict-returning handlers (`query_model_def` returns image_outputs/device_explicit/cuda_graphs/profiles_dir etc.) instead of imperative setup.

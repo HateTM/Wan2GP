@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/vidu_voices_model/avatar_pipeline
+title: Vidu S3 Avatar Mini Inference Pipeline
+scope:
+    - models/vidu_s3/avatar_model.py
+    - models/vidu_s3/avatar_options.py
+    - models/vidu_s3/avatar_refiner.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 2bad0f0b-8e1b-42c1-89f0-2ba85f89cb28
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 23fa2077-57d9-4907-8379-67d3fbdc23b2
+        title: Vidu S3 Avatar Mini Inference Pipeline
+    coding_conventions:
+        id: 6a9aaa3d-400a-43e4-b575-1a7354c8c3d7
+        title: Vidu S3 Avatar Mini Inference Pipeline
+    overview:
+        id: e1142dee-ec72-4b78-bb9e-dac7142400f8
+        title: Vidu S3 Avatar Mini Inference Pipeline
+    tech_stack:
+        id: 4e6bcb55-ed31-461b-8579-427da75956dd
+        title: Vidu S3 Avatar Mini Inference Pipeline
+    unique_setup_and_commands:
+        id: dfdc08d6-f747-4768-accc-7d3cbc5840f4
+        title: Vidu S3 Avatar Mini Inference Pipeline

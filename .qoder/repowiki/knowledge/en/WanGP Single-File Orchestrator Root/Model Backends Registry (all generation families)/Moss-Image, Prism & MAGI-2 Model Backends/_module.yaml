@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/moss_and_other_image
+title: Moss-Image, Prism & MAGI-2 Model Backends
+scope:
+    - models/moss_image/
+    - models/prism/
+    - models/magi2/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: db1e7f47-5d3a-4795-893e-1c1eb3b208f8
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 245fe5c6-d0a8-4e85-827e-520bd15b43f2
+        title: Moss-Image, Prism & MAGI-2 Model Backends
+    coding_conventions:
+        id: ea7b2ae8-2898-4eb1-aeb2-a3cd4e76013b
+        title: Moss-Image, Prism & MAGI-2 Model Backends
+    overview:
+        id: 4d607df4-668c-4557-bd9e-9c32bc5782f4
+        title: Moss-Image, Prism & MAGI-2 Model Backends
+    tech_stack:
+        id: 732c484d-a006-4f91-b851-0b19a536cc20
+        title: Moss-Image, Prism & MAGI-2 Model Backends
+    unique_setup_and_commands:
+        id: 920c5226-96f9-48d1-8e8d-c345d64267da
+        title: Moss-Image, Prism & MAGI-2 Model Backends

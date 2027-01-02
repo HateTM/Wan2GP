@@ -1,0 +1,1 @@
+`npm run build` delegates to `tauri build --no-bundle`; `npm run build:installer` builds the NSIS Windows installer; `npm run build:appimage` targets Linux AppImage. `build_portable.py` at the module root produces a portable bundle. Runtime WebView2 is downloaded at install time per `tauri.conf.json` `webviewInstallMode.downloadBootstrapper`.

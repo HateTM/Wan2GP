@@ -1,0 +1,1 @@
+Model assets are downloaded automatically by the handler from `DeepBeepMeep/TTS`; quantized variants can be saved via the handler's `save_quantized` flag using the module-local `config.json` / `mf_config.json` as the mapping file.

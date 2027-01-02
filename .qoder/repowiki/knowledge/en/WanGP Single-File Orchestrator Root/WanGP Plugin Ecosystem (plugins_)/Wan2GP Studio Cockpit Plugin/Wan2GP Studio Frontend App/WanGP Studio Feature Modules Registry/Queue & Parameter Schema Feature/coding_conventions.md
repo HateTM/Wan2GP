@@ -1,0 +1,6 @@
+- Immutable store helpers return the original settings reference when the value has not changed (checked via `Object.is` or `valuesEqual`), guaranteeing shallow equality and stable render references.
+- Per-job identity and update functions are guarded against duplicate subscriptions: `start` returns early if `active.has(jobId)`, and `patchJob` compares all tracked fields before calling `upsertJob`.
+- UI control rendering is derived, not hardcoded: `effectiveControl(descriptor)` computes `toggle`/`select`/`slider`/`stepper`/`number`/`text` from descriptor type, choices, min/max, and then the component branches on that computed value.
+- Terminal state handling uses a single `TERMINAL_STATUSES` set (`completed`, `failed`, `cancelled`) and a `flag = { done: false }` guard so a job emits exactly one success/error/info toast even when multiple events arrive.
+- Media keys are excluded from the parameter domain via the explicit `ATTACHMENT_KEY_SET` / `NON_PARAMETER_KEYS` lookup tables rather than inline checks.
+- Validation errors flow through a `CoerceResult { ok, value, error }` shape returned by `coerce`, instead of throwing — callers branch on `.ok` and render `result.error` into a local `error` state.

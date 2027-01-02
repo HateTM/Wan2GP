@@ -1,0 +1,33 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/core_modules
+title: Wan Video Model Core Architecture & Configurations
+scope:
+    - models/wan/modules/
+    - models/wan/configs/
+    - models/wan/alpha/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/vista4d_family
+      reason: Vista4D extension adds camera/Plucker-ray embedding and depth preprocessing that augments the base Wan video diffusion backbone for 3D pose control.
+    - path: model_backends/wan_video_family/lynx_family
+      reason: Lynx IP-adapter resampler in Wan Video family provides cross-attention conditioning that complements the core transformer backbone for image-driven generation.
+    - path: model_backends/wan_video_family/multitalk_family
+      reason: Multitalk family's Wav2Vec2 audio encoder produces features fused into the DiT UNet-style backbone for multi-talk video synthesis.
+kk_module_id: 66f732ab-b07f-4f01-9e3c-a5353f9a0c99
+kk_cards:
+    architecture_design:
+        id: af249716-d390-431d-b34b-6af7768a87f6
+        title: Wan Video Model Core Architecture & Configurations
+    coding_conventions:
+        id: e173cea8-f598-405b-8880-2f268d3776c3
+        title: Wan Video Model Core Architecture & Configurations
+    overview:
+        id: fb6ace56-4634-4c9a-af24-c7063ccb2ebc
+        title: Wan Video Model Core Architecture & Configurations
+    tech_stack:
+        id: 6fdc9374-2340-4f62-9ad6-f686d6de303e
+        title: Wan Video Model Core Architecture & Configurations
+    unique_setup_and_commands:
+        id: ed0d12f9-38f9-4e91-bc3a-fbf5df3ff959
+        title: Wan Video Model Core Architecture & Configurations

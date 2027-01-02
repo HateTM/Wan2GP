@@ -1,0 +1,1 @@
+Hugging Face-compatible PyTorch implementation of the Qwen3-TTS text-to-speech model, including the talker code predictor transformer, speaker encoder, tokenizer v2, and processor components.

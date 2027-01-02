@@ -1,0 +1,4 @@
+- Tensor shape reshaping between b,c,t,h,w and flattened batch forms is done centrally via einops `rearrange` with explicit `b c t h w -> (b t) c h w` / `b (n c) t -> (b n) t c` style signatures.
+- Layer parameters are created through factory kwargs dicts (`factory_kwargs = {"dtype": dtype, "device": device}`) and passed into `nn.LayerNorm`/other submodules rather than repeated keyword arguments.
+- The module distinguishes two execution modes by passing handoff lists (`x_handoff`, `attention_handoff`) and clearing them after use, enabling memory reuse of large tensors across blocks.
+- Reference branch computation is cached either as raw hidden states or as INT8 `attention_kit.KVPrefix` objects, with `store_kv`/`load_cached` acting as the single serialization boundary.

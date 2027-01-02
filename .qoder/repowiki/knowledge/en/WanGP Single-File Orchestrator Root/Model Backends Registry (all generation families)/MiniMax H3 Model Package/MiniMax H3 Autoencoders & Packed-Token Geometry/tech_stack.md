@@ -1,0 +1,1 @@
+PyTorch + diffusers `ModelMixin`/`ConfigMixin`/`AttentionMixin` for checkpoint wiring; mmgp `cuda_graphs` and `transfer` for managed CUDA graph execution; `shared.kernels.ops` / `vae_ops` fused kernels for linear projections, conv3d, RMS norm and rope plan; numpy for grid/tile math in packing.

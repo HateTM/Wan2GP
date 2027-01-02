@@ -1,0 +1,1 @@
+@xyflow/react for the workflow canvas, Zustand for per-feature stores, and the shared `@/queue` job runner plus `@/features/media` gallery are consumed across generate/workflow/scene-studio.

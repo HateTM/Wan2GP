@@ -1,0 +1,5 @@
+- Each plugin ships a `plugin.py` entry file that instantiates Gradio blocks/pages and returns them to the host, and pairs it with a `plugin_info.json` declaring id/name/version/type.
+- Gradio tabs are registered against the shared session/scopes objects rather than holding per-instance state, so plugin state lives in the global configuration store or the `__init__.py` module-level scope.
+- Web assets for standalone SPAs live under `<plugin>/web/` or `<plugin>/frontend/` and are served by the plugin's own FastAPI router mounted under `/api/<plugin-slug>/`.
+- Tests live alongside source under a `tests/` folder using pytest, mirroring the package layout of larger plugins (`finetune_manager`, `wan2gp_studio`).
+- Plugin configuration files are kept next to the plugin as `config.json` / `config.example.json` and loaded on first access, never edited directly by code.

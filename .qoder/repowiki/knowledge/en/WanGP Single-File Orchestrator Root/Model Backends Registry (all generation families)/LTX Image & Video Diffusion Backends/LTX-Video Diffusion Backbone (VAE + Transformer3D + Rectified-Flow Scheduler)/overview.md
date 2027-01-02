@@ -1,0 +1,1 @@
+Implements LTX-Video's core diffusion backbone: a 2D/3D causal video autoencoder, a Transformer3D attention-block stack, and a rectified-flow sampling scheduler with resolution-dependent timestep shifting.

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_pipelines
+title: LTX-2 High-Level Video Generation Pipelines
+scope:
+    - models/ltx2/ltx_pipelines/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/ltx_image_family/ltx2_core/loader
+      reason: LTX2 core loader resolves safetensors state dicts into models on meta/CUDA devices consumed by both diffusion components and high-level pipelines.
+kk_module_id: ebefe7d3-1c2c-4784-9bf0-f15193e8a284
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 101f1641-14bb-46aa-a0a5-ec0b3c8a7d74
+        title: LTX-2 High-Level Video Generation Pipelines
+    coding_conventions:
+        id: 05ffb25a-636c-4cc1-9015-4cf118975c51
+        title: LTX-2 High-Level Video Generation Pipelines
+    overview:
+        id: 2b446164-e147-41da-8c0d-22158494af4d
+        title: LTX-2 High-Level Video Generation Pipelines
+    tech_stack:
+        id: cd365932-bb9a-4bfe-8de9-2d6abb3b4248
+        title: LTX-2 High-Level Video Generation Pipelines

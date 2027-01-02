@@ -1,0 +1,1 @@
+Package is invoked as `python -m installation <subcommand>` (e.g., `--destination`, `--profile`, `--plan`), where subcommand contracts are defined in `cli.parser()`. Scripts/ wrappers expose `install.sh|bat`, `manage.sh|bat`, `run.sh|bat`, `update.sh|bat`; `setup_config.json` at the selected root governs profiles/components consumed by `build_plan`.

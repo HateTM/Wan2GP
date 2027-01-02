@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx_video_model
+title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+scope:
+    - models/ltx_video/models/
+    - models/ltx_video/schedulers/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/hunyuan_video_model
+      reason: LTX-Video and HunyuanVideo both wrap causal video autoencoders + transformer backbones with custom schedulers behind WanGP's diffusers pipelines.
+kk_module_id: 314f4ea2-a889-410a-88a0-800f05fed087
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: d6b25e6a-9d44-4d2d-b853-5099793e4bed
+        title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+    coding_conventions:
+        id: eee60d9c-9781-45ef-b118-383dfb071835
+        title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+    overview:
+        id: 0d854fa4-3f24-484a-899a-c1aec98b9bba
+        title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+    tech_stack:
+        id: 30ea0972-bd2f-4aba-a679-10b9fda9ced5
+        title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)

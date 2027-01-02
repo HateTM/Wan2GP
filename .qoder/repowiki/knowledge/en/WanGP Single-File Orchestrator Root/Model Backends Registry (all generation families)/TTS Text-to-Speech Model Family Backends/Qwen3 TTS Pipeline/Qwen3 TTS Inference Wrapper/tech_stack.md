@@ -1,0 +1,1 @@
+PyTorch + Transformers (`AutoConfig`/`AutoModel`/`AutoProcessor`), librosa and soundfile for audio decode, mmgp.offload for local safetensors/.sft weight loading via `init_empty_weights`, and accelerate for empty-weights model construction.

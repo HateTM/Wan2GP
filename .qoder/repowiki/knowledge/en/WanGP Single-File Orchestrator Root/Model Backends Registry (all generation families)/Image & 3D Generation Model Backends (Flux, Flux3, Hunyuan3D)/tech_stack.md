@@ -1,0 +1,1 @@
+PyTorch + Transformers for diffusion models; mmgp/offload for memory management; accelerate init_empty_weights for loading; OpenCV/PIL for image I/O; optional Triton kernels; Gradio for UI hooks; HF `AutoTokenizer` for tokenization. Models pull weights from HuggingFace repos (DeepBeepMeep/Flux3, DeepBeepMeep/Fibo2, DeepBeepMeep/3D).

@@ -1,0 +1,1 @@
+Vite + React + TypeScript; hash-based routing without an external router library; REST + Server-Sent Events (SSE) for server communication.

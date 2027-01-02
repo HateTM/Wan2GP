@@ -1,0 +1,1 @@
+PyTorch + `mmgp` (CUDA graphs, allocator, offload, transfer) with shared attention kernel routing through `shared.attention` and custom kernels in `shared.kernels.ops`; diffusion solvers are selected at runtime across HyperFlow, DWD, Pika PIKA_SOLVER, DMAD/LCM, AnyFlow2, and pDMD profiles.

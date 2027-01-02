@@ -1,0 +1,6 @@
+- Configuration classes subclass HuggingFace `PretrainedConfig`, expose a `model_type` string, and declare all hyperparameters as positional/default args in `__init__` before calling `super().__init__(**kwargs)`.
+- Model wiring uses composition over inheritance: `KugelAudioForConditionalGenerationInference` owns a `self.model` (the `KugelAudioModel`), plus separate `lm_head`, and exposes internal components via `@property` accessors rather than direct attribute access.
+- CUDA graph acceleration is gated through a dedicated `KugelAudioCudaGraphHooks` wrapper with an explicit `set_cuda_graphs(enabled)` toggle and paired `prepare_decode_cuda_graph` / `release_decode_cuda_graph` calls on the model.
+- Weight loading follows a two-phase pattern: build the empty model under `accelerate.init_empty_weights()`, then stream tensors through `mmgp.offload.load_model_data(..., writable_tensors=False)`.
+- Optional external dependencies (processor vs standalone tokenizer/audio-processor) are resolved via try/except fallback chains inside loader methods.
+- Debug/logging paths branch on a module-level env flag (`KUGELAUDIO_DEBUG`) and use `transformers.utils.logging.get_logger(__name__)` for structured model logs.

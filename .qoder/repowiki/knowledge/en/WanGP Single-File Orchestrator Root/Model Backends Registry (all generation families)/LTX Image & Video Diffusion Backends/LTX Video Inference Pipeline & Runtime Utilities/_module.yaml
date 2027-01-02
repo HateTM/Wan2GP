@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx_video_pipeline_runtime
+title: LTX Video Inference Pipeline & Runtime Utilities
+scope:
+    - models/ltx_video/pipelines/
+    - models/ltx_video/utils/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b09ee26b-c944-4b08-9961-78389054b5f1
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: e6acb77f-f55e-49f6-8436-2fee6e6c5e48
+        title: LTX Video Inference Pipeline & Runtime Utilities
+    coding_conventions:
+        id: 26bbd303-2974-4cda-a3f8-255165646696
+        title: LTX Video Inference Pipeline & Runtime Utilities
+    overview:
+        id: 693c0475-a893-496d-b10c-268d2f180789
+        title: LTX Video Inference Pipeline & Runtime Utilities
+    tech_stack:
+        id: ca6bf814-6cea-421f-a499-b9b9ba565291
+        title: LTX Video Inference Pipeline & Runtime Utilities

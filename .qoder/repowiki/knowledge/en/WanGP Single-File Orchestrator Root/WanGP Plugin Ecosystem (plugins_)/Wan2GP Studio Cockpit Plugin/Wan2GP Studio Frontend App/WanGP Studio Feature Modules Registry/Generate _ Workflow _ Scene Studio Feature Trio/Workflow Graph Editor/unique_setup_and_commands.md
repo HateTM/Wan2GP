@@ -1,0 +1,1 @@
+Unit tests ship alongside implementation under `.test.ts` suffixes and cover subgraph ops (`subgraph.test.ts`), post-process params (`postprocessParams.test.ts`), workflow utilities (`workflow.test.ts`), template list (`workflowTemplates.test.ts`), run-streaming (`useRunStream.test.ts`), and the reactive cache (`workflowCache.test.ts`).

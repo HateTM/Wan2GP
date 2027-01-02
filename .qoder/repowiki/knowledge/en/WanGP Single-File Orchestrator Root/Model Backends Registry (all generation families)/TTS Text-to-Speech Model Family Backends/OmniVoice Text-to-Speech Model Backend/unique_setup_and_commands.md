@@ -1,0 +1,1 @@
+Asset resolution expects a downloaded model root (default `shared.utils.files_locator.get_download_location()`) containing `config.json`, `audio_tokenizer_bf16.safetensors`, and an `audio_tokenizer/` subdir; no explicit build step — the package is pure Python loaded lazily on first access to `OmniVoice`.

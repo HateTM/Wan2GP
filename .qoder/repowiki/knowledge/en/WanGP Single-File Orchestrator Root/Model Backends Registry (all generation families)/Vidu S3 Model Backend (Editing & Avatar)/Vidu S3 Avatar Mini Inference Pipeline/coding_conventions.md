@@ -1,0 +1,6 @@
+- Heavy-weight sub-towers are constructed under `init_empty_weights()` and populated later via `offload.load_model_data(..., default_dtype=torch.bfloat16)`, keeping placeholder construction off GPU.
+- Per-checkpoint architecture validation is performed by `_tower_config` reading `meta = quant_router.load_metadata_state_dict(...)` and raising `ValueError` on invalid width/audio-layer/denoise-schedule values rather than silently proceeding.
+- CUDA timing is collected through a `torch.cuda.Event` sequence attached to a `_ChunkTiming` report dict, with `mark(stage)` recording named events and `finish()` materialising per-stage durations once all events have completed.
+- Interruption is propagated as a callable attribute (`self._interrupt_check = interrupt_checker(self)`) on each model module, checked at block boundaries inside refiner loops instead of being polled centrally.
+- MMGP-specific behaviour is signalled on modules via attributes such as `_offload_hooks`, `_lock_dtype`, `cuda_graph_replay_outputs` and `cuda_graph_replay_key`, allowing the framework to orchestrate weight swapping and graph replay without custom subclasses.
+- Module docstrings state the adaptation provenance (original Shengshu Vidu S3 source + DeepBeepMeep modifications + license file reference) at the top of every adapted file.

@@ -1,0 +1,1 @@
+PyTorch with `mmgp` runtime (`cuda_graphs.scope`, `runtime.execution_device`, `offload.load_model_data`, `qtypes.routed_rows.configure_experts`); Triton-backed zonos3 decode kernels selected via `dispatch.choose`; safetensors for weight storage.

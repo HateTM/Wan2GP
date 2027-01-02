@@ -1,0 +1,1 @@
+PyTorch + HuggingFace Transformers (`Gemma3ForConditionalGeneration`, `Gemma3Processor`, `AutoImageProcessor`); `einops` for tensor reshaping; `mmgp` (`offload`, `runtime`) for device management; optional GGUF support via `shared.utils.gguf_mapping`.

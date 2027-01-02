@@ -1,0 +1,1 @@
+A WanGP app plugin providing a live video-call interface with an animated avatar (Vidu S3 Avatar) whose brain and voice are Deepy Prime and ZONOS3 Mini.

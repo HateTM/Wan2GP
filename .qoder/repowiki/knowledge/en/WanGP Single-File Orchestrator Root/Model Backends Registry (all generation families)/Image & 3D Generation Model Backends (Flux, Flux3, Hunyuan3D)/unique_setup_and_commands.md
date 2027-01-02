@@ -1,0 +1,1 @@
+Model weights are declared per family through `query_model_files` / `REPO` + `SHAPE_FILES` / `PAINT_FILES` constants pointing at specific HuggingFace repositories; tokenizer/config files must be present in the source folders listed in those specs. Text encoder weights are selected at runtime by base model type (Qwen3 vs Mistral vs T5) and quantization flag.

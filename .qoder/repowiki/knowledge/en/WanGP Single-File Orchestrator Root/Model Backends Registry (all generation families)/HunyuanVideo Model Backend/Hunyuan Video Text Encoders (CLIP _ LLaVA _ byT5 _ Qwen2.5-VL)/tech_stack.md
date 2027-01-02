@@ -1,0 +1,1 @@
+PyTorch + HuggingFace Transformers (CLIP, T5, AutoTokenizer/Model, LLaVA, Qwen2.5-VL) with mmgp offloading (`offload.fast_load_transformers_model`, `runtime.lookup_on_cpu`, `unused`) and optional `webcolors`/`webcolors` CSS3 name mapping for glyph styling.

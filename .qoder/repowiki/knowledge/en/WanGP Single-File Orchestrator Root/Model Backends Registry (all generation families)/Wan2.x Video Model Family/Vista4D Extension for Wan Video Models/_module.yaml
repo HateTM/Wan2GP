@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/vista4d_family
+title: Vista4D Extension for Wan Video Models
+scope:
+    - models/wan/vista4d/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 79516058-a47e-4624-a915-a867be80bb16
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: fb962a2b-f001-49cf-9b40-4105792c7273
+        title: Vista4D Extension for Wan Video Models
+    coding_conventions:
+        id: 16f830af-7d99-4d97-b8a7-eaa5cfdd43f2
+        title: Vista4D Extension for Wan Video Models
+    overview:
+        id: 06020746-dd72-4e42-9442-a6026ed10697
+        title: Vista4D Extension for Wan Video Models
+    tech_stack:
+        id: 36fb3816-1165-4cea-b59b-fd726338712f
+        title: Vista4D Extension for Wan Video Models

@@ -1,0 +1,19 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core
+title: LTX-2 Core Image/Video Generation Library
+scope:
+    - models/ltx2/ltx_core/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a160215b-352b-4614-8b61-cbd984b8a677
+kk_cards:
+    architecture_design:
+        id: a59d0c70-91ee-4d8c-a712-9f9d342e8ada
+        title: LTX-2 Core Image/Video Generation Library
+    coding_conventions:
+        id: 83461371-406e-4387-a6c7-cfa2e0d968d9
+        title: LTX-2 Core Image/Video Generation Library
+    overview:
+        id: 38a4fd9a-a3fe-4d57-a2e3-83d0a5c8555c
+        title: LTX-2 Core Image/Video Generation Library

@@ -1,0 +1,1 @@
+PyTorch with Triton fused kernels (`mmgp.expert_compute.SwiGLUExperts`); safetensors checkpoints loaded lazily onto meta devices and paged by `mmgp.offload`; tokenization via HuggingFace `tokenizers.Tokenizer`; audio I/O via `soundfile` / `torchaudio.functional`; Whisper-based transcription of voice-reference prompts.

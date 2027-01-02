@@ -1,0 +1,5 @@
+- Each Gradio tab is built inside a dedicated module and exposed through a single function taking `(gr, *, visible, lock_config)` returning the `gr.Tab` (and sometimes an extra control like the enable checkbox).
+- UI handlers return large Gradio component-update dicts mapping multiple outputs at once, keeping listing, selected item, editor text, action buttons, status message, and hidden draft state synchronized in one update.
+- File-backed edits use a two-phase save path: read the current bytes into a JSON draft carrying `{name, revision}` (SHA-256 of content), write a `.tmp` sibling, then `os.replace` it into place so concurrent changes are rejected rather than clobbered.
+- Dangerous mutations (Delete Note, Delete Skill, New Skill) are gated behind inline JS confirm dialogs defined in `*_JS` strings and passed via `delete.click(..., js=DELETE_NOTE_JS)` rather than server-only prompts.
+- Locked-config surfaces (`lock_config=True`) short-circuit all mutating handlers by returning `{status: gr.skip()}`, preserving editability elsewhere while preventing changes.

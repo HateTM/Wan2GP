@@ -1,0 +1,3 @@
+- Each feature exposes a single view component exported from a `*View.tsx` file and lazy-loaded from `App.tsx` via dynamic `import()`.
+- Per-feature reactive state lives in a `*Store.ts`/`useWorkflowRuns.ts` module scoped to the feature folder and is not imported between features.
+- Job submission is funneled through the shared `@/queue` pipeline and outputs land in the shared media gallery rather than being stored locally.

@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/zonos3
+title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+scope:
+    - models/TTS/zonos3/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/tts_text_to_speech/ace_step_family
+      reason: ACE-Step family and ZONOS3 Mini both deliver LM-based audio synthesis; ACE-Step handles text-to-music while ZONOS3 focuses on TTS voice output.
+    - path: model_backends/tts_text_to_speech/fish_audio
+      reason: ZONOS3 and Fish Audio Drama-3 share LM + RVQ codec TTS patterns for single-GPU speech synthesis with different codecs.
+kk_module_id: 63e1be21-6245-4085-a9ff-a9036cd34979
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: d10d408f-7999-4ac9-abc5-53417cadee19
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+    coding_conventions:
+        id: 45622df1-7168-4d29-aaec-65d2f57e3a57
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+    overview:
+        id: 614bda0c-89fa-47c1-8aa3-19e06566b0a7
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+    tech_stack:
+        id: f3a45314-1f96-4aad-a03b-08a2c7d8a7e1
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+    unique_setup_and_commands:
+        id: cc57b240-e5c7-4d6e-abe6-a276c5f274c5
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)

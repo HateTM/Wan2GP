@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/omnivoice
+title: OmniVoice Text-to-Speech Model Backend
+scope:
+    - models/TTS/omnivoice/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/tts_text_to_speech/kugelaudio
+      reason: OmniVoice and KugelAudio both combine Qwen-family language models with acoustic tokenizers to produce multilingual TTS outputs.
+kk_module_id: 1d099b3e-e68b-4713-83d1-207ddde0d81e
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 993a8ccd-7f9c-48da-ab8a-024a128e005a
+        title: OmniVoice Text-to-Speech Model Backend
+    coding_conventions:
+        id: 1d84058f-d303-4ea0-926d-2a0fc40c46a7
+        title: OmniVoice Text-to-Speech Model Backend
+    overview:
+        id: ce8e1ff2-a9ba-4279-81cb-08cc1317a41e
+        title: OmniVoice Text-to-Speech Model Backend
+    tech_stack:
+        id: e92fdd8d-403d-4026-8811-20c2e43504c6
+        title: OmniVoice Text-to-Speech Model Backend
+    unique_setup_and_commands:
+        id: caf3b5fe-376e-431e-b015-7489ce6c4a20
+        title: OmniVoice Text-to-Speech Model Backend

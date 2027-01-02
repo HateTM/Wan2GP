@@ -1,0 +1,4 @@
+- Each variant exposes a handler class named `family_handler` implementing `query_model_family`, `query_supported_types`, `query_model_def`, plus optional cache-map/info hooks, so the parent loader can discover it uniformly.
+- Variant default inputs are produced by `merge_help(extra_defaults, FAMILY_HELP)` rather than ad-hoc dict merges, keeping help-text and default values in one place.
+- Model definitions live as paired `<variant>.json` plus optional Python `<variant>.py` files under `configs/`, both consumed by the shared `modules/` DiT/VAE/T5 pipeline.
+- Heavy third-party imports (diffusers, transformers) are deferred via `shared.startup_imports.lazy_exports` so importing the package does not instantiate models eagerly.

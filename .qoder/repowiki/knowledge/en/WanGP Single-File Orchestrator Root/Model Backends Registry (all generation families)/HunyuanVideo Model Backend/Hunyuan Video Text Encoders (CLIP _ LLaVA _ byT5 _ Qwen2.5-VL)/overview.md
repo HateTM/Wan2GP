@@ -1,0 +1,1 @@
+Text encoders for Hunyuan Video that provide CLIP, LLM/LLaVA, and byT5 backends plus a Qwen2.5-VL encoder for the 1.5 generation, with prompt templating and image-text tokenization.

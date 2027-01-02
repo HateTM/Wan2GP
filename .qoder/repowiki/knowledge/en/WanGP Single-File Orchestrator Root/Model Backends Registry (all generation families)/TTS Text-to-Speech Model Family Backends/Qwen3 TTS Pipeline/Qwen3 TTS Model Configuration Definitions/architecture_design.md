@@ -1,0 +1,6 @@
+This leaf module holds four plain JSON configuration manifests consumed by the Qwen3TTS pipeline at model/load time:
+- `qwen3_tts_base.json` is the canonical base spec: it declares the `Qwen3TTSForConditionalGeneration` architecture entry point, special token IDs (`im_start`, `im_end`, `tts_bos/eos/pad`), tokenizer type (`qwen3_tts_tokenizer_12hz`), model size/type tags, a nested `speaker_encoder_config` (enc_dim=2048, sample_rate=24000), a deeply nested `talker_config` embedding a full `qwen3_tts_talker_code_predictor` HuggingFace-style spec, and codec/region token maps (language_id, codec_* ids).
+- `qwen3_tts_voicedesign.json` overrides base voice-design related fields.
+- `qwen3_tts_customvoice.json` provides custom-speaker variant fields.
+- `qwen3_tts_generation_config.json` contains generation/runtime hyperparameters used during synthesis.
+The configs are structured as hierarchical data blobs passed into `AutoConfig.from_pretrained` / `AutoModel.from_pretrained`, with nesting mirroring the Python class constructor signatures of `Qwen3TTS` → `Talker` → `CodePredictor`.

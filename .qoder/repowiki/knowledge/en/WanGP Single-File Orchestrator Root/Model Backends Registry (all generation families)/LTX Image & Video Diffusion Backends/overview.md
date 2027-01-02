@@ -1,0 +1,1 @@
+Pairs two LTX diffusion backends — LTX-2 (19B/22B) and LTX-Video — each exposing a model core, high-level pipeline, and WanGP integration so both families share the same load/run contract.

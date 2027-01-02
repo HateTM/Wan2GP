@@ -1,0 +1,1 @@
+Implements the WorldMirror 2.0 (multi-view image/video to Gaussian splats or point cloud) and FLiTo (single-image LiTo / native PBR / material transfer) 3D reconstruction model backends.

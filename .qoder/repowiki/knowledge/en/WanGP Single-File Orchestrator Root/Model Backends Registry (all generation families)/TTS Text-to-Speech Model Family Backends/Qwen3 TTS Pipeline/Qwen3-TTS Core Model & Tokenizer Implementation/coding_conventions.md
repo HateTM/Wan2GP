@@ -1,0 +1,5 @@
+- Each `*.py` file opens with the Apache-2.0 license header plus a DeepBeepMeep/WanGP modification line.
+- Public API is surfaced exclusively through per-package `__init__.py` re-exports declaring an `__all__` list rather than allowing direct submodule imports.
+- Configuration objects subclass `PretrainedConfig` and define a `model_type` string that matches the corresponding `PreTrainedModel.name_or_path` registry key.
+- Tensor and sequence parallelism plans are declared on configs via `base_model_tp_plan` / `base_model_pp_plan` dictionaries using glob-style layer name keys (e.g. `layers.*.self_attn.q_proj`).
+- Logging goes through `transformers.utils.logging.get_logger(__name__)` instead of the stdlib logger.

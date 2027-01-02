@@ -1,0 +1,1 @@
+PyTorch with MPS fallback via `shared.mps.mps_device_or`; model weights are pulled from HuggingFace / OSS repos described by declarative download specs; CUDA graphs and Flash Attention flags are propagated into pipelines through `lm_features.graphs` / `lm_features.flash`.

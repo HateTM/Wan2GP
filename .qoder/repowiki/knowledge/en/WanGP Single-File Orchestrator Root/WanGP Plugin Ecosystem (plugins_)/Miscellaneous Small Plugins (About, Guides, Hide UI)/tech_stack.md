@@ -1,0 +1,1 @@
+Gradio components + custom inline JS injected via `add_custom_js` / `add_custom_js_block`; config persistence either in JSON files next to the plugin module (`config.json`) or via the app-wide `update_config` store.

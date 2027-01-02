@@ -1,0 +1,1 @@
+torch + diffusers (`UNetModel`, `PNDMScheduler` subclass) for diffusion; transformers for CLIP/LLaVA-byT5 and Qwen2.5-VL backends; librosa + whisper-feature-extractor for audio; torchvision/cv2/PIL for image prep; einops for tensor reshaping throughout modules/diffusion.

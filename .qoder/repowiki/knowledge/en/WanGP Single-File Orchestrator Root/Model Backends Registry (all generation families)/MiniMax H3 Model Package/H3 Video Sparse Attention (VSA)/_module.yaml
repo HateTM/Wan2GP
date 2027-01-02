@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/minimax_h3/vsa
+title: H3 Video Sparse Attention (VSA)
+scope:
+    - models/minimax_h3/vsa/
+source_files: []
+depends_on: []
+related_to: []
+similar_to:
+    - path: model_backends/minimax_h3/veda
+      reason: Veda (block-int8) and VSA (top-k pooled-tiles) are parallel sparse-attention backends both pluggable into MiniMax H3's transformer for single-GPU inference.
+kk_module_id: 29489d4c-60bd-4f87-8f93-38dc8da0f696
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: e77e9c38-8d67-4246-b7e3-b7878c993e2b
+        title: H3 Video Sparse Attention (VSA)
+    coding_conventions:
+        id: 9da5ba86-a0ff-4db4-9e9f-7dea6ce85851
+        title: H3 Video Sparse Attention (VSA)
+    overview:
+        id: 8e803b86-8a30-4435-b7ce-432fdb32c1b1
+        title: H3 Video Sparse Attention (VSA)
+    tech_stack:
+        id: 3a7060ff-1d46-400b-86b9-b01662bbf9da
+        title: H3 Video Sparse Attention (VSA)
+    unique_setup_and_commands:
+        id: 7c5c5c59-6f1d-47ca-8f2e-df53f965bbb2
+        title: H3 Video Sparse Attention (VSA)

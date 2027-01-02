@@ -1,0 +1,1 @@
+PyTorch tensors with `torch.float32` conversions for stability; `einops` reshaping in patchifiers; `scipy.stats.beta.ppf` and `numpy` precomputation in `BetaScheduler`; `functools.lru_cache` for memoized schedule tables; Python `typing.Protocol` for duck-typed abstractions.

@@ -1,0 +1,3 @@
+- Modules preserve upstream license headers from diffusers / IP-Adapter / open_flamingo and add a Bytedance modification notice at the top.
+- Cross-attention extensions are added to existing blocks by attaching new `Linear` submodules (`to_k_ip`, `to_v_ip`) directly onto `block.cross_attn` instead of replacing the block.
+- Feature toggles switch between a full implementation path (extra registers/ref lines) and a lightweight RMSNorm-only path, consistently guarded by a single boolean flag.

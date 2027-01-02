@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/fibo2_and_magihuman
+title: Fibo2 & MAGI Human Image/Video Backends
+scope:
+    - models/fibo2/
+    - models/magi_human/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ae2e6354-e68a-4867-acb4-b9ed70d76950
+kk_ordinal: 19
+kk_cards:
+    architecture_design:
+        id: 5412eef1-24a2-4de6-8981-7cc7ec721fe1
+        title: Fibo2 & MAGI Human Image/Video Backends
+    coding_conventions:
+        id: 18cb80c6-97b2-4bb0-a7a7-76baed5f8cb8
+        title: Fibo2 & MAGI Human Image/Video Backends
+    overview:
+        id: 1abb516b-cac4-49cb-a842-75ffd050f2cc
+        title: Fibo2 & MAGI Human Image/Video Backends
+    tech_stack:
+        id: 1b735c73-e699-4773-a55c-d7a057342347
+        title: Fibo2 & MAGI Human Image/Video Backends
+    unique_setup_and_commands:
+        id: 2d46a7e3-0d0a-4276-849d-129d8b2991ee
+        title: Fibo2 & MAGI Human Image/Video Backends

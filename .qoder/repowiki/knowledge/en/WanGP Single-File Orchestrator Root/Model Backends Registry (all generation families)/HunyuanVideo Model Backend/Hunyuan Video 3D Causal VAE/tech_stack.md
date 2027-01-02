@@ -1,0 +1,1 @@
+PyTorch + HuggingFace diffusers base classes; optional Triton fused kernels under `shared.kernels`; mmgp for weight offload/load; optional mpi4py/Torch distributed gathering.

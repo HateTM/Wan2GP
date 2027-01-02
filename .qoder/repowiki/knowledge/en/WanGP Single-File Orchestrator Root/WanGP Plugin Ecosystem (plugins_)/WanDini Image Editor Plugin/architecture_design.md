@@ -1,0 +1,9 @@
+Python plugin registered through `plugin.py::WanDiniPlugin`, which subclasses `WAN2GPPlugin` and mounts both a Gradio tab (`create_ui` → `<iframe>` embedding) and a FastAPI web app (`register_web_app("/wandini", create_web_app)`). Internal layers:
+- Contract / schema layer: `store.py` defines Pydantic `Contract`, `Layer`, `Pose`, `Document`, plus typed aliases (`Asset`, `Key`, `Color`, `Dimension`, `Offset`) with strict validation; source files are immutable and revisions/forks only refer to IDs.
+- Persistence layer: `store.Store` wraps JSON + asset directory under `settings/wandini/<project_id>/`, tracking documents, revisions, and workspace media.
+- Job queue: `jobs.py` builds a pydantic request model (`Request`/`Render`) and an async `Job`/`Event` pipeline that validates edits against a document revision before applying them via `intelligence.validate_plan`.
+- Intelligence/validation layer: `intelligence.py` exposes `Change` and `GUIDE`/`INSTRUCTIONS`/`INSPECT` prompts used by Deepy to generate or review proposals without authority to mutate state.
+- Exports layer: `exports.py` handles named exports of assets/meshes into the public gallery while keeping original project assets intact.
+- API layer: `api.py` creates the FastAPI app under WanGP's authenticated router, mounting static JS via a custom `EditorFiles` (no-cache header) and declaring all request/response contracts as Pydantic models (`Save`, `Tabs`, `Preferences`, `Pick`, `Picks`, etc.).
+- Front-end: `web/` contains a client-side canvas/editor (canvas.js, objects.js, outline.js, pose.js, suggestions.js, templates.js, tools.js, projects.js, ui.js, app.js, index.html) communicating with the same-origin `/wandini` API.
+Dependency direction is strictly Python backend → store/jobs/intelligence/exports → `shared.*`; the browser is a no-cache static client with no server-side imports.

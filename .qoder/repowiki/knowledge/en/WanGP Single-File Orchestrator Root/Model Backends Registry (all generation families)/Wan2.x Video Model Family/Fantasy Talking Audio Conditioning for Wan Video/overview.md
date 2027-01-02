@@ -1,0 +1,1 @@
+Audio-driven conditioning branch that extracts Wav2Vec2 features, projects them, and splits audio tokens per latent frame to cross-attend into the Wan DiT backbone.

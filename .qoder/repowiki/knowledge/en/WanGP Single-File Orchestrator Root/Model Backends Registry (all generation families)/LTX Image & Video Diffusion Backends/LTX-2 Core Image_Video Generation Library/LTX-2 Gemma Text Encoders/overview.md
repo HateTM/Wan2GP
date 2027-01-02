@@ -1,0 +1,1 @@
+Gemma3-based text/audio encoders for the LTX-2 image/video family, providing raw-text, video-only, and audio-visual encoding with prompt-enhancement and feature-projection layers.

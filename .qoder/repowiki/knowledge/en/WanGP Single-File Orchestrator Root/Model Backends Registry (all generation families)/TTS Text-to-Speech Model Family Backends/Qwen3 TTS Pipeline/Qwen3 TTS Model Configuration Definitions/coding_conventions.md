@@ -1,0 +1,4 @@
+- Each manifest declares an `architectures` array pointing to the top-level `Qwen3TTSForConditionalGeneration` class name.
+- Special control tokens are named with a `tts_` prefix (`tts_bos_token_id`, `tts_eos_token_id`, `tts_pad_token_id`) and codec-related tokens use the `codec_*_id` scheme.
+- Sub-component specs (speaker encoder, talker) are embedded as nested objects within the root manifest rather than externalized.
+- Each configuration file ends with a `transformers_version` field tagging the expected library compatibility.

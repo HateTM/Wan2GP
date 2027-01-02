@@ -1,0 +1,1 @@
+Gradio plugin that embeds a FastAPI-powered Deepy Prime job scheduler and published-document viewer, letting users schedule runs, watch execution activity, and read/search the resulting documents.

@@ -1,0 +1,1 @@
+PyTorch + accelerate `init_empty_weights` for offloaded instantiation, mmgp for bfloat16 weight loading/runtime device dispatch, safetensors, T5/Qwen2.5-VL text encoders on CPU, SciPy `Slerp` for camera rotation interpolation, PIL for JPEG thumbnailing, and wand-like Triton kernels for Hy-Nomas.

@@ -1,0 +1,1 @@
+PyTorch implementations of MiniMax-H3's audio/video VAEs, the Sol-H3 ViT decoder, and the packed-token sequence layout used for WanGP single-GPU inference.

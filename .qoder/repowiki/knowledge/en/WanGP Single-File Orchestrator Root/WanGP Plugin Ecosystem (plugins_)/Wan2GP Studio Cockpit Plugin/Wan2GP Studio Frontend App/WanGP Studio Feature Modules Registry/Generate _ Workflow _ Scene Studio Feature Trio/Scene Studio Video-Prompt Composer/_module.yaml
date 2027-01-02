@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/scene_studio
+title: Scene Studio Video-Prompt Composer
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/scene-studio/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/pose_camera
+      reason: Pose & Camera feature exports rendered pose/silhouette/depth maps into node params consumed by scene-studio storyboard composer's reference-image slots.
+    - path: plugins/wan2gp_studio/scene_studio_service
+      reason: Scene Studio React UI composes storyboard prompts and submits them to the H3 Scene Studio action engine and save/pose library persisted on the server.
+similar_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+      reason: "Both modules implement scene/storyboard composition UIs: workflow graph editor is node/edge-based, scene studio is storyboard-style for video-prompt sequencing."
+kk_module_id: 5183d621-dcde-4e69-9811-798a16f086f4
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 2a66c76b-2e37-4089-b336-75d870e434d3
+        title: Scene Studio Video-Prompt Composer
+    coding_conventions:
+        id: 965adb2c-189c-4b68-941c-9abdeb2abf7f
+        title: Scene Studio Video-Prompt Composer
+    overview:
+        id: 93dccd5a-0a20-45bc-bfd3-f0f1d225b8cd
+        title: Scene Studio Video-Prompt Composer

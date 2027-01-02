@@ -1,0 +1,1 @@
+Full-stack IndexTTS2 / IndexTTS2.5 TTS backend: loads a semantic codec + GPT LM + diffusion s2mel + BigVGAN vocoder to synthesize speech from text.

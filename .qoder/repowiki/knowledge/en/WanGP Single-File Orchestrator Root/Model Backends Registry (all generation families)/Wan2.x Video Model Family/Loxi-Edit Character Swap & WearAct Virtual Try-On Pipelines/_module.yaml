@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/edit_wearact
+title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+scope:
+    - models/wan/loxi_edit/
+    - models/wan/wearact/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/handlers_pipeline
+      reason: Edit/WearAct pipelines integrate expert networks into WanVideo DiT backbone as conditional editing backends registered via handlers pipeline.
+kk_module_id: 6fb8351c-f798-4742-b6db-868fde280c86
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 9c6078f6-0bd3-455b-80ee-94c8b89a3fdf
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+    coding_conventions:
+        id: 0669d57a-b648-4ce4-9b3b-4d71eb0811a1
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+    overview:
+        id: 5d367a5d-663f-4a18-9022-6acdb8fb9707
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+    tech_stack:
+        id: b8022701-3f55-4a88-872e-c8fb29488651
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+    unique_setup_and_commands:
+        id: 0e97d1de-9a39-454d-a4bf-83abe4c36f1c
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines

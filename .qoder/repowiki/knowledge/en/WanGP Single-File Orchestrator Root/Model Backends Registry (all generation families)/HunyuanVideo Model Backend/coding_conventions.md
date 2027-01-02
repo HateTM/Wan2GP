@@ -1,0 +1,4 @@
+- Child packages expose only small factory functions (e.g. `load_vae`, `load_model`, `TextEncoder`, `encode_audio`) rather than classes, keeping all heavy instantiation in `hunyuan.py`.
+- Model-family selection is driven by the `base_model_type` string in `hunyuan_handler.query_model_def`, which sets boolean flags consumed uniformly by the loader.
+- Constants such as `PRECISION_TO_TYPE`, `PRECISIONS`, and `VAE_PATH` live in `constants.py` and are read from multiple children (modules, vae, config), avoiding per-file magic strings.
+- Optional auxiliary backends (audio, avatar, upsampler, 1.5 text encoder) are attached to the core model/DiT at runtime instead of being separate subclasses, so the loader dispatches on feature flags.

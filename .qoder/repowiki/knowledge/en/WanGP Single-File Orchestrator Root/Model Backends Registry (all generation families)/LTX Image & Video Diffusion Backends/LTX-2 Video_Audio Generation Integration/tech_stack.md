@@ -1,0 +1,1 @@
+PyTorch + accelerate (`init_empty_weights`) for lazy model instantiation; safetensors for weight loading; torchaudio for audio VAE/vocoder; diffusers-style configurator pattern via `ModelConfigurator`/`ModelType` protocol in `ltx_core/model/model_protocol.py`; Gemma3-12B-it QAT and Gemma4-12B text encoders loaded from Hugging Face.

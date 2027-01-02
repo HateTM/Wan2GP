@@ -1,0 +1,2 @@
+- Each variant ships its own `configs/*.json|yaml` with a parallel `<variant>.py` entry point and `<variant>_handler.py` integrator.
+- Config schema files live directly under `configs/` beside the source tree of each variant rather than being centralized.

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/pose_camera
+title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/pose-camera/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: befade49-9022-4113-82c4-eeeae27da5f9
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 07734d73-a825-46fc-b1bc-da7adc26dcbc
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+    coding_conventions:
+        id: 8015dab0-bc88-4982-9e3c-a72d957a01a5
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+    overview:
+        id: 90e62745-5587-4adb-9139-017460c51422
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+    tech_stack:
+        id: b33c5b27-d1c0-47be-a980-537fece9b9bd
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+    unique_setup_and_commands:
+        id: a386216b-402e-4173-abbc-fde04044780b
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)

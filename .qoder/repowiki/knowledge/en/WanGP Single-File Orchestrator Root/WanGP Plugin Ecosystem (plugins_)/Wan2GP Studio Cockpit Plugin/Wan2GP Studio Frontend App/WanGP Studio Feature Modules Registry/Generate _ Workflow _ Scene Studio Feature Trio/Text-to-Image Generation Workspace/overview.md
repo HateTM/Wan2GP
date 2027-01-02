@@ -1,0 +1,1 @@
+The Generate feature's React UI for selecting a model, composing a prompt with parameter form and media slots, previewing results, submitting jobs to the queue, and persisting per-model drafts.

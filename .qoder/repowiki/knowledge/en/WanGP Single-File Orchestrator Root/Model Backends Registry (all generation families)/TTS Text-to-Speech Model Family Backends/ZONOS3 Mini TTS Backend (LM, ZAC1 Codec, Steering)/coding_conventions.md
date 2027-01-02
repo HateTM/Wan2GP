@@ -1,0 +1,4 @@
+- Model subclasses are instantiated on `torch.device("meta")` inside `loading.py` and populated with `offload.load_model_data(...)` rather than constructed directly with real weights.
+- Submodules are only imported lazily inside loader functions (`from .lm import Zonos3LM`, etc.) to avoid heavy top-level imports.
+- Config data is loaded once at module scope from adjacent JSON files via `Path(__file__).with_name(<name>.json).read_text(...)` (`zonos3_mini.json`, `reading_heads.json`, `steering.json`).
+- Progress is reported through `shared.utils.phase_progress.set_phase_status` / `PhaseProgress` context managers rather than raw prints or logging calls.

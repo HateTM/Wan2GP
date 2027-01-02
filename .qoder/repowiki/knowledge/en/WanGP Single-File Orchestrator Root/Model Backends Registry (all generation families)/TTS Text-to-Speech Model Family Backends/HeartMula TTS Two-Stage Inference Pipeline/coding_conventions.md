@@ -1,0 +1,3 @@
+- Every externally-tunable feature (CUDA graphs, FlashAttention, cfg scale, top-k, codec steps, dtype overrides) is exposed as a constructor keyword on `HeartMuLaPipeline` and forwarded down to the model, rather than being read from globals or env vars.
+- Weight/config filenames for optional components follow a `<base><optional_suffix>.<ext>` naming scheme with the suffix appended only when the corresponding version flag is non-empty, as implemented in `_resolve_codec_names`.
+- Large tensor caches that would otherwise be baked into the checkpoint are stripped at load time via a `preprocess_sd` callable passed to `offload.load_model_data`, keeping the disk format independent of the instantiated model shape.

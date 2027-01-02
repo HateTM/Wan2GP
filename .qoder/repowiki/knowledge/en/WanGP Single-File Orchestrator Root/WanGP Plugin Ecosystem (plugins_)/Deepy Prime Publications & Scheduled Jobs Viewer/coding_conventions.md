@@ -1,0 +1,5 @@
+- Public-facing endpoints are registered via `@app.get|post` decorators, with shared input shape expressed as Pydantic models used in function parameters rather than inline query/Form parsing.
+- Resource lookup helpers (`find` in api.py, inline identity lookups in jobs_api) raise `HTTPException(404)` with the underlying exception message for missing library rows, keeping per-route code uniform.
+- Write endpoints gate mutation through a small helper dependency (`unlocked`) that raises HTTP 403 when `server_config.locked` is true, separating read-only access control from business logic.
+- Origin/proxy hardening is applied at the app layer via global `Depends(_own_page)` and explicit `sec-fetch-site`/`origin` checks before mutations, rather than checking per-route manually.
+- The Gradio wrapper exposes functionality exclusively through an iframe-mounted embedded FastAPI URL, keeping all user interaction behind the parent app's login and session.

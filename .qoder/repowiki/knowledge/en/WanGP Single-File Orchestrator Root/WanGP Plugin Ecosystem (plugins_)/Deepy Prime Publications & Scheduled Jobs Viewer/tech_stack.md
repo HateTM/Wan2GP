@@ -1,0 +1,1 @@
+FastAPI + Pydantic models (Selection, Marks, Plan, Definition, SavedJob) behind Starlette BackgroundTasks; served as a child app of the Gradio web interface.

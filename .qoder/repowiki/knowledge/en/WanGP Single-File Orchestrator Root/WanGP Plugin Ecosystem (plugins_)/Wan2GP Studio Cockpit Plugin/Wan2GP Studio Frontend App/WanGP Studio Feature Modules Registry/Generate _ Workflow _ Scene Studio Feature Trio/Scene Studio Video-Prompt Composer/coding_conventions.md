@@ -1,0 +1,4 @@
+- Each behavior-bearing `.ts` module ships a sibling `<name>.test.ts` next to it (e.g. `sceneStages.ts` ↔ `sceneStages.test.ts`, `poseQuick.ts` ↔ `poseQuick.test.ts`).
+- Shared domain vocabulary lives exclusively in `types.ts`; feature files import types from there rather than re-declaring shapes locally.
+- Model-capability decisions are expressed as small predicate functions returning booleans (`isH3Ref2vaModel`, `supportsStartImage`, `supportsReferenceImages`) instead of inline `if` chains in components.
+- User-visible strings routed through `sceneText` / `SceneTextKey` lookups in `sceneI18n.ts` with localStorage/sessionStorage keys prefixed `SCENE_DRAFT_STORAGE_KEY`-style constants.

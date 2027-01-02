@@ -1,0 +1,1 @@
+PyTorch + transformers (`PretrainedModel`, `GenerationMixin`, `DynamicCache`/`StaticCache`) with HuggingFace pretrained-config registration; diffusers `ConfigMixin` schedulers; accelerate `init_empty_weights` for zero-cost init; mmgp for streamed offload and CUDA graph runtime; Qwen2 decoder backbone (via `Qwen2Config`); DPM-Solver++ DEIS algorithm for DDPM noise scheduling.

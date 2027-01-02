@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/fish_audio
+title: Fish Audio Drama-3 TTS Pipeline
+scope:
+    - models/TTS/fish_audio/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: bd340801-72e2-4b7f-ae16-d770387846e2
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 9c5dbeca-b5fe-4322-89f3-0084c6fd4b99
+        title: Fish Audio Drama-3 TTS Pipeline
+    overview:
+        id: b766ecba-bedc-4f29-857c-da37064a2ed2
+        title: Fish Audio Drama-3 TTS Pipeline
+    tech_stack:
+        id: 1d13ea9c-5d79-4a12-8fc4-8ef872a51c4c
+        title: Fish Audio Drama-3 TTS Pipeline
+    unique_setup_and_commands:
+        id: 0522ba50-2855-41e9-a198-63791d4c3653
+        title: Fish Audio Drama-3 TTS Pipeline

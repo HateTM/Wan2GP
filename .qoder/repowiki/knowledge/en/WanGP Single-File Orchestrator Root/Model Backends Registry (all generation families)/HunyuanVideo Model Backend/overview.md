@@ -1,0 +1,1 @@
+Wires together HunyuanVideo's transformer modules, VAE, text encoders, and diffusers pipelines behind a unified loader/Inference entry point, plus a handler that selects among the 1.0 and 1.5 model families.

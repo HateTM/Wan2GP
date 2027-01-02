@@ -1,0 +1,1 @@
+Python typing-driven intermediate representation (IR v1) shared between ComfyUI import/export, templates, processor dispatch, executor, and persistence.

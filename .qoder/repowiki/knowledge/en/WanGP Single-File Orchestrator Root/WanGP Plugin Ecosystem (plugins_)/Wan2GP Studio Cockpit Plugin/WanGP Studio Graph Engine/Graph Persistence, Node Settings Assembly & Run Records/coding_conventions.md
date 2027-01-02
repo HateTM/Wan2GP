@@ -1,0 +1,5 @@
+- Slug identifiers are generated via the shared `slugify` helper and validated against `_SAFE_SLUG_RE`; any caller path constructed from a slug is re-resolved and compared against the store root to reject traversal outside the directory.
+- Every file write follows the pattern: serialize to a temporary file (UUID-named `.tmp` or `.tmp` suffix), then call `os.replace(tmp, path)`; unreadable or corrupt payloads are caught at read time and skipped rather than raising.
+- Serialized data supports dual-layout reads: code checks `data.get("graph")` first and falls back to using `data` itself, allowing legacy and normalized formats to coexist on disk.
+- Public runtime state is exposed through dedicated snapshot helpers (`run_snapshot`, `compact_run`) that rebuild a flat dict of selected keys instead of returning the internal record object directly.
+- Mutable numeric node parameters are passed through `sanitize_numeric_settings`, which drops booleans/lists/tuples and coerces whitelisted integer keys with `int(round(...))` while leaving other numeric types as floats.

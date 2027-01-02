@@ -1,0 +1,4 @@
+- Streaming inference is framed around fixed-size chunks of 4 latent frames driven by `WINDOW_FRAMES`/`TIMESTEPS`, with each chunk's output fed back as the next chunk's prefix.
+- KV state is kept across chunks via a rolling cache that spills to RAM when VRAM is insufficient, selected through `kv_cache: bf16|int8` in `custom_settings`.
+- Model construction respects the active `avatar_loading(options)` contextmanager so resolution/adapter resolution happens per-load without mutating the shared model definition.
+- Shared licensing/help metadata lives in `infos.py` and is injected into both editing and avatar UIs instead of duplicating strings per handler.

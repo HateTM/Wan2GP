@@ -1,0 +1,4 @@
+- Model components construct their sub-layers through factory getters (`get_norm_layer`, `get_activation_layer`) passed as strings, keeping dtype/device in a local `factory_kwargs` dict forwarded to every nn.Module call.
+- Dual-path (image/text) blocks such as `MMDoubleStreamBlock` mirror every submodule pair (`img_*` / `txt_*`) and split modulation vectors with `.chunk(6)` into shift/scale/gate triplets for pre/post-activation modulate patterns.
+- Optional QKV kernels are swapped at init time via an explicit branch on `pre_split_qkv` / `attention_mode`, producing either split `img_attn_q/k/v` or a combined `img_attn_qkv` linear layer.
+- Layer configurations are driven by keyword arguments typed as `Optional[...] = None` and propagated via `**factory_kwargs` (`device`, `dtype`) rather than positional args, enabling uniform construction across all layers.

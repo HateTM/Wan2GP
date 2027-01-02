@@ -1,0 +1,4 @@
+- Importing `mmgp` prints a welcome banner and sets `CUBLAS_WORKSPACE_CONFIG=:4096:1:16:8` unless already provided.
+- Env-var toggles read at import time: `MMGP_CPU_OPS`, `MMGP_VIRTUAL_VRAM_GB`, `MMGP_VIRTUAL_RAM_GB`, `MMGP_DIAGNOSTICS`, `MMGP_GRAPH_CXX_PYTREE`, `MMGP_GRAPH_COMPARE`, `MMGP_GRAPH_LAUNCH_TRACE`, `MMGP_GRAPH_NATIVE_TRACE`, `MMGP_GRAPH_TEMPLATES`.
+- Rebuild the native allocator extension after changing PyTorch c10 headers or platform: `python -m mmgp.allocator.build` (CPython 3.10+ dev headers required).
+- Offline analysis of saved VRAM debug JSON without loading a model: `python -m mmgp.allocator.debug idle outputs/vram_debug [--min-mib N]`.

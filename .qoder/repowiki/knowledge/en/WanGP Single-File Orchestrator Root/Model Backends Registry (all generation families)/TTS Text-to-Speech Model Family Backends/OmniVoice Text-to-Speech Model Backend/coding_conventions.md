@@ -1,0 +1,6 @@
+- Heavy-weight model symbols are re-exported through `__getattr__ = lazy_exports(...)` in `__init__.py` so downstream handlers can read settings/constants without importing the transformers-generation graph at startup.
+- Audio-tokenizer, text tokenizer, feature extractor, and duration estimator are attached as runtime attributes onto the `OmniVoice` instance (`self.model.text_tokenizer`, `.feature_extractor`, `.sampling_rate`, `.duration_estimator`, `.audio_tokenizer`) instead of being configured in `config.json`.
+- Interruptibility is propagated to the inner model via `weak_callback` wrappers (`model._abort_callback`, `_transcribe_reference_callback`) wired up in `OmniVoicePipeline.__init__` and cleared in `release()`.
+- Reusable constants (asset paths, setting ids, timing thresholds) live in `settings.py` which imports only lightweight utilities so it stays safe to import before model code.
+- Language resources (`lang_map.py`) are documented as auto-generated from `docs/lang_id_name_map.tsv`, keeping the mapping file separate from logic.
+- Text preprocessing uses dedicated helper modules under `utils/` (`text.py`, `audio.py`, `duration.py`, `voice_design.py`, `lang_map.py`) rather than inline regex/logic inside the modeling files.

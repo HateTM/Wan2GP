@@ -1,0 +1,1 @@
+Inference pipelines for ACE-Step music generation models, covering both the original transformer/flow-matching stack and the Qwen3-LM based ACE-Step 1.5 autoregressive variant.

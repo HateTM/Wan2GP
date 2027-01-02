@@ -1,0 +1,1 @@
+WanGP inference adapters for the Hi3D v1 mesh-refinement pipeline and the SUPRA-Tex / Pixal3D material-generation pipeline, exposing model_factory classes through handler entry points.

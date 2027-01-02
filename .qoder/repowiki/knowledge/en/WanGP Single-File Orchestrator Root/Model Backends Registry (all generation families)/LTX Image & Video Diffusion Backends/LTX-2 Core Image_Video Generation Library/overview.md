@@ -1,0 +1,1 @@
+Orchestrates the LTX-2 diffusion pipeline by defining a shared latent-state and shape vocabulary that components, conditioning items, loaders, architectures, and text encoders all consume.

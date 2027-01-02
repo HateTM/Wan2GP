@@ -1,0 +1,2 @@
+- Runtime feature toggles are read from the `WGP_ZONOS_DISABLE` environment variable as a comma-separated list; observed keys include `sampler` (disables filtered streaming rows) and `overlap` (disables codec/LM overlap).
+- Decoder weights load float32 with BF16 transformer matrices explicitly locked via `_lock_dtype = torch.bfloat16` so MMGP profiling neither recasts nor rejects them.

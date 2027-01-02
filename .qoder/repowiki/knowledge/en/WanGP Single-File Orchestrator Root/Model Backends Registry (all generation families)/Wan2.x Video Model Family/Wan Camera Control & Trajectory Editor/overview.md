@@ -1,0 +1,1 @@
+3D camera-path control for Wan video models: preset / custom trajectory generation, Plucker-ray conditioning (Fun Control-Camera), and a Uni3C point-cloud ControlNet.

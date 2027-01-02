@@ -1,0 +1,1 @@
+Local inference backend for the HeartMula/HeartCodec text-to-speech system, pairing a Llama-style LM backbone with a neural audio codec to synthesize speech.

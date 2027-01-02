@@ -1,0 +1,1 @@
+Three single-GPU TTS backends producing stereo music audio from text/lyrics/scores via diffusion, AR+VAE, or flow-matching transformers integrated into WanGP's MMGP engine.

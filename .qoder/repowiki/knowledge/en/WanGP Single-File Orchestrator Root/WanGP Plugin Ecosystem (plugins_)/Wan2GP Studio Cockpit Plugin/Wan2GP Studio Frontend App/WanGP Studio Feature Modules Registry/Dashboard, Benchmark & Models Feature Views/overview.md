@@ -1,0 +1,1 @@
+Top-level React feature views that display the dashboard summary, H3 benchmark run/compare interface, and the models catalog list with detail drill-down.

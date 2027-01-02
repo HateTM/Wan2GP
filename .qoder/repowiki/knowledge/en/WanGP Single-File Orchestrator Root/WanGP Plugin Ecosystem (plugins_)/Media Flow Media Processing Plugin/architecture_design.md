@@ -1,0 +1,7 @@
+The module is a WanGP `WAN2GPPlugin` (`plugin.py`) that registers a UI tab plus an MCP/Deepy toolbox (`deepy_toolbox.py` → `MediaFlowAgent`). Internal layering:
+- Configuration & catalogue: `process_catalog.py` loads JSON templates from `settings/image` and `settings/video`, migrates legacy paths via `MOVED_PROCESS_SETTINGS_PATHS`, exposes `PROCESS_DEFINITIONS`; `process_library.py` resolves model type, user references and target choices; `process_metadata.py` reads per-template metadata.
+- Form & validation: `form_controller.py` builds process forms from templates; `process_validation.py` validates parameters.
+- Execution pipeline: `run_preparation.py` prepares each run as a `ProcessInfoExit`; `frame_planning.py` splits video into chunks; `chunk_executor.py` drives chunk execution with `ChunkExecutor` / `ProcessContext`; `process_runner.py`'s `ProcessRunner` and `RunRequest` orchestrate the whole job, manage a shared active-job dict (`plugin_active_job`), and coordinate preview/artifact pruning via `status_ui`.
+- I/O & muxing: `media_io.py` handles media read/write; `mux_session.py` merges streams and promotes partial outputs; `output_paths.py` computes output locations; `video_buffers.py` pools frames in memory for low-RAM batch work.
+- Cross-cutting: `batch_queue.py` queues background runs; `continuation_recovery.py` resumes interrupted jobs; `common.py` / `constants.py` share helpers and UI constants.
+The agent entry point reuses the tab's runner so both UI and programmatic runs follow identical chunk/resume rules.

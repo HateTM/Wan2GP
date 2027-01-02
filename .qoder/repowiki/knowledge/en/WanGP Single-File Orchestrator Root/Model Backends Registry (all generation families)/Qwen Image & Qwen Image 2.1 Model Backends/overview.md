@@ -1,0 +1,1 @@
+WanGP model backends for the Qwen Image (20B edit/family) and Qwen Image 2.1 / Turbo (7B) image-generation families, exposing transformer + VAE pipelines through family handlers.

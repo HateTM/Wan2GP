@@ -1,0 +1,1 @@
+`slim` profiles are selected via the `slim` key in `avatar_options` (`w4a4`, `nvfp4`, `w4a8`); `WANGP_AVATAR_PDD` must be set to an absolute `.safetensors` path when overriding the step adapter locally, otherwise the adapter is pulled from HuggingFace URLs rewritten by `resolve_files`. Direct-refinement mode switches `video_encoder` to `wan` and drops the second download.

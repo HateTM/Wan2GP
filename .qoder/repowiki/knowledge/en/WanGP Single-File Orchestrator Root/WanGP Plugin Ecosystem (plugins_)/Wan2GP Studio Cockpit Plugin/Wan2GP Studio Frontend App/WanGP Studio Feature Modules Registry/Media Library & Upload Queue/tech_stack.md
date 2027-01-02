@@ -1,0 +1,1 @@
+React + TypeScript, Zustand (`create`) for the tiny lightbox UI store, TanStack Query (`useQuery`, `@tanstack/react-query` ClientQueryCache) for the picker dialog, plain DOM `ResizeObserver` / `setTimeout` based custom caching, and AbortController for cancellable uploads.

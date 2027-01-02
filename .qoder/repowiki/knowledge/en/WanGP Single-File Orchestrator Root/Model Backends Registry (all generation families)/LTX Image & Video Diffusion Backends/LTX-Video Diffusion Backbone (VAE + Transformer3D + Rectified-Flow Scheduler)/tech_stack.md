@@ -1,0 +1,1 @@
+PyTorch + diffusers (`ModelMixin`, `ConfigMixin`, `register_to_config`, `BaseOutput`, `SchedulerMixin`, `DiagonalGaussianDistribution`), einops for tensor reshaping, safetensors for weight loading, and mmgp runtime hooks inside the transformer path.

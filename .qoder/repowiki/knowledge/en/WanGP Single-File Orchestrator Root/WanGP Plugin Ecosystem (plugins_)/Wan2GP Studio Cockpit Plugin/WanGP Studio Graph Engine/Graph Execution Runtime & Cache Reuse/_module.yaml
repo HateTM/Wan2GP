@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/graph_execution_runtime
+title: Graph Execution Runtime & Cache Reuse
+scope:
+    - plugins/wan2gp_studio/graph/executor.py
+    - plugins/wan2gp_studio/graph/runner.py
+    - plugins/wan2gp_studio/graph/cache.py
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/generate
+      reason: Generate feature submits jobs into the queue that ultimately triggers graph execution runtime via the graph route group's run endpoint.
+    - path: plugins/wan2gp_studio/graph_engine/processor_catalog
+      reason: Graph execution runtime schedules node runs through the processor catalog (post-processors/control preprocessors) to build WanGPSession RPC calls.
+kk_module_id: 14818772-6725-4595-9230-f1f5f1cbea14
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 0d3ab483-5895-4d0e-baed-8dafeba4df22
+        title: Graph Execution Runtime & Cache Reuse
+    coding_conventions:
+        id: 2b7108e0-5b38-4b29-aacf-1f56e910b983
+        title: Graph Execution Runtime & Cache Reuse
+    overview:
+        id: 5bf1d8b0-ad08-451a-ae32-15a10a0bb6ae
+        title: Graph Execution Runtime & Cache Reuse
+    tech_stack:
+        id: c9662eab-f199-4c1f-952f-70c48d8843db
+        title: Graph Execution Runtime & Cache Reuse

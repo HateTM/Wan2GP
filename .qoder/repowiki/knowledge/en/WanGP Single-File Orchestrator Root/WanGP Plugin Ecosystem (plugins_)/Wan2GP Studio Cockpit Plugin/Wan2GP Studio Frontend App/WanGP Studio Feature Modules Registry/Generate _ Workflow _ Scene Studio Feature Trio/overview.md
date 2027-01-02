@@ -1,0 +1,1 @@
+Three top-level feature panes — text-to-image generation, interactive workflow graph editing, and scene-studio storyboarding — wired as sibling App.tsx routes that consume shared media and queue infrastructure.

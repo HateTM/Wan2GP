@@ -1,0 +1,1 @@
+Python plugin for Wan2GP using Gradio for the UI, `urllib`/`socket`/`ipaddress` for self-hosted HTTP fetching with strict URL policy, and Hugging Face Hub APIs (lazy-imported only when needed) for registry push/download.

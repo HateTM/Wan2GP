@@ -1,0 +1,1 @@
+PyTorch with bf16 weights and fp32 modulation buffers; custom kernels via `shared.kernels.ops` (WGPKernels INT8 / NVFP4, `rms_norm_modulate`, `split_half_norm_rope_quant_`); MMGP integration through `mmgp.cuda_graphs`, `mmgp.offload`, `mmgp.runtime.state_ring` for dynamic state rings; optional Triton rotary module imported in `editing_backbone`.

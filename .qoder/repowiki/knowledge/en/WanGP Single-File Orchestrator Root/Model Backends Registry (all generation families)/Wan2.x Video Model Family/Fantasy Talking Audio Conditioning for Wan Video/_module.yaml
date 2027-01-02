@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/fantalking_family
+title: Fantasy Talking Audio Conditioning for Wan Video
+scope:
+    - models/wan/fantasytalking/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/core_modules
+      reason: Fantasy Talking audio conditioning extracts Wav2Vec2 features and projects tokens per latent frame for cross-attention into the DiT backbone.
+    - path: model_backends/wan_video_family/multitalk_family
+      reason: Multi-talk audio encoder (Wav2Vec2) in multitalk family produces features projected per latent frame that fan-talking uses for DiT cross-attention conditioning.
+kk_module_id: 06c03cf1-8a98-4641-9f46-1b2dfcda8ae0
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: cec81b50-6fdb-45db-91d9-3d6129d16cc3
+        title: Fantasy Talking Audio Conditioning for Wan Video
+    overview:
+        id: 0b636376-7620-4f4e-973d-f04faf4f1e46
+        title: Fantasy Talking Audio Conditioning for Wan Video
+    tech_stack:
+        id: a3645004-c274-446c-95b2-f32d1e25f0c6
+        title: Fantasy Talking Audio Conditioning for Wan Video
+    unique_setup_and_commands:
+        id: 33c8748f-ab95-4c12-88e6-dc66c568808d
+        title: Fantasy Talking Audio Conditioning for Wan Video

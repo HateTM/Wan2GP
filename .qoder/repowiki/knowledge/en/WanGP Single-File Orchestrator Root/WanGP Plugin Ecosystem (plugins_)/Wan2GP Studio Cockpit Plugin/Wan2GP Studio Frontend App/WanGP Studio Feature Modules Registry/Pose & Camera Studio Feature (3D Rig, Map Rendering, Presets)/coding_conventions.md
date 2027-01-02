@@ -1,0 +1,5 @@
+- Skeleton geometry and animation state are defined as pure data — `JointDef[]` arrays (topologically ordered) and `PosePreset` objects — with side-effect-free helpers (`clampJointRotation`, `normalizeJoints`, `computeJointWorldMatrices`) operating on them.
+- Reusable non-component utilities exposed from this feature avoid importing React components, so they can be imported by tests and outside workflows (e.g. `patchPoseIntoSettings`, `patchPoseIntoNodeParams`).
+- Expensive 3D resources (offscreen WebGL render target, pixel buffers, canvas/ImageData) are created once per `MapExporter` instance and reused across exports rather than allocated per frame.
+- Pose-camera record persistence uses stable string keys: `JSON.stringify([...])` over `{mapKind, target.applyMode, target_key, video_prompt_type_patch, resolution, camera position/target/fov, joints}`.
+- User presets and cached pose maps are persisted via dedicated helper modules (`userPresets.ts`, `usePoseApply.ts` cache functions) instead of ad-hoc storage calls.

@@ -1,0 +1,1 @@
+The plugin auto-registers itself via `register_deepy_toolbox` and three DeePy actions (`projects`, `document`, `propose`, `inspect`) — no manual CLI commands. Legacy gallery mode migrates `settings/wandini/workspace` into the current per-project workspace layout on `create_web_app`.

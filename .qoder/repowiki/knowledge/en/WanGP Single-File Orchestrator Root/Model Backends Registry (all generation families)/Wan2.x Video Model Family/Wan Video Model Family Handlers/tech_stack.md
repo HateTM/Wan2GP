@@ -1,0 +1,1 @@
+PyTorch-based video diffusion; shares schedulers/timers from `shared.utils.fm_solvers` and offloading from `mmgp.offload` (cuda graphs, cache); text encoders built from T5/XLM-RoBERTa modules; gradio-based UI wiring driven by per-workflow `_prompt_infos`.

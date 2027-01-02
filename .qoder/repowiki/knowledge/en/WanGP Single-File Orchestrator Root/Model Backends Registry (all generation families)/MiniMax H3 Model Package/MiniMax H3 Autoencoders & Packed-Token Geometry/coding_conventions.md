@@ -1,0 +1,5 @@
+- Long decode steps raise `GenerationInterrupted` (imported from `..interrupt`) so the outer generation loop can stop mid-sweep without throwing a generic error.
+- Fused kernel paths take a list/array input and a `residual` tensor returned by the custom op, while the plain path calls the module directly — keeping one forward branch that dispatches on kernel availability.
+- Components expose their posterior/hidden state via named dataclass outputs extending `diffusers.utils.BaseOutput` (e.g. `MiniMaxH3AudioEncoderOutput`) instead of bare tuples.
+- Checkpoint-loading code relies on `diffusers.configuration_utils.ConfigMixin` / `register_to_config` so layer names stay identical to the original released checkpoint.
+- Positional geometry is built once into per-call precomputed buffers (`_Parity.steps`, `_Parity.rope` tables, `indexed_window_plans`) rather than recomputed each step.

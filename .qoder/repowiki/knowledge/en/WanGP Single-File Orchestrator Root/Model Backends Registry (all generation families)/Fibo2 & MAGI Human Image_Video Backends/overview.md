@@ -1,0 +1,1 @@
+Integration adapters for DeepBeepMeep's Fibo2 image model and MAGI Human video/audio model, providing handler registrations, checkpoint loading, and inference pipelines atop shared WanGP infrastructure.

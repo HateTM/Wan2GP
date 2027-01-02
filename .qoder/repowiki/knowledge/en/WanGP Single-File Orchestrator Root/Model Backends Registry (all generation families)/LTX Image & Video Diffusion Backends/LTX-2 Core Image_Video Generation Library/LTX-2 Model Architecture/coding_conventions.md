@@ -1,0 +1,4 @@
+- Each sub-package defines a `model_configurator.py` exposing `Configurator.from_config(cls, config)` classmethod, matching the `ModelConfigurator` protocol so all models are constructed exclusively from dictionaries rather than constructors.
+- Sub-packages re-export their public symbols through a curated `__init__.py` with an explicit `__all__` list, hiding internal module-level names from consumers.
+- Architecture-hint constants (e.g. `UPCAST_DURING_INFERENCE`, `LTXV_MODEL_COMFY_RENAMING_MAP`, key-filter dicts) are declared as module-level top-of-file variables next to the configuration loaders they belong to.
+- Shared low-level building blocks (normalization, resnet, down/upsample, ops) live as standalone sibling modules imported by the higher-level model class, keeping model composition focused on block assembly.

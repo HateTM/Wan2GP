@@ -1,0 +1,4 @@
+- Both pipelines set deterministic PyTorch behaviour at module import time (`torch.backends.cudnn.deterministic=True`, `allow_tf32=True`, `cudnn.benchmark=False`, `set_float32_matmul_precision('high')`) so downstream calls inherit reproducibility.
+- Weight hyperparameters are loaded from declarative JSON config files under `configs/` or `models/` rather than being hard-coded, letting multiple transformer/VUE variants share the same loader code paths.
+- Pluggable backends are expressed via `typing.Protocol` classes (e.g. `Qwen3LmEngine`) with concrete `LegacyEngine`/`VllmEngine` implementations selected by an `enable_*` flag, keeping the pipeline free of direct backend imports.
+- Public constants for prompt templates, mode flags, and allowed option vocabularies are declared as module-level `_ACE_STEP15_*` / `_DEFAULT_*` names inside the pipeline file rather than scattered string literals.

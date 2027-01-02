@@ -1,0 +1,2 @@
+- Public surface is exported via the package `__init__.py` as inference-layer symbols rather than raw core classes.
+- Variant-specific architecture knobs live in separate JSON configs under `configs/` and are loaded through the `configuration_qwen3_tts` component.

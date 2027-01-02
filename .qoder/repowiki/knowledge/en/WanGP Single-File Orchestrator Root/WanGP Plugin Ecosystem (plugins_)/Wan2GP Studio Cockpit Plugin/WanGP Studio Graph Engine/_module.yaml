@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine
+title: WanGP Studio Graph Engine
+scope:
+    - plugins/wan2gp_studio/graph/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 54fa7a5e-11fc-4a3f-ae00-f7beb06670bf
+kk_cards:
+    architecture_design:
+        id: 84ee04cc-9395-4fc9-9b7e-de90836dd801
+        title: WanGP Studio Graph Engine
+    coding_conventions:
+        id: 042c616b-a35c-49ec-8384-c86c2e986fdc
+        title: WanGP Studio Graph Engine
+    overview:
+        id: dad35350-2b41-4a08-a25a-288f22f931e5
+        title: WanGP Studio Graph Engine
+    tech_stack:
+        id: 8ccbb40e-0ac6-4ffa-b1ac-fc76f805b456
+        title: WanGP Studio Graph Engine

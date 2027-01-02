@@ -1,0 +1,1 @@
+Provides modular, lazily-loaded preprocessor implementations (face/pose/dwpose detection, depth estimation via Depth Anything/MiDaS/DPT, segmentation via SAM3/MatAnyOne, flow/canny/scribble visualization, Kokoro speech synthesis, speaker separation) coordinated by a dispatcher factory.

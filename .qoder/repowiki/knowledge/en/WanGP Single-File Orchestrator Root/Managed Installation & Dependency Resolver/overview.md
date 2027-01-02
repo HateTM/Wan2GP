@@ -1,0 +1,1 @@
+Standalone CLI that plans, resolves, and applies journaled Python/uv environments for WanGP releases, with per-version rollbacks and a maintenance lease–based launcher.

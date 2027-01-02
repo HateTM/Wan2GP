@@ -1,0 +1,6 @@
+- All fixed tile geometry constants live in `tiling.TILE_SIZE = 128` and every power-of-two `(t,h,w)` triple must satisfy `t*h*w == TILE_SIZE` (enforced in `TileShape.__post_init__`).
+- Runtime-dispatched configuration flows through `dataclasses.dataclass(frozen=True)` objects (`TileShape`, `HeadGroup`, `Budget`, `ColumnBlock`, `TilePlan`, `PlanChoice`) so they can be compared/sorted and persisted.
+- Heavy per-resolution/per-head work (tile layouts, head groups, gathered tensors) is memoised via dict keys such as `(layer, device)` or `(layer, heads.start, heads.stop)` to avoid recomputation across tokens within a generation.
+- Triton kernels are decorated with `do_not_specialize=(...)` for stride and variable-dimension arguments and accept `D`, `BLK`, `B`, `C`, `R` as `tl.constexpr` so geometry changes do not trigger recompiles.
+- Sparsity/budgets express intent via either an absolute `tiles` count or a fractional `ratio`; fractional budgets are resolved by `split_budget` + Bresenham pattern to guarantee mean-accurate spilling without host/device synchronization inside the hot loop.
+- Packaging version gating lives in `read_metadata` checking `metadata.format == 'wangp-h3-veda-v1'` and fixed `(num_layers, num_heads, head_dim) = (50, 56, 128)`. 

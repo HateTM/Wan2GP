@@ -1,0 +1,1 @@
+PyTorch + HF Transformers-style configs per family; each backend bundles its own tokenizer, codec/VQ/AE component and streaming-capable transformer, integrated into WAN via the MMGP offload/co-tenant graph runtime.

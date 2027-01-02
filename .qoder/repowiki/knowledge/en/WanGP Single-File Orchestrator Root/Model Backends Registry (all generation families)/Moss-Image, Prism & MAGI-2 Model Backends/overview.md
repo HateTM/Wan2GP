@@ -1,0 +1,1 @@
+Model backends for the Moss-Image diffusion image pipeline, the Prism audio+video i2v generator, and the Magi-2 preview/refiner workflow — each exposing a family_handler to WanGP's model registry.

@@ -1,0 +1,1 @@
+Requires a `<meta name="studio-api-base" content="...">` element in the host document (defaults to `./api/`); when embedded as a same-origin iframe inside a WanGP tab, it listens for `message` events carrying `{ wangpWebView: "hidden" | "shown" }` from the host page to pause polls — this bridge must be present on the surrounding page for visibility-correct polling to work.

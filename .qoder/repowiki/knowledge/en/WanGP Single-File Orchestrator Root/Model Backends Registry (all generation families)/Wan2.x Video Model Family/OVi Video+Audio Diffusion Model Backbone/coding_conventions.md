@@ -1,0 +1,5 @@
+- Transformer blocks are configured via dict unpacking of JSON/YAML files passed as `video_config` / `audio_config` rather than direct constructor arguments.
+- Custom normalization layers (`WanRMSNorm`, `WanLayerNorm`) explicitly cast inputs/weights to bfloat16 internally before computing, preserving the original dtype on return.
+- Sequence-level RoPE parameters are generated once per grid size and threaded through `rope_apply`, which auto-dispatches to 1D or 3D handlers based on `grid_sizes.shape[-1]`.
+- Video vs image-to-video branches are selected through the `model_type` config key and routed via the `WAN_CROSSATTENTION_CLASSES` registry into `WanT2VCrossAttention` or `WanI2VCrossAttention`.
+- Dual-stream (video + audio) models are paired by asserting equal block counts and then mutating each block's `cross_attn` submodule in place to insert fusion-projection layers.

@@ -1,0 +1,1 @@
+Lazy, thread-safe filesystem index and probing layer over WanGP media output roots, classifying files, computing stable IDs, and serving card/detail views for the Studio UI.

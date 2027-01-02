@@ -1,0 +1,6 @@
+- Editor mutations are exposed as plain functions on the Zustand store object (e.g. `setNodes`, `applyNodesChanges`, `updateNodeParams`) rather than computed setters, with each mutating method setting `dirty: true` when document-changing.
+- React Flow state is kept in sync with the backend `GraphIR` only through the `irToReactFlow` / `reactFlowToIR` pair in `reactFlowAdapter.ts`; components never construct raw IR directly.
+- Port descriptors are resolved lazily through a `PortsResolver` callback created by `createCatalogPortsResolver`, which clones the catalogue result so node instances stay independent.
+- Run lifecycle is handled by two cooperating hooks: `useWorkflowRuns` triggers validation/save/submit, while `useRunStream` subscribes to SSE and falls back to polling until a terminal status is reached.
+- Expensive child views (`WorkflowTemplatePicker`, `WorkflowEmptyState`) are imported via `React.lazy` with `Suspense` instead of being eager-imported at the top of `WorkflowView.tsx`.
+- Each public domain file ships a co-located `*.test.ts` unit test rather than grouping tests under a `__tests__` directory.

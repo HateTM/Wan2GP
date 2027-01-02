@@ -1,0 +1,1 @@
+Aggregates MiniMax-H3 audio-video inference: transformer, VAEs, text encoder, and pluggable sparse attention backends (VEDA/VSA) behind one checkpoint-driven pipeline.

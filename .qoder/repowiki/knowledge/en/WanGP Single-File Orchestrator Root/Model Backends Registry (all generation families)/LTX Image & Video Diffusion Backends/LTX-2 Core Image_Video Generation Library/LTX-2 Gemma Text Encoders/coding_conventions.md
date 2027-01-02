@@ -1,0 +1,5 @@
+- Each concrete encoder class is paired with a `ModelConfigurator[<Encoder>]` subclass overriding `from_config` so instantiation is uniform via the shared configurator protocol.
+- Encoder outputs are typed as `typing.NamedTuple` subclasses (e.g. `RawTextEmbeddings`, `AVGemmaEncoderOutput`, `VideoGemmaEncoderOutput`) rather than dicts or tuples.
+- System prompts for t2v/i2v prompt enhancement are stored as resource `.txt` files under `encoders/prompts/` and loaded lazily through `functools.cached_property`.
+- Feature projection distinguishes model versions via an `is_v2` flag: v1 uses a single `aggregate_embed` Linear plus batch-mean normalization, while v2 swaps to RMS-normalized stacking and separate video/audio aggregate projections.
+- Public API surface is centralized in each package `__init__.py`, which re-exports every encoder class, config class, NamedTuple output type, and key-ops dict.

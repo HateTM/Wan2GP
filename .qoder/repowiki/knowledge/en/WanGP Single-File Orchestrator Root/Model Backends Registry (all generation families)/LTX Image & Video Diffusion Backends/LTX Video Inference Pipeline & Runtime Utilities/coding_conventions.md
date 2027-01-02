@@ -1,0 +1,3 @@
+- Configured diffusers components are described declaratively as plain dicts keyed by `_class_name` and `_diffusers_version` (see `DIFFUSERS_SCHEDULER_CONFIG`, `DIFFUSERS_TRANSFORMER_CONFIG`, `DIFFUSERS_VAE_CONFIG`) instead of instantiating objects directly.
+- Nested dict keys are made hash-safe by recursively converting lists to tuples and sorting dict items before hashing (the `make_hashable_key` pattern in `diffusers_config_mapping.py`).
+- Small runtime switches such as layer-skipping variants are expressed as `enum.Enum(auto())` members (e.g. `SkipLayerStrategy`) rather than string flags.

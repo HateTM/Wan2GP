@@ -1,0 +1,7 @@
+The package is organized as a flat collection of interchangeable component families built on the `Protocol` contracts defined in `protocols.py`: `SchedulerProtocol`, `GuiderProtocol`, `DiffusionStepProtocol`, and `Patchifier`. Each sub-package implements one family:
+- `schedulers.py` implements sigma schedules (`LTX2Scheduler`, `LinearQuadraticScheduler`, `BetaScheduler`) with a shared `execute(steps, device, ...)` interface.
+- `guiders.py` implements guidance strategies (`CFGGuider`, `CFGStarRescalingGuider`, `STGGuider`, `LtxAPGGuider`, `LegacyStatefulAPGGuider`) exposing `delta(cond, uncond) | delta(pos, perturbed)` and `enabled()`; helper `projection_coef` is shared across APG variants.
+- `diffusion_steps.py` implements ODE/SDE step schemes (`EulerDiffusionStep`, `EulerCFGPPDiffusionStep`, `EulerAncestralDiffusionStep`, `Res2sDiffusionStep`) via `step(sample, denoised_sample, sigmas, step_index, ...)`.
+- `noisers.py` defines `Noiser` (callable protocol over `LatentState`) with `GaussianNoiser`.
+- `patchifiers.py` implements `VideoLatentPatchifier` and `AudioPatchifier` plus `get_pixel_coords`, all satisfying `Patchifier.patchify/unpatchify/get_patch_grid_bounds/patch_size`.
+Dependency direction is inward toward `protocols.py` and outward to sibling modules `..types`, `..utils`; there are no cross-imports between component sub-packages, so new schedulers/guiders/steps can be added without modifying others. `__init__.py` only exposes docstring metadata about submodules.

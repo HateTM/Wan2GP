@@ -1,0 +1,1 @@
+Audio encoding requires downloading the Wav2Vec2 weights bundle declared in `assets.query_download_def` (`repoId: DeepBeepMeep/Wan2.1`, folder `chinese-wav2vec2-base` containing `config.json`, `pytorch_model.bin`, `preprocessor_config.json`). `GuideEmbeddings` and `custom_init` rely on those paths being present on disk.

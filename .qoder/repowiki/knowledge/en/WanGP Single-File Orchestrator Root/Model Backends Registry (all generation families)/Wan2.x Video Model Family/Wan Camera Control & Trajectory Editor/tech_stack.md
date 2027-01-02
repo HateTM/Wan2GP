@@ -1,0 +1,1 @@
+PyTorch 3D geometry pipeline over OpenCV camera matrices (OpenCV axes x right/y down/z forward); Depth Anything 3 Metric for metric depth estimation; Torch point-z-buffer renderer from Vista4D; matplotlib 'TkAgg' + Flask for the standalone trajectory editor web app.

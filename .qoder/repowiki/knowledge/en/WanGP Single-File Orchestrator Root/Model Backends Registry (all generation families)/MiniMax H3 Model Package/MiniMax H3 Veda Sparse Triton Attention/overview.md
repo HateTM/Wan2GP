@@ -1,0 +1,1 @@
+Sparse block-int8 attention for MiniMax H3 (WanGP), building tiled permutations, learned per-head tile selection budgets, and Triton Kernels for QK/PV computation.

@@ -1,0 +1,1 @@
+`python wgp.py` starts the full WanGP Gradio server; `setup.py` / `entrypoint.sh` / `Dockerfile` are the containerised and installer equivalents of the same entrypoint.

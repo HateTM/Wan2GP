@@ -1,0 +1,1 @@
+Handler layer that unifies dozens of Wan2.x video-generation model variants (T2V, I2V, editing, animation, audio-driven) behind a single family API with lazy model loading.

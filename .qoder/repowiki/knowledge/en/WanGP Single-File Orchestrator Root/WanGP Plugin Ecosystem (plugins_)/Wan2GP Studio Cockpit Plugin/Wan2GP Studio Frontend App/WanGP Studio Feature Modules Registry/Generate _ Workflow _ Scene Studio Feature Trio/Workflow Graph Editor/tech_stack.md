@@ -1,0 +1,1 @@
+React + TypeScript with `@xyflow/react` (React Flow) for the canvas, Zustand (`zustand/vanilla`) for the editor store, `@tanstack/react-query` for catalog/template/fetch caching, and Server-Sent Events via a custom `connectSSE` helper (`../../api/sse`) for streaming run progress.

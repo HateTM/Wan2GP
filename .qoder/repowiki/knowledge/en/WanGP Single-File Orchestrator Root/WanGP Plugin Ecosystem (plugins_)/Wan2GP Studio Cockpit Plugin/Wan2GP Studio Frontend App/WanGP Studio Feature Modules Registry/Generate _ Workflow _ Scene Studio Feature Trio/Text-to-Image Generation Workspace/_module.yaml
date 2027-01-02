@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/generate
+title: Text-to-Image Generation Workspace
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/generate/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/rest_api_routes
+      reason: Generate feature's parameter form fetches model metadata and native settings via models route group in the SPA HTTP client.
+kk_module_id: 764e139a-70f9-4538-9f0a-0bc3e4cbc3c8
+kk_cards:
+    architecture_design:
+        id: 7761ceda-d3b9-47c0-8dd3-1028196fbdd1
+        title: Text-to-Image Generation Workspace
+    coding_conventions:
+        id: 58547aa6-301c-49a9-9f46-e6d785e328db
+        title: Text-to-Image Generation Workspace
+    overview:
+        id: 6bc559b3-af42-4679-b44c-5b89639eb0ee
+        title: Text-to-Image Generation Workspace
+    tech_stack:
+        id: bf1795ba-dc04-430f-8f53-45854f27d087
+        title: Text-to-Image Generation Workspace

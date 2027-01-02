@@ -1,0 +1,1 @@
+Plain Python stdlib only (`pathlib.Path`, `json`, `re`, `uuid`, `time`, `collections.deque`, `os.replace`); atomic persistence relies on write-then-rename semantics on the underlying filesystem.

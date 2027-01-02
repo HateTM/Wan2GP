@@ -1,0 +1,1 @@
+React functional components with TypeScript, `@tanstack/react-query` for server state, raw `<video>` elements with refs for synced benchmark clip playback, and client-side Blob-based CSV export. Styling uses modular `.css` files imported per feature alongside shared `../views.css` tokens.

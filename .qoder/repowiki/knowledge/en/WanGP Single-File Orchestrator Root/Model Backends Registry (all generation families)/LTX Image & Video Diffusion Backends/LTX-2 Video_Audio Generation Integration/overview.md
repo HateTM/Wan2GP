@@ -1,0 +1,1 @@
+Integrates the LTX-2 (19B/22B) video-and-audio diffusion model into WanGP, wiring transformer/VAE/text-encoder components with pipelines, handlers, LoRAs, and UI metadata.

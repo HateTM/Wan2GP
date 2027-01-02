@@ -1,0 +1,11 @@
+The package is organized as a family-of-models entry point under `models/wan/`:
+
+- `wan_handler.py` defines a `family_handler()` class exposing `query_supported_types`, `query_family_maps`, `query_model_family`, `get_lora_dir`, `set_cache_parameters`, and variant-detection helpers (`test_class_i2v`, `test_t2v`, `test_multitalk`, `test_scail2`, etc.) plus static dispatch based on `base_model_type`. Config-to-lora mapping and default MAG-ratio tables per architecture live here.
+- `any2video.py` provides the core `WanAny2V` inference engine used by text/image-to-video variants; `diffusion_forcing.py` exposes `DTT2V`; `ovi_handler.py` + `ovi_fusion_engine.py` handle OVI audio; `df_handler.py` covers diffusion-forcing style models.
+- Subpackages group per-variant implementations: `animate/` (Animate v1/v2), `multitalk/` and `fantasytalking/` (audio-driven), `kiwi/` (Kiwi/Multitalk variant config), `scail*` (SCAIL pose pipelines), `camera_control/` (FunCamera/Uni3C), `vista4d/`, `loxi_edit/`, `wearact/`, `steadydancer/`, `taomate/`, `lynx/`.
+- `modules/` holds shared backbone building blocks reused across variants: `model.py` (WanModel attention blocks), `t5.py` (text encoder), `clip.py` (CLIP/Vision transformers), `vaex` (WanVAE / Wan2_2_VAE / LiveVAE / streaming), `tokenizers.py`, `posemb_layers.py`.
+- `configs/` pairs every model name with JSON definitions (plus `shared_config.py` and three `.py` helpers for wan_t2v/wan_i2v/1.3B families).
+- `__init__.py` uses `lazy_exports` from `shared.startup_imports` to defer loading of heavy submodules (`configs`, `modules`, `DTT2V`, `WanAny2V`) until first use.
+- Per-handler metadata lives in `infos.py`, `df_infos.py`, `ovl_infos.py`, `vace_infos.py` plus `*_prompt_infos.py` files that compose Gradio help strings via `wan_help`.
+
+Dependency direction is inward-only: handlers depend on `modules/` and their own subpackage; cross-variant coupling happens through config names and `family_handler` predicates, never direct imports between sibling variant packages.

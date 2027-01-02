@@ -1,0 +1,1 @@
+Pure PyTorch modules with no heavy external dependencies beyond what ltx_core already pulls in; uses typing `Protocol` + `TypeVar` for the loader contract.

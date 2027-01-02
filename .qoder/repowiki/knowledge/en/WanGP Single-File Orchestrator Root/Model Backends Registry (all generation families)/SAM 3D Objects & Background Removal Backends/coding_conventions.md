@@ -1,0 +1,3 @@
+- Each network class exposes a small set of MMGP tuning hooks such as `_cuda_graph_towers`, `_offload_base_modules`, or `split_linear_modules()` so mmgp can build pooled graphs without tracing operators it cannot handle.
+- Cancellation is propagated uniformly through `check_abort()` imported from `.common` (background removal) or `shared.utils.phase_progress.check_abort` (sam_3d_objects), called at inner loop boundaries rather than on every kernel.
+- MMGP CUDA-graph scope is wired explicitly — `cuda_graphs.scope()` wraps iterative loops (e.g. `pipeline.denoise` step loop) and per-stage calls use `cuda_graphs.run` or `pooled` wrappers instead of plain function calls.

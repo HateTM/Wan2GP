@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/vidu_voices_model/editing_and_attention
+title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+scope:
+    - models/vidu_s3/editing_backbone.py
+    - models/vidu_s3/editing_refiner.py
+    - models/vidu_s3/enhancer.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 06548b94-5175-46ac-b7c0-ac71c120e2c4
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 1e06040e-0f92-43f0-abb5-7421e60626d2
+        title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+    coding_conventions:
+        id: c8ff5764-1504-4cb2-89cd-515237f8fcce
+        title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+    overview:
+        id: 1ddd1a58-bc06-4572-afbd-5882bdf07f00
+        title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+    tech_stack:
+        id: 3e7f910b-80f2-4e93-875a-2f4816c33779
+        title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer

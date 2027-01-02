@@ -1,0 +1,1 @@
+Bundle of JSON configuration files defining defaults, per-model profiles, and accelerator presets used to run various text-to-image/video and audio models.

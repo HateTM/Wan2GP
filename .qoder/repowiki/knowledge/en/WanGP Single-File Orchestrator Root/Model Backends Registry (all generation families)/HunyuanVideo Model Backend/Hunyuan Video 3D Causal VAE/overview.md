@@ -1,0 +1,1 @@
+Variational autoencoder backends for the HunyuanVideo model, providing causal-convolutional 3D encoders/decoders with streaming decode and tile-based tiling for GPU memory efficiency.

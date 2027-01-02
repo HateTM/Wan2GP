@@ -1,0 +1,1 @@
+An image editor plugin for WanGP that provides a layer-based canvas, subject posing in 3D, and reversible Deepy-driven edit proposals with project persistence.

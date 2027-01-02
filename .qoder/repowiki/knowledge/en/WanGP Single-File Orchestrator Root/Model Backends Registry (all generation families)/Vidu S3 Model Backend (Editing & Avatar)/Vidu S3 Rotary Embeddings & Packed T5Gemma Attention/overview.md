@@ -1,0 +1,1 @@
+Implements Vidu S3's video-aware rotary position embeddings (PyTorch + Triton) and an unpacked, per-caption packed attention routing for T5Gemma encoders.

@@ -1,0 +1,1 @@
+Frontend feature that lets users pose a 3D humanoid rig and camera within the Wan2GP Studio workflow, exporting rendered pose/silhouette/depth maps back into node params or settings.

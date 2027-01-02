@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/kugelaudio
+title: KugelAudio TTS Text-to-Speech Backend
+scope:
+    - models/TTS/kugelaudio/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 9cbdff39-f25d-4925-b021-21fb641238fb
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: f8d6b91e-7e3e-4118-a475-fb2ef7998ce2
+        title: KugelAudio TTS Text-to-Speech Backend
+    coding_conventions:
+        id: fabffd51-4b8b-4ca6-b74e-911ece79814a
+        title: KugelAudio TTS Text-to-Speech Backend
+    overview:
+        id: f97c002a-1d33-4eaf-8759-ed0d84796dc8
+        title: KugelAudio TTS Text-to-Speech Backend
+    tech_stack:
+        id: 203be3ec-7dd5-4602-821e-07efb9201953
+        title: KugelAudio TTS Text-to-Speech Backend
+    unique_setup_and_commands:
+        id: 2146b090-58ef-4ed0-93ef-312048a73cfd
+        title: KugelAudio TTS Text-to-Speech Backend

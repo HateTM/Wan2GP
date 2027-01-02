@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: shared_libs
+title: WanGP Shared Library & Deep Engine
+scope:
+    - shared/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f882855e-4c14-4704-953f-109c5263e1ee
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 3d9d59a1-9a89-4084-b387-4dc78e9c41cf
+        title: WanGP Shared Library & Deep Engine
+    coding_conventions:
+        id: 97317ff1-11d1-44f9-9411-a2872b41e182
+        title: WanGP Shared Library & Deep Engine
+    overview:
+        id: a0abad21-47e3-4141-8b03-e2c131041fed
+        title: WanGP Shared Library & Deep Engine
+    tech_stack:
+        id: 8362bbb8-48af-486d-a522-10cf6cb4e2ef
+        title: WanGP Shared Library & Deep Engine
+    unique_setup_and_commands:
+        id: c740700d-b6f6-48f1-b51e-99534f45f5ed
+        title: WanGP Shared Library & Deep Engine

@@ -1,0 +1,1 @@
+Defines starter and pipeline workflow templates on Studio native IR v1 and resolves their model roles against the installed WanGP models and processors at runtime.

@@ -1,0 +1,1 @@
+Built on Gradio (UI), PIL for images, postprocessing spatial/temporal upsampler APIs for GPU upscalers, and the shared `wangp_plugins`/MCP tool registry; JSON files under `settings/{image,video}` define the reusable templates.

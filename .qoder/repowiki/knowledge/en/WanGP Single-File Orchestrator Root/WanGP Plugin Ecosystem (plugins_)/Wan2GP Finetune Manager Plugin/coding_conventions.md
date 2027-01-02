@@ -1,0 +1,5 @@
+- Network requests go through `fm_security.url_problem()` and the module's SafeRequest/limited download helpers instead of raw `urllib` calls.
+- External dependencies (HfApi, CivitAI clients) are lazy-imported inside functions so the plugin loads even when those libraries are missing.
+- Finetune JSONs are validated centrally in `_validate_finetune_data` (with an optional `registry=True` mode that requires complete HTTPS URLs) before any settings are written.
+- Paths that must not leak into generated recipes are stripped via the `_PATH_SETTING_KEYS` whitelist when building settings for Wan2GP.
+- User-supplied identifiers are routed through `_safe_model_ref` / `_sanitize_fin_id` which reject `'..'`, empty values and anything outside the `_MODEL_REF_RE` pattern.

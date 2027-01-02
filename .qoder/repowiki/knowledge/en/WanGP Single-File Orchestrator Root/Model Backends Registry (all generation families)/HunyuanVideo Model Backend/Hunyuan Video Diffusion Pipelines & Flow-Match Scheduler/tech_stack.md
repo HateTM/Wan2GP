@@ -1,0 +1,1 @@
+Built on `diffusers==0.29.2` base code (`SchedulerMixin`, `ConfigMixin`, `BaseOutput`, `DiffusionPipeline`, `LoraLoaderMixin`, `TextualInversionLoaderMixin`) and `torch`; uses `mmgp` for model offloading/runtime and `einops` for tensor rearrangement. Time scheduling follows the SD3 time-shift formula rather than classic DDIM noise schedules.

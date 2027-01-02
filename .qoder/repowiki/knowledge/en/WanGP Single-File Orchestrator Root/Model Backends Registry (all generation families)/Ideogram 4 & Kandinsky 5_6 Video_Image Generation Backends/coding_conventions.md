@@ -1,0 +1,5 @@
+- Weight-loading uses `accelerate.init_empty_weights()` to build the module graph on meta tensors, then `mmgp.offload.load_model_data(..., writable_tensors=False, default_dtype=...)` to stream safetensors onto it, followed by `.eval().requires_grad_(False)`.
+- Checkpoint state-dict keys are stripped of wrapper prefixes (`model.diffusion_model.`, `diffusion_model.`, `model.`) before load via a small preprocess function passed to the offload helper.
+- Float32-sensitive modules (time embeddings, output layers) are pinned with `module._lock_dtype = torch.float32` so MMGP does not cast their arguments to BF16.
+- Each family exposes a static-method-only `family_handler` class implementing `query_supported_types`, `query_model_family`, `query_family_infos`, `query_model_def`, `query_model_files`, and `load_model` — no instance state between families.
+- Task mode (t2v/i2v/t2i/i2i) is derived by substring matching on the lower-cased model type name in a `_infer_task` helper rather than an explicit enum field.

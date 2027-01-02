@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/publications
+title: Deepy Prime Publications & Scheduled Jobs Viewer
+scope:
+    - plugins/publications/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b284ceb7-1907-4f3a-8ee3-897d6727d59c
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 5fbca982-5687-4aeb-896c-599ad1eacb9a
+        title: Deepy Prime Publications & Scheduled Jobs Viewer
+    coding_conventions:
+        id: 48cd3757-7f59-49b6-93c6-67af4588f7b3
+        title: Deepy Prime Publications & Scheduled Jobs Viewer
+    overview:
+        id: 7ca63801-5cea-48b3-9145-ade85ec7c666
+        title: Deepy Prime Publications & Scheduled Jobs Viewer
+    tech_stack:
+        id: 5d3bf95f-f493-4f42-b20b-d56371b79295
+        title: Deepy Prime Publications & Scheduled Jobs Viewer

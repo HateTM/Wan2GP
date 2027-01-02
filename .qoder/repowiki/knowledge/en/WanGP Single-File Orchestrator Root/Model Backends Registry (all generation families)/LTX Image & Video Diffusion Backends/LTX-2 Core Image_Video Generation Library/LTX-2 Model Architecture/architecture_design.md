@@ -1,0 +1,8 @@
+The package is organized into four sibling sub-packages that together compose the LTX-2 model graph:
+- `transformer/`: core DiT-style diffusion transformer (adaln, attention, feed_forward, rope, timestep_embedding, text_projection, modality). Exposes `LTXModel` / `X0Model` (`model.py`) and three `*Configurator` classes (`LTXModelConfigurator`, `LTXAudioOnlyModelConfigurator`, `LTXVideoOnlyModelConfigurator`) in `model_configurator.py`, plus utility maps/constants like `LTXV_MODEL_COMFY_RENAMING_MAP`.
+- `audio_vae/`: audio autoencoder/vocoder pipeline (`audio_vae.py`, `vocoder.py`) built from primitives (`resnet.py`, `downsample.py`, `upsample.py`, `causal_conv_2d.py`, `attention.py`) and a dedicated `ModelConfigurator`.
+- `video_vae/`: video encoder/decoder (`video_vae.py`, `diffusion_video_decoder.py`) with temporal/spatial tiling (`tiling.py`, `keyframes.py`), streaming helpers (`streaming.py`, `sampling.py`) and normalization/ops modules; exposes `VideoEncoder`, `VideoDecoder`, `encode_video`, `decode_video`.
+- `upsampler/`: latent-space spatial upsampler (`spatial_rational_resampler.py`, `pixel_shuffle.py`, `blur_downsample.py`, `res_block.py`) wrapping `LatentUpsampler`.
+- `common/normalization.py` provides shared normalization layers used by both transformer and VAE blocks.
+
+Cross-cutting contract: `model_protocol.ModelConfigurator` Protocol declares `from_config(cls, config) -> ModelType`. Every sub-package ships an `__init__.py` re-exporting its public API, and every major component has a paired `model_configurator.py` implementing `from_config` that builds it from a dict — this is the only allowed entry point for loading model weights/configuration, decoupling shape/dtype decisions from construction code.

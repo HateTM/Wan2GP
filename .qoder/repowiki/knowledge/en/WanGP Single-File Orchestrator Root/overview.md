@@ -1,0 +1,1 @@
+The repo root wires every child module into one launchable WanGP host: wgp.py is the bootstrapping entrypoint that imports shared libs, mmgp runtime, model backends, plugin/postprocess registries and profiles, while sibling tooling (setup.py, Dockerfile, entrypoint.sh) ships them.

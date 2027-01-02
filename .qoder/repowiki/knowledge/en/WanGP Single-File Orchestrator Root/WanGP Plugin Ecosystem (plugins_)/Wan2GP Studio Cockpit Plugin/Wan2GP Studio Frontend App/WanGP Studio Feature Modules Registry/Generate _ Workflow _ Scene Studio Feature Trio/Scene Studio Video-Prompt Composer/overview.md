@@ -1,0 +1,1 @@
+Feature-scoped React UI that builds storyboard-style scene prompts by combining schema-driven form sections, reference images, poses, model handoff, and job submission.

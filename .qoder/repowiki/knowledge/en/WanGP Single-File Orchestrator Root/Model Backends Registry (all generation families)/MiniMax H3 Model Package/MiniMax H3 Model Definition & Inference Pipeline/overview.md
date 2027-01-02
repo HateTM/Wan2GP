@@ -1,0 +1,1 @@
+Defines the MiniMax-H3 audio-video transformer and its WanGP inference pipeline, including sampling solvers, phase control, tiling, and the H3-Image variant.

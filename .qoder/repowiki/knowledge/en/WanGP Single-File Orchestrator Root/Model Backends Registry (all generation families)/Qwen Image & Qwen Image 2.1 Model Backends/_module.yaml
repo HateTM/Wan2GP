@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/qwen_image_family
+title: Qwen Image & Qwen Image 2.1 Model Backends
+scope:
+    - models/qwen/
+    - models/qwen21/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a36ade91-2c03-4695-82db-665f22435078
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: fd30374d-e918-45b5-9d51-441b416cc10a
+        title: Qwen Image & Qwen Image 2.1 Model Backends
+    coding_conventions:
+        id: bedfcf3f-9382-4ca6-9cd7-68d27a779598
+        title: Qwen Image & Qwen Image 2.1 Model Backends
+    overview:
+        id: 5d18fb6f-9176-4d92-a2c9-5722922458e1
+        title: Qwen Image & Qwen Image 2.1 Model Backends
+    tech_stack:
+        id: 061f1da7-665e-4dbb-93db-0e7e2d403e61
+        title: Qwen Image & Qwen Image 2.1 Model Backends
+    unique_setup_and_commands:
+        id: 5e2cde69-0e98-4fc1-885d-d97cd7de3eae
+        title: Qwen Image & Qwen Image 2.1 Model Backends

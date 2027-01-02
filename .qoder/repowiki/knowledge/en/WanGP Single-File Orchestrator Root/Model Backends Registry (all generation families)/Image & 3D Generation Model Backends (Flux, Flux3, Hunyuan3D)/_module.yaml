@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/image_generation_models
+title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+scope:
+    - models/flux/
+    - models/flux3/
+    - models/hunyuan3d/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/moss_and_other_image
+      reason: Moss-Image diffusion family (MOSSFET+VAE) shares DiT+VAE architecture pattern with Flux/Flux3 handlers exposed under the same image_generation_models registry.
+kk_module_id: 6036236d-a2e9-4e21-96f6-ce2449074d4a
+kk_cards:
+    architecture_design:
+        id: 69fe46bf-4aed-41f9-89ef-d4f96a62f9a3
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+    coding_conventions:
+        id: 384e9693-2356-4b23-b573-78a17bb50190
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+    overview:
+        id: b494a7ce-3bc0-4a3a-a9bc-ff709b73007f
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+    tech_stack:
+        id: 624bcb44-fecf-46ec-8454-60e2d7a54cd6
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+    unique_setup_and_commands:
+        id: 9254ccdd-9639-415f-97e4-0f4855b19e2e
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)

@@ -1,0 +1,19 @@
+schema_version: 1
+module_path: model_backends/minimax_h3
+title: MiniMax H3 Model Package
+scope:
+    - models/minimax_h3/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/vidu_voices_model
+      reason: Minimax H3 AudioVideo transformer uses packed-token sequence layout similar to Vidu S3's attention routing to optimize single-GPU inference.
+kk_module_id: 1306f32c-a497-4bec-b70b-2ddc11710042
+kk_ordinal: 18
+kk_cards:
+    architecture_design:
+        id: 8628a0c2-42ff-403f-9d9e-2b50b6bc1dd1
+        title: MiniMax H3 Model Package
+    overview:
+        id: a0dc1a91-5102-4288-84dc-f59503deb684
+        title: MiniMax H3 Model Package

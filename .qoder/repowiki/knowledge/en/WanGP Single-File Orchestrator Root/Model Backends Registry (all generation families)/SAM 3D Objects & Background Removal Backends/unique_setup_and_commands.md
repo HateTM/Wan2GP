@@ -1,0 +1,1 @@
+`prepare.py` has a `__main__` CLI: `python prepare.py <source_dir> <output_root> [--convrot]` converts original Meta `moge.pt` / `<stage>_generator.ckpt` into staged `*_bf16.safetensors` and optionally runs `convrot()` to produce int8 ConvRot checkpoints.

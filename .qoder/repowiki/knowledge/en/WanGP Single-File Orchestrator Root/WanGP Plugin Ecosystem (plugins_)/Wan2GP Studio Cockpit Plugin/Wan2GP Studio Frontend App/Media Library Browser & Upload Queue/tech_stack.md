@@ -1,0 +1,1 @@
+React + TypeScript, Zustand (`create(...)`) for the shared lightbox UI store, TanStack Query (`useQuery`, `useQueryClient`) for data fetching and invalidation, and native Web APIs (`AbortController`, `ResizeObserver`, `<dialog>`) rather than a third-party library.

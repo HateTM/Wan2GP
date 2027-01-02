@@ -1,0 +1,1 @@
+WanGP plugin providing template-driven restoration, outpainting, upscaling and interpolation for images and long videos with chunked processing, resume support, and an agent API.

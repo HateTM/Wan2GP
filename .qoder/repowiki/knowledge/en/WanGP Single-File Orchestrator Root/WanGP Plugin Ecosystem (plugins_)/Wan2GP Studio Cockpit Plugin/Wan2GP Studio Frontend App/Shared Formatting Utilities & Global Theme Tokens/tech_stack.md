@@ -1,0 +1,1 @@
+Plain TypeScript (no framework-specific utilities) + raw CSS using native CSS custom properties and `:root`; no post-processing toolchain evident in scope.

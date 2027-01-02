@@ -1,0 +1,1 @@
+Manages the global job queue for the WanGP Studio SPA, subscribing to per-job SSE event streams and rendering active, filtered, and tracked jobs in a React view.

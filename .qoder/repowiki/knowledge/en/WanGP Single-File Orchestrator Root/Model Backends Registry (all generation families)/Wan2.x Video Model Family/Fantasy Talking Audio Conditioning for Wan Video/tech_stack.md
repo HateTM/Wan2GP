@@ -1,0 +1,1 @@
+PyTorch; HuggingFace `transformers.Wav2Vec2Model`/`Wav2Vec2Processor` for audio embedding; `librosa` for 16 kHz resampling and slicing; `imageio` + ffmpeg for output video writing; external projection head served as `fantasy_proj_model.safetensors` and loaded through `mmgp.offload` with `accelerate.init_empty_weights`.

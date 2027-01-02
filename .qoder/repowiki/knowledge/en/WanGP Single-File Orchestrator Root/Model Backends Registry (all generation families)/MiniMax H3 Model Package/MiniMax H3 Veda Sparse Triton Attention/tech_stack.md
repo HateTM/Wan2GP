@@ -1,0 +1,1 @@
+PyTorch + Triton JIT kernels with BF16 compute path; predictor modules stored in safetensors (WanGP H3 Veda format, 50 layers × 56 heads × 128 dim).

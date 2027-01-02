@@ -1,0 +1,1 @@
+Frontend feature for generating media jobs: parameter schema resolution and editable form state, plus a live SSE-backed queue monitor showing per-job progress and status.

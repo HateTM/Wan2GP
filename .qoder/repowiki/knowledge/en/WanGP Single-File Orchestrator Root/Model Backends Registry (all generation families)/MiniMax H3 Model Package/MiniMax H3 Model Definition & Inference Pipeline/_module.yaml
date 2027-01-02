@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/minimax_h3/h3_models_and_pipeline
+title: MiniMax H3 Model Definition & Inference Pipeline
+scope:
+    - models/minimax_h3/transformer.py
+    - models/minimax_h3/pipeline.py
+    - models/minimax_h3/h3_image.py
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/minimax_h3/components
+      reason: MiniMax H3 image variant and H3 video transformer share the same packed-token sequence layout and Sol-H3 decoder, differing only in conditioning modality.
+kk_module_id: 9520aea4-48e7-473f-8f6d-120ae0b4def6
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: e5bb0a92-cd5b-485c-b9c0-fdea4a637b8a
+        title: MiniMax H3 Model Definition & Inference Pipeline
+    coding_conventions:
+        id: 3afa1d4d-3583-4bbb-976d-f57162baa968
+        title: MiniMax H3 Model Definition & Inference Pipeline
+    overview:
+        id: 31aeb8ad-3ba8-4cff-aec2-e32edb62d39b
+        title: MiniMax H3 Model Definition & Inference Pipeline
+    tech_stack:
+        id: fd24f433-ca30-4cfa-860f-5eeeb494f1ea
+        title: MiniMax H3 Model Definition & Inference Pipeline

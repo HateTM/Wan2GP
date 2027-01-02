@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech
+title: TTS Text-to-Speech Model Family Backends
+scope:
+    - models/TTS/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b0c3b712-e2f9-499b-a2e4-0b69b3a8b288
+kk_ordinal: 22
+kk_cards:
+    architecture_design:
+        id: 3552204f-fae9-476f-9ad8-663e3c5884cc
+        title: TTS Text-to-Speech Model Family Backends
+    coding_conventions:
+        id: 3b6a6931-acc0-4890-852f-317baef85bf1
+        title: TTS Text-to-Speech Model Family Backends
+    overview:
+        id: 3cb90278-6660-47d0-8af5-22e2769bec29
+        title: TTS Text-to-Speech Model Family Backends
+    tech_stack:
+        id: 6fe08d5f-03c8-4d9d-967d-cf99c287f00c
+        title: TTS Text-to-Speech Model Family Backends

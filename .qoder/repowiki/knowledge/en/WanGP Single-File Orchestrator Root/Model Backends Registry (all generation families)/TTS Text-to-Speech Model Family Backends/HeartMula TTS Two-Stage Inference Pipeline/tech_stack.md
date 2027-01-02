@@ -1,0 +1,1 @@
+PyTorch + Hugging Face `PreTrainedModel` for the LM, custom `mmgp` offload + `accelerate.init_empty_weights` for low-VRAM weight streaming, `mmgp.runtime` for memory-graph management, and a local `tokenizers.Tokenizer` fed by `tokenizer.json` shipped with the weights.

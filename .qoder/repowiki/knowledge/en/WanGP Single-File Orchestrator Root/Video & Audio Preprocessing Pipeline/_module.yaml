@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: preprocessing
+title: Video & Audio Preprocessing Pipeline
+scope:
+    - preprocessing/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/model_management_plugins
+      reason: Video-mask creator plugin leverages preprocessing implementations (SAM3/MatAnyOne segmentation) to generate masks from video inputs.
+    - path: plugins/wandini
+      reason: WanDini image editor uses preprocessing for subject posing in 3D (depth/mask) and leverages postprocessing pipeline for Deepy-driven edit proposals.
+kk_module_id: 130afec4-00a0-4e4e-a211-3bd97c0721a1
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 610e800e-e2d3-4d3f-98ae-78fb02afc8da
+        title: Video & Audio Preprocessing Pipeline
+    coding_conventions:
+        id: f09cf637-4ac7-4dfa-a972-6afb7a5f578b
+        title: Video & Audio Preprocessing Pipeline
+    overview:
+        id: 6cc39512-1e3f-4e23-b89c-a050bbe5fbf1
+        title: Video & Audio Preprocessing Pipeline
+    tech_stack:
+        id: e6c224e8-6ac9-48dc-b296-fdafac8c4ab7
+        title: Video & Audio Preprocessing Pipeline
+    unique_setup_and_commands:
+        id: f760ec17-e7e7-4892-90c3-6e9d813af725
+        title: Video & Audio Preprocessing Pipeline

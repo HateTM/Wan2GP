@@ -1,0 +1,5 @@
+- Encoders expose paired `load_text_encoder` and `load_tokenizer` factory functions that accept an explicit path or fall back to a type->path registry (`TEXT_ENCODER_PATH` / `TOKENIZER_PATH`), resolving missing values via `files_locator.locate_folder` or env vars.
+- Every output tensor wrapper is a `@dataclass` subclass of `transformers.utils.ModelOutput` carrying `hidden_state`, `attention_mask`, `hidden_states_list`, and `text_outputs` fields (e.g. `TextEncoderModelOutput`).
+- Model loading uses `mmgp.offload.fast_load_transformers_model(..., writable_tensors=False)` and then pins `final_layer_norm` to `text_encoder.norm` / `text_encoder.model.norm` for downstream normalisation.
+- Prompt conditioning is supplied as a dict with a `template` key containing `{}` placeholders, validated at init time with assert statements for both text and video prompts.
+- Progress reporting during encoding goes through `shared.utils.phase_progress.text_encoding_progress`, and layer-wise optimization goes through `shared.utils.layerwise_encoding.encode_together`.

@@ -1,0 +1,1 @@
+FastAPI (with `app.get/post` decorators, `StreamingResponse` for SSE, `FileResponse`/`HTMLResponse`), Python type annotations via `from __future__ import annotations`.

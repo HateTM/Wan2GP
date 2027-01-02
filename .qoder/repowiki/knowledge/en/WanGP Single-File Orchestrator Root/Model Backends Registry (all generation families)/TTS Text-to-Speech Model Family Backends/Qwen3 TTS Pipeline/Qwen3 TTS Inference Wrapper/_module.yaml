@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/qwen3/qwen3_inference
+title: Qwen3 TTS Inference Wrapper
+scope:
+    - models/TTS/qwen3/inference/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d0d59260-7358-4044-aa1e-70b5a38fe49f
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 0030b16d-6520-490f-ab78-f06dc53111f5
+        title: Qwen3 TTS Inference Wrapper
+    coding_conventions:
+        id: 6aac45ac-206a-4e07-a237-ba2dff48ff54
+        title: Qwen3 TTS Inference Wrapper
+    overview:
+        id: 2751d0f5-2766-4c20-a8fd-31eb5d7f3bf1
+        title: Qwen3 TTS Inference Wrapper
+    tech_stack:
+        id: caf90c9a-6907-4887-9389-19a2f8f69e87
+        title: Qwen3 TTS Inference Wrapper

@@ -1,0 +1,5 @@
+- HTTP responses are accessed through `apiFetch` / `postJson` / `deleteJson` in `api/client.ts` rather than direct `fetch`, and errors are thrown as the typed `ApiError` class exposing `status`, `detail`, `state`, and `report`.
+- API base URLs are always derived from `getApiBase()` (reading `meta[name="studio-api-base"]`), never hard-coded strings.
+- Long-running queries opt into visibility-gating by spreading the result of the `useVisiblePolling(interval)` helper, setting `refetchIntervalInBackground: false` while keeping a numeric interval for resume-on-visible behavior.
+- Each route's view component is registered lazily via `React.lazy(() => import('../features/...'))` in `App.tsx`, keyed by the route's `key` field from `ROUTES`.
+- Request/response payload shapes are declared as named interfaces in `api/types.ts` and reused across multiple domain API modules instead of being redefined inline.

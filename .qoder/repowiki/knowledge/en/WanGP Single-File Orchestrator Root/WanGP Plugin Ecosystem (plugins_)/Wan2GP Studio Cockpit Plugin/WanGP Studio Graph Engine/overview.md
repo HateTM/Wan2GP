@@ -1,0 +1,1 @@
+Orchestrates WanGP Studio's native IR graph lifecycle: template/ComfyUI import produce IR, the runtime executes it with caching, post-processor dispatch, persistence, and run recording.

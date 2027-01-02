@@ -1,0 +1,1 @@
+PyTorch with einops rearrange, OpenCV + PIL + imageio for video/frame I/O, NumPy for geometry math.

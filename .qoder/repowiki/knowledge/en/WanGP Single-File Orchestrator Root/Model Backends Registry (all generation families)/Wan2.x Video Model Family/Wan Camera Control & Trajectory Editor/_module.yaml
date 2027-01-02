@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/camera_and_trajectory
+title: Wan Camera Control & Trajectory Editor
+scope:
+    - models/wan/camera_control/
+    - models/wan/wanmove/
+    - models/wan/trajectory_editor/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 767d2e62-0f97-4151-ac98-abedb31f93a3
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: a98922bc-7807-4f70-b897-9deb2be8ca06
+        title: Wan Camera Control & Trajectory Editor
+    coding_conventions:
+        id: 8982e15e-20f4-4ea2-96a0-0fb0f5c07268
+        title: Wan Camera Control & Trajectory Editor
+    overview:
+        id: 5197e083-469a-422f-a674-0c8f701301c1
+        title: Wan Camera Control & Trajectory Editor
+    tech_stack:
+        id: 8d84c0fe-7280-46c8-9828-7a6709a5ff98
+        title: Wan Camera Control & Trajectory Editor
+    unique_setup_and_commands:
+        id: f2702f60-0e0c-4605-abbe-97c6861ddee4
+        title: Wan Camera Control & Trajectory Editor

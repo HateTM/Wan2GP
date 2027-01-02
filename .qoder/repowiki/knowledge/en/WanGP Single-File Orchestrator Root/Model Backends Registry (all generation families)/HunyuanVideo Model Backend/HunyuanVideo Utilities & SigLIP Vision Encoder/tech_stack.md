@@ -1,0 +1,1 @@
+PyTorch + torchvision; HuggingFace `transformers` `SiglipImageProcessor` / `SiglipVisionModel`; `PIL` for image primitives; `imageio.mimsave` for mp4 writing; `einops.rearrange` for tensor layout changes.

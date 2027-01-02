@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/dashboard_bench_models_plugins
+title: Dashboard, Benchmark & Models Feature Views
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/dashboard/
+    - plugins/wan2gp_studio/frontend/src/features/benchmark/
+    - plugins/wan2gp_studio/frontend/src/features/models/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 77239299-9d63-4aed-ba14-2312b9e86fdf
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 3736832e-5d14-4884-b6de-f6c05e3ef648
+        title: Dashboard, Benchmark & Models Feature Views
+    coding_conventions:
+        id: 45343aaf-f6d3-4813-82a0-9cc2525bca7f
+        title: Dashboard, Benchmark & Models Feature Views
+    overview:
+        id: 2abbd488-ca6c-4203-bbac-2cee41fce717
+        title: Dashboard, Benchmark & Models Feature Views
+    tech_stack:
+        id: d83cd384-9407-4bcf-b228-d419d36554a4
+        title: Dashboard, Benchmark & Models Feature Views

@@ -1,0 +1,6 @@
+- Each conditioning strategy is implemented as a subclass of `ConditioningItem` exposing `apply_to(latent_state, latent_tools)` returning a new `LatentState` rather than mutating in place.
+- Shape compatibility between input latents and target is checked at runtime and raised as `ConditioningError` when mismatched.
+- Input latents are converted to token sequence form via `latent_tools.patchifier.patchify(...)` before being concatenated or spliced into the state.
+- Temporal position arrays are computed through `get_pixel_coords(...)` and then scaled by `latent_tools.fps` (and optionally downscaled spatial axes) before being concatenated into `positions`.
+- `denoise_mask` entries are derived from a `strength` float via `1.0 - strength`, and reference/prepend branches set masks to zero to keep reference tokens fixed.
+- Negative `frame_idx` values are treated as prepend semantics (legacy convention) and require slicing off the first frame's tokens and offsetting positions accordingly.

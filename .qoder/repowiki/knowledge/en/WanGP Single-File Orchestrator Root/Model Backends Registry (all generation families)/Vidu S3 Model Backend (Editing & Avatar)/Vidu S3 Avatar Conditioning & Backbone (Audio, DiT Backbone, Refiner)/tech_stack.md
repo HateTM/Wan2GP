@@ -1,0 +1,1 @@
+PyTorch nn.Module subgraphs built for CUDA Graph replay via mmgp `cuda_graphs.scope()` / `runtime.ensure_loaded`; libav-driven `load_audio` resampling to 48 kHz; wav2vec2 extractor + HuggingFace `extractor` feeding torch tensors; optional quantized KV staging (q4/q8/bf16) backed by `shared.attention_kit.quantize_q4_into`/`quantize_q8_into`.

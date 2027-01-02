@@ -1,0 +1,1 @@
+PyTorch + Diffusers `ModelMixin` + `einops` rearranges; audio front-end is a fine-tuned Wav2Vec2 built on `huggingface/transformers` Wav2Vec2 configs; loudness normalisation via `pyloudnorm` and resampling via `librosa`; GPU offloading through `mmgp.offload`. Optional flash-attn backends are probed at import time in `attention.py`.

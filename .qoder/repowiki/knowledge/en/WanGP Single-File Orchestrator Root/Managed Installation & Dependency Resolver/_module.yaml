@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: installation_tooling
+title: Managed Installation & Dependency Resolver
+scope:
+    - installation/
+    - scripts/
+source_files: []
+depends_on: []
+related_to:
+    - path: manager_app
+      reason: Manager Tauri installer/launcher consumes managed environments produced by the standalone CLI resolver (journal + per-version rollbacks) when booting WanGP.
+kk_module_id: 7fba12f3-e3a9-465f-9833-8fe770a657d6
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: d7004379-5e31-4799-adc1-152871cacfd8
+        title: Managed Installation & Dependency Resolver
+    coding_conventions:
+        id: d028a0dd-28dc-4db8-a619-013f3111201d
+        title: Managed Installation & Dependency Resolver
+    overview:
+        id: f5257d22-2648-4668-afb1-c660d25873c0
+        title: Managed Installation & Dependency Resolver
+    tech_stack:
+        id: 094bbda7-c695-4bdc-882d-473774d3a940
+        title: Managed Installation & Dependency Resolver
+    unique_setup_and_commands:
+        id: b6514e60-581d-4987-ae7c-e8beae035beb
+        title: Managed Installation & Dependency Resolver

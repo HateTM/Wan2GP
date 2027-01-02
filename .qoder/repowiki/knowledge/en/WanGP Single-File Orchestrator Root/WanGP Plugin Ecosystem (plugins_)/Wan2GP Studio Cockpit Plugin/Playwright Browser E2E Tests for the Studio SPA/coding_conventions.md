@@ -1,0 +1,4 @@
+- Each test file prepends its own directory and the repo root onto `sys.path` before importing package modules, keeping imports resolvable without installing the plugin as a package.
+- Fake execution jobs implement a threaded `_run` loop using `threading.Event` and a poll-based `_sleep` method so cancellation can be signalled mid-run, mirroring the real `SessionJob` contract used by the executor.
+- Model metadata and defaults are built inline per-test dictionaries (`_GenSession._metadata`, `self._models`, `self._defaults`) describing `model_type`, `outputs`, `media_inputs`, and `availability` instead of loading them from disk.
+- Page interaction uses `page.get_by_test_id(...)` selectors paired with `page.wait_for_selector` / `expect` assertions, avoiding CSS/XPath selectors throughout the suite.

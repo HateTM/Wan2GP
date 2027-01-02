@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/wan_video_family
+title: Wan2.x Video Model Family
+scope:
+    - models/wan/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 41074a0c-85ee-4113-ada6-ce35a70aa1ff
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 5c99df3c-791e-4a62-aefa-5e55667eeb9f
+        title: Wan2.x Video Model Family
+    coding_conventions:
+        id: 3cbdc478-2351-4d47-925d-135d46ee2c62
+        title: Wan2.x Video Model Family
+    overview:
+        id: 9319b7a8-dce3-44d7-8a2b-ebd6d081e635
+        title: Wan2.x Video Model Family
+    tech_stack:
+        id: 31edd69c-5386-4ce3-b5dc-061bd2c2a397
+        title: Wan2.x Video Model Family
+    unique_setup_and_commands:
+        id: 2ea70368-e917-4ddd-9815-18397ee68163
+        title: Wan2.x Video Model Family

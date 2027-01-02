@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/index_tts2
+title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+scope:
+    - models/TTS/index_tts2/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 80410546-5ae9-4f2d-8e88-9a45fa43f712
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 2870fb02-d47b-4c2d-b171-f4b6fdc3e0c8
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+    coding_conventions:
+        id: ed9291c9-7429-4225-b3fe-7e5c044ea5f0
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+    overview:
+        id: ece30589-ea7d-4b02-add2-75d3b4413afd
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+    tech_stack:
+        id: 0acca211-6411-4734-82eb-aae945a15f2b
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+    unique_setup_and_commands:
+        id: 5791ef88-3138-4262-b1d4-2b0b706ac37f
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline

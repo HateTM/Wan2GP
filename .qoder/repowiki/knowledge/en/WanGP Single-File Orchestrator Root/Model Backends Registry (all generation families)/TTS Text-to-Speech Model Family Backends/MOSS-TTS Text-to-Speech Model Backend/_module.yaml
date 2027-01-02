@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/moss_tts
+title: MOSS-TTS Text-to-Speech Model Backend
+scope:
+    - models/TTS/moss_tts/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 488b45b8-3825-4129-8f5e-7fd28df2914a
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 3da7f58f-d32b-4c4f-9742-792b5f188336
+        title: MOSS-TTS Text-to-Speech Model Backend
+    coding_conventions:
+        id: 2cf89744-7673-42cd-b10d-7ca55a018894
+        title: MOSS-TTS Text-to-Speech Model Backend
+    overview:
+        id: 319a7f10-68f3-4a0a-a0a4-3294208b6ad1
+        title: MOSS-TTS Text-to-Speech Model Backend
+    tech_stack:
+        id: a9e46acc-e9fd-4d1d-a96e-6c1393badd97
+        title: MOSS-TTS Text-to-Speech Model Backend

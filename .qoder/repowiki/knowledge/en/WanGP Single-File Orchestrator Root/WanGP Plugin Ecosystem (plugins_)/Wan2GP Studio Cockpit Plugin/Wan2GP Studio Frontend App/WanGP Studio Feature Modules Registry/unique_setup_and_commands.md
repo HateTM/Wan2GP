@@ -1,0 +1,1 @@
+New features are added by dropping a `{Name}View.tsx` folder under `features/` and registering it as a `RouteDef` entry in `app/routes.tsx` with a group/stage/hash; there is no per-feature build config.

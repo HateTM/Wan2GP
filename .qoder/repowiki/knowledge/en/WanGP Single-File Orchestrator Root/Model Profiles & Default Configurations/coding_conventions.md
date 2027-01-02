@@ -1,0 +1,4 @@
+- Each JSON file represents one self-contained runnable preset with a human-readable filename describing model + steps (e.g. `Lightning t2v v1.0 2 Phases - 4 Steps.json`).
+- Default configs under `defaults/` use a common top-level shape with `model.name`, `model.architecture`, `model.URLs`, `resolution`, `batch_size`, and optional prompt.
+- Quantized / alternate-runtime variants of a base model are expressed as sibling files sharing the same prefix but ending with qualifiers such as `_nvfp4`, `_q4`, `_gguf_q8_0`, `_lightx2v`, `_fastwan`.
+- Accelerator presets under `profiles/` are organised in folders whose names match the target model profile they augment, and use descriptive suffixes like `_presets`, `_recipes`, `_accelerators`, `_distilled_presets`.

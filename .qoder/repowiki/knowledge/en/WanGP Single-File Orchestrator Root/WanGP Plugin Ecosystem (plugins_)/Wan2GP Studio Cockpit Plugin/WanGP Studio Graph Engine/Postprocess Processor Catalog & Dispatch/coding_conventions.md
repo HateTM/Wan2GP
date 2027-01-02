@@ -1,0 +1,5 @@
+- Heavy WanGP modules (`postprocessing`, `preprocessing`, `shared.utils.download`) are imported inside functions or gated by `host.host_loaded()` rather than at module top, keeping headless processes free of torch/diffusers imports.
+- Per-item errors during discovery are accumulated into an `errors` list instead of raising, so one broken processor or preprocessor does not invalidate the whole catalog (`except Exception: ... pass`).
+- All public catalogue/query functions go through the thread-local `get_catalog`/`set_catalog_provider` seam (`_provider` + `_cached` + `threading.Lock`) so unit tests can inject `ProcessorCatalog.from_dict(...)`.
+- User-visible error strings are built through helper helpers (`_label`, `_article`, `_preview`) so `coerce_parameter` and `postprocess_problems` produce uniform human-readable messages.
+- Legacy serialized values (`*scale`, concatenated `rife4`) are parsed once by `split_method_value` against known IDs, producing `ResolvedPostprocess(legacy=True)` when the catalog cannot resolve them.

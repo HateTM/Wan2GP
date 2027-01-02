@@ -1,0 +1,1 @@
+FastAPI-hosted Studio cockpit that serves a React SPA over a single `/api/` namespace, backed by a native IR graph engine, Scene Studio service, and lazy media index.

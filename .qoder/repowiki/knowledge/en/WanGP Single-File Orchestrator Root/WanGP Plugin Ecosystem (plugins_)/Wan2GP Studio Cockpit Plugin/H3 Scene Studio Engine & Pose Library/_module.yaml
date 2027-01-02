@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/scene_studio_service
+title: H3 Scene Studio Engine & Pose Library
+scope:
+    - plugins/wan2gp_studio/scene_studio/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ef917681-617c-4244-ab26-c6bcf79109f8
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 3b41c576-5fcc-4027-a48e-f52d39a474e0
+        title: H3 Scene Studio Engine & Pose Library
+    coding_conventions:
+        id: 63b1b226-78f9-4d32-85c5-bfe32a0eb888
+        title: H3 Scene Studio Engine & Pose Library
+    overview:
+        id: 9389278a-2e3b-4182-a708-c97f7a082bce
+        title: H3 Scene Studio Engine & Pose Library
+    tech_stack:
+        id: 524747a6-dd4a-4475-adae-d1d9e588c761
+        title: H3 Scene Studio Engine & Pose Library
+    unique_setup_and_commands:
+        id: 59e9cf81-b64d-46df-acf0-3e21d6a0f0a8
+        title: H3 Scene Studio Engine & Pose Library

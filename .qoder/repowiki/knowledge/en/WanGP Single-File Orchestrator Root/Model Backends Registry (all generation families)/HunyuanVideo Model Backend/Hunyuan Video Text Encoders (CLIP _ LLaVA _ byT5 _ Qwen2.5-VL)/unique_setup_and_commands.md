@@ -1,0 +1,1 @@
+The 1.5 encoder reads model/tokenizer paths from `MODEL_BASE`, `TEXT_ENCODER_PATH`, `TOKENIZER_PATH` environment variables; if a tokenizer lacks a `chat_template`, it auto-loads `chat_template.json` or `chat_template.jinja` from the same directory as the tokenizer root.

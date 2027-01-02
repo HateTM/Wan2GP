@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: profiles_and_defaults
+title: Model Profiles & Default Configurations
+scope:
+    - profiles/
+    - defaults/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c53d72f2-59da-4fc4-a096-57a7d00d68b3
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 676489d7-d815-450a-b0e7-410df405ff29
+        title: Model Profiles & Default Configurations
+    coding_conventions:
+        id: fdd3953f-ae4f-4e46-ac5a-891c2b33c937
+        title: Model Profiles & Default Configurations
+    overview:
+        id: c691bfd5-5b88-4982-9f8e-823113270509
+        title: Model Profiles & Default Configurations
+    tech_stack:
+        id: 5fe1f46a-e6f7-484a-bbb9-6d77719b3570
+        title: Model Profiles & Default Configurations

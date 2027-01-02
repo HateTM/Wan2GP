@@ -1,0 +1,1 @@
+Runs as a WanGP app at `/showrunner` and requires a Deepy Prime agent (`WanGPHost.director_unavailable` rejects Zero agents); GPU VRAM pressure and KV-cache quantization are advised through `WanGPHost.deepy_advice` using `shared/deepy/config` defaults (context tokens < 64K triggers guidance).

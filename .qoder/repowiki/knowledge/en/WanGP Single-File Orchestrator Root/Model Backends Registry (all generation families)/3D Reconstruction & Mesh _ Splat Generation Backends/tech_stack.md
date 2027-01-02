@@ -1,0 +1,1 @@
+PyTorch with MMGP (`mmgp.offload`, `init_empty_weights`) for checkpoint-native mixed-dtype loading; HuggingFace `accelerate` for empty-weight model construction; OpenCV/Numpy for pre- and post-processing; optional FLUX.2 AutoEncoder used as the TripoSplat VAE; DINOv2/DINOv3 vision encoders; rectified-flow Euler sampling for TripoSG and FlowEulerCfgSampling for TripoSplat.

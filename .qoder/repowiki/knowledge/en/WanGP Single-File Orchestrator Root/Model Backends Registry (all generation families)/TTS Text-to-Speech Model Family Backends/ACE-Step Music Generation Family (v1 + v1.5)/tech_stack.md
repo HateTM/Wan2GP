@@ -1,0 +1,1 @@
+PyTorch + diffusers (`DiffusionPipeline`-style scheduling reused from SD3) for the original model; HuggingFace transformers (`PretrainedConfig`, `Qwen3ForCausalLM`, `Qwen3Model`) for ACE-Step 1.5; optional vLLM-backed LM engine via `shared.llm_engines.lmgp.vllm_support`; `mmgp` offload runtime; torchaudio for mel/vocoder.

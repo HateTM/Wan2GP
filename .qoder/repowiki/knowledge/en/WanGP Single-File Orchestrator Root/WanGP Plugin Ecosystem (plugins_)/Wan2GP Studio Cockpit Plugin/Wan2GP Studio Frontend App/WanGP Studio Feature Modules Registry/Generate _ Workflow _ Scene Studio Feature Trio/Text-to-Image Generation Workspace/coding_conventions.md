@@ -1,0 +1,4 @@
+- Per-model state is persisted in `sessionStorage` under the keys `studio.generate.modelType` and `studio.generate.drafts.v1`, and all read/write paths wrap `setItem`/`getItem` in try/catch to tolerate unavailable storage.
+- Component-scoped selectors use Zustand's `useStore(store, selector)` pattern (e.g. `useGenerateUiStore((s) => s.selectedModel)`) rather than subscribing to the whole store.
+- Settings reconciliation uses `reconcileForModel(previous, schema, defaults)` followed by `settingsEqual(settings, defaults)` to derive dirty/draft status instead of ad-hoc equality checks.
+- Heavy optional sub-features (e.g. PoseCameraModal) are loaded with `lazy(() => import(...).then(...))` and wrapped in `<Suspense>` so they never load on initial render.

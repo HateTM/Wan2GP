@@ -1,0 +1,1 @@
+Gradio-based UI with custom drag-and-drop JavaScript injected into the page; plugins implement the `WAN2GPPlugin` base class from `shared.utils.plugins`; plugin manifests are JSON files (`plugin_info.json`).

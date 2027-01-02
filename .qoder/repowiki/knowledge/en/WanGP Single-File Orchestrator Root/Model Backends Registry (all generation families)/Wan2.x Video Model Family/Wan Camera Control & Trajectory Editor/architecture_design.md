@@ -1,0 +1,12 @@
+Three sibling subpackages serve two cooperating layers under `models/wan/`:
+
+- `camera_control/` — the reusable camera-engine core.
+  - `trajectory.py` is the shared path factory: it resolves either a `.npz` (Vista4D cam_c2w + intrinsics) or `.txt` (CameraCtrl/RealEstate10K pose) custom path through `_load_pose_txt` / `_load_npz`, normalises them relative to frame 0, or delegates preset modes (`push_in`, `truck_left/right`, `pan_left_45` … in `CAMERA_PRESET_CHOICES`) to Vista4D's `_generate_target_camera_trajectory`. `build_camera_path()` returns `(c2w [F,4,4], intrinsics [F,4])` consumed by both downstream adapters.
+  - `fun_camera.py` implements the light adapter port of VideoX-Fun: `SimpleAdapter` + `ResidualBlock` downsample Plucker embeddings per latent frame into `[1,dim,lat_frames,h,w]` features via `pipeline.model.control_adapter`; `prepare_fun_camera()` ties this together with `build_camera_path` and the scene-depth constant `FUN_CAMERA_SCENE_DEPTH = 6.0`.
+  - `uni3c.py` ports Uni3C's PCD controller onto the Wan2.1 Image2Video 14B: depth is estimated from the start image via Depth Anything 3 Metric (`_estimate_metric_depth`), lifted to coloured points (`_lift_points`) and rendered along the camera path (`_render`) using the Torch point-z-buffer renderer; holes + camera rays feed `Uni3CControlNet` whose `Uni3CBlock`s add residuals after early transformer blocks via `get_nd_rotary_pos_embed` RoPE. `prepare_uni3c(...)` is the single entry producing `{render_latents, condition_features, freqs}` conditioned on the same `build_camera_path` interface.
+  - `infos.py` holds UI/handler metadata only: `CAMERA_PRESET_CHOICES`, strength/guide setting dicts, and the static documentation blocks (`*_INFOS`, `*_DEEPY_INFOS`) injected into prompts. It has no runtime dependencies on the other modules.
+  - Dependency direction inside the package is strictly `fun_camera.py → trajectory.py` and `uni3c.py → trajectory.py`; `infos.py` depends on nothing here.
+
+- `wanmove/trajectory.py` — a thin wrapper re-exporting/referencing trajectory logic used by the wanmove model mode.
+
+- `trajectory_editor/app.py` — an independent Flask+matplotlib desktop visualizer (TkAgg backend) that uploads images, accumulates freehand/circle tracks into `.pth` arrays stored under `BASE_DIR/tracks/<id>.pth`, renders overlay PNGs under `images_tracks/`, and writes a `test.yaml` index. It is decoupled from the camera engine and only shares concepts like the fixed `FIXED_LENGTH = 121` track length.

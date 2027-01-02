@@ -1,0 +1,6 @@
+- Public contracts are declared as Pydantic subclasses of `Contract`, which sets `extra='forbid'` and `allow_inf_nan=False` to reject unknown fields.
+- IDs and hashes are validated as `Key` (hex[32]) / `Asset` (hex[64]) / `Color` (#rrggbb) typed aliases rather than raw strings.
+- Background work is expressed through pydantic `Request` models fed into `jobs.Job`, and progress updates go through a shared asyncio `Event` subclass.
+- Deepy-facing actions are registered through `register_deepy_action` with explicit `uses_gpu=False` and documented parameter schemas from `intelligence.Change.model_json_schema()`.
+- Model-dependent code (Masks suspend/release, jobs, intelligence) is imported lazily inside methods to avoid importing heavy dependencies during plugin discovery.
+- Web UI static assets are served with a `no-cache` Cache-Control override so edited toolbar scripts always revalidate.

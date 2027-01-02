@@ -1,0 +1,1 @@
+`config.example.json` documents required setup: copy to `config.json` and insert an HF `registry_token`; optional `civitai_api_key`, `civitai_nsfw`, and `civitai_site` control CivitAI search defaults. Registry publishing uses `tools/publish_adult_space.py`; tests live under `tests/`.

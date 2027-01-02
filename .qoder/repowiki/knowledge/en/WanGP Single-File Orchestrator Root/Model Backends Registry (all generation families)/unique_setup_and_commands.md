@@ -1,0 +1,1 @@
+New families are added by creating a subdirectory under `models/`, implementing a `family_handler` (or a `*_main.py` script), and registering its model entries in `models/_settings.json`; `python -m wan` or the main CLI will then discover it via the metadata catalog.

@@ -1,0 +1,1 @@
+Plugin registry that discovers, loads, validates and dispatches spatial-upscaling, frame-interpolation/3D-texturing, and audio post-processors, exposing them as interchangeable process types to WanGP.

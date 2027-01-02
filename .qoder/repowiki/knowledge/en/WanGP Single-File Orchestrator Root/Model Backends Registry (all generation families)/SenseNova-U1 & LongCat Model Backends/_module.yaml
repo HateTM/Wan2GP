@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/sensenova_and_longcat
+title: SenseNova-U1 & LongCat Model Backends
+scope:
+    - models/sensenova_u1/
+    - models/longcat/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/tts_text_to_speech
+      reason: SenseNova-U1 text/image model and LongCat avatar pipeline both integrate voice/Wav2Vec2 audio backends alongside visual generation for multimedia outputs.
+kk_module_id: 309cdef6-0992-4d51-9cbb-6abe1eb0ddd1
+kk_ordinal: 20
+kk_cards:
+    architecture_design:
+        id: 0c40c525-ffdb-419b-b22f-c8c3eb936dea
+        title: SenseNova-U1 & LongCat Model Backends
+    coding_conventions:
+        id: c62c2655-d3a5-4c73-9cbe-80646c91d024
+        title: SenseNova-U1 & LongCat Model Backends
+    overview:
+        id: 93e9f8da-ad06-4280-a7e8-04660a978f46
+        title: SenseNova-U1 & LongCat Model Backends
+    tech_stack:
+        id: 274e06cc-a868-4fc7-a9c2-fa9458b899fb
+        title: SenseNova-U1 & LongCat Model Backends
+    unique_setup_and_commands:
+        id: d051fe0a-6983-45d2-afb4-86fb6c7f7f96
+        title: SenseNova-U1 & LongCat Model Backends

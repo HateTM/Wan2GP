@@ -1,0 +1,1 @@
+Native PyTorch implementations for two WanGP model backends: a SAM-based same-camera 3D object/person reconstruction pipeline and built-in background-removal networks (BiRefNet, U²-Net, Swin).

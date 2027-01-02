@@ -1,0 +1,3 @@
+- PyTorch diffusion stack built on HuggingFace `diffusers` (`DiffusionPipeline`, `FlowMatchEulerDiscreteScheduler`, `AutoencoderKL`, `VaeImageProcessor`) with a locally vendored `ZImagePipeline` derived from Apache-2.0 upstream.
+- Text encoder is `Qwen3ForCausalLM` (HuggingFace `transformers`) with GGUF tensor-name remapping via `shared.utils.gguf_mapping` for non-HF naming.
+- Weight I/O and quantization go through the repo's own `mmgp` / `wgp` modules (`offload.load_model_data`, `save_model`, `save_quantized_model`, `runtime.lookup_on_cpu`) instead of plain `torch.load`.

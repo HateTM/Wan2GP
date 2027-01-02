@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/vidu_voices_model/avatar_components
+title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+scope:
+    - models/vidu_s3/avatar_audio.py
+    - models/vidu_s3/avatar_backbone.py
+    - models/vidu_s3/avatar_light.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e73828b0-7718-46ad-bf19-18a4e7c2fde8
+kk_cards:
+    architecture_design:
+        id: e58a430b-f5ad-4da4-af3e-77cbb018dc18
+        title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+    coding_conventions:
+        id: fcd7daa4-b041-41da-8262-d83fb647922b
+        title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+    overview:
+        id: 57dde4dc-a9c8-4b7f-8e44-7b6d9e313e2f
+        title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+    tech_stack:
+        id: 5ac4883f-5181-4295-b202-10ed6f28ab1a
+        title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)

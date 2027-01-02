@@ -1,0 +1,1 @@
+Single-process FastAPI (uvicorn) serving both the `/api/` REST surface and the pre-built Vite bundle from `web/spa/`; SSE is used as the shared push channel from backend job/graph runners to the React client.

@@ -1,0 +1,5 @@
+- Each backend exposes a `model_factory` class whose `__init__` builds modules under `init_empty_weights()` then calls `mmgp.offload.load_model_data(..., default_dtype=None, fp32_dtype=torch.bfloat16)` to keep checkpoint dtypes intact.
+- Model definitions are driven by JSON configs (`configs/<backend>.json`) read at init rather than hard-coded hyperparameters.
+- Intermediate activations are cached on CPU through `TextEncoderCache.encode(...)` keyed by content digests (e.g. SHA1 of image bytes), with `parallel=True` and batched layer passes.
+- Long-running generation methods are wrapped with `@generation_progress` and call `set_phase_status` / `check_abort` / `tqdm` bars so WanGP's UI and interrupt signal stay in sync.
+- Checkpoint preparation scripts iterate over safetensors keys with `safe_open(..., framework="pt", device="cpu")`, rewrite or split tensors on the fly, and stream results without holding full tensors in memory.

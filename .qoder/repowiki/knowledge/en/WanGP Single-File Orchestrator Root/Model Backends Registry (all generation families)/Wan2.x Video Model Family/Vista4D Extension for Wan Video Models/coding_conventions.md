@@ -1,0 +1,4 @@
+- Patchable embeddings support an `init_mode` string (`zero_init` / `wan_patch_embed` / `wan_patch_embed_frozen`) that selects weight initialization or reusing the base model's Conv3d.
+- Optional latent branches are gated with `is_batch_none` checks so that a missing RGB or mask input transparently skips its branch without error.
+- Patchify outputs are paired with a `(f, h, w)` tuple passed as `check_patchify_match` downstream so spatial dimensions are asserted to stay consistent across branches.
+- Per-block extensions on the base Wan model are attached dynamically via `block.cam_encoder` / `block.projector` attributes rather than subclassing.

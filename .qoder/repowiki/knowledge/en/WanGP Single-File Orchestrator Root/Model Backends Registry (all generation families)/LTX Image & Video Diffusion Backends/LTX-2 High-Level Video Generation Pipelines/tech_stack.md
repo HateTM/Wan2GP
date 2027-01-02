@@ -1,0 +1,1 @@
+PyTorch with bfloat16 dtype; uses mmgp runtime (via `distilled.py`) and Comfy-model registry keys for loading transformer/VAE/text-encoder weights; leverages Euler-Ancestral/Euler/Res2s diffusion steps and CFG/MultiModal guiders from `ltx_core`.

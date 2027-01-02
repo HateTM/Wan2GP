@@ -1,0 +1,1 @@
+WanGP integration of the Shengshu Vidu S3 family, exposing video-to-video editing and portrait-avatar animation through the shared `family_handler` interface with streaming chunked inference.

@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/sam_objects_and_background_removal
+title: SAM 3D Objects & Background Removal Backends
+scope:
+    - models/sam_3d_objects/
+    - models/background_removal/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e7924ade-95f8-46b3-9732-27e4d5b10744
+kk_ordinal: 15
+kk_cards:
+    architecture_design:
+        id: dd7776d1-d8e2-47ef-8a2e-ada4d2510a13
+        title: SAM 3D Objects & Background Removal Backends
+    coding_conventions:
+        id: f4819092-54dc-4014-b47e-936a738e2237
+        title: SAM 3D Objects & Background Removal Backends
+    overview:
+        id: ddd6f446-b93f-4921-93ed-94f062768b9f
+        title: SAM 3D Objects & Background Removal Backends
+    tech_stack:
+        id: 4cd14b0d-2ea0-4a67-beb2-a96924ff08bb
+        title: SAM 3D Objects & Background Removal Backends
+    unique_setup_and_commands:
+        id: b6e89d3c-601a-4668-b979-d2f5d7a658a3
+        title: SAM 3D Objects & Background Removal Backends

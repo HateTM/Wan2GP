@@ -1,0 +1,1 @@
+Implements Ovi's dual-stream video + audio diffusion backbone, integrating a text-to-video / image-to-video UNet-style transformer with an audio UNet via fused cross-attention.

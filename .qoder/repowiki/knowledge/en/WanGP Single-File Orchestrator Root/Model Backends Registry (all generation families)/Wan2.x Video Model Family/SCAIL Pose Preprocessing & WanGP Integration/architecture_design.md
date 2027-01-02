@@ -1,0 +1,9 @@
+Two parallel top-level packages:
+- `models/wan/scail/`: runtime integration.
+  - `processor.py` exposes `ScailPoseProcessor`, an orchestrator that lazily loads DWpose (`scail_pose_dwpose.DWposeDetector`) and the bundled NLF checkpoint, then chains `scail_pose_align3d` (camera param solving), `scail_pose_nlf` (SMPL fitting, COCO conversion, image rendering), `scail_pose_multi` (person selection) and `scail_pose_taichi_cylinder` / `cylinder_renderer` (cylindrical pose overlay).
+  - `nlf/` is a vendored fork of the upstream NeRF-localizer-field codebase (eager loader in `eager.py`, multi-person model in `multiperson_model.py`, plus `ptu`, `ptu3d`, `warping`, `plausibility_check`, `person_detector`).
+  - `model_scail.py` defines token-level injection hooks: `build_scail_pose_tokens` (concatenates all-ones mask with 16ch pose latents → `pose_patch_embedding` Conv3d → flatten/transpose) and `after_patch_embedding_scail` (adds pose embeddings into latent x). These are called from the surrounding WanModel via patch-embedding hooks rather than subclassing.
+  - Checkpoint converters `convert_scail.py` (SAT/DeepSpeed fused QKV → diffusers names such as `patch_embedding` / `pose_patch_embedding`) and `scail2/convert_scail2.py` (SPT-2 SAT → safetensors with mbf16 policy) sit next to the pipeline they feed.
+- `models/wan/scail2/`: currently only holds the SCAIL-2 converter; no separate runtime here — scail2 poses flow through the same `models/wan/scail/processor.py`.
+
+Dependency direction: `processor.py` depends on `nlf/`, the three `scail_pose_*` modules and the two draw/align helpers; `model_scail.py` has no dependency on the processor — it only mutates tensors produced by the caller. CUDA is asserted at processor init ("SCAIL pose preprocessing requires CUDA (GPU-only)").

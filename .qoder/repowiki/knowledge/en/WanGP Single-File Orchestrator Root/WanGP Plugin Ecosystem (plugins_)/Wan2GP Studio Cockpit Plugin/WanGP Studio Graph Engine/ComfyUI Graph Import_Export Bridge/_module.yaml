@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/comfy_integration
+title: ComfyUI Graph Import/Export Bridge
+scope:
+    - plugins/wan2gp_studio/graph/comfy/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/graph_engine/intermediate_representation
+      reason: ComfyUI bridge validates imported graphs against the canonical IR schema before handing them off to the executor pipeline.
+kk_module_id: 3d171930-073d-4b1b-9e24-47dd89eb5bca
+kk_cards:
+    architecture_design:
+        id: d3440164-eb12-4371-97b5-86ce5d5546a9
+        title: ComfyUI Graph Import/Export Bridge
+    coding_conventions:
+        id: 26980efe-5952-4705-86c5-d988aac2655c
+        title: ComfyUI Graph Import/Export Bridge
+    overview:
+        id: af979d44-cbf2-420f-a646-a5f12ee40611
+        title: ComfyUI Graph Import/Export Bridge
+    tech_stack:
+        id: 04a2f76c-403d-4a69-adb2-501e6df656d0
+        title: ComfyUI Graph Import/Export Bridge

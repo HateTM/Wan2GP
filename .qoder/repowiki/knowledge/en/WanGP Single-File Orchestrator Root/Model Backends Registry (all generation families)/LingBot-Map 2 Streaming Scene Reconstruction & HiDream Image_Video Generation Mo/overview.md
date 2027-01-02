@@ -1,0 +1,1 @@
+Adapted reference implementations of LingBot-Map 2 streaming 3D scene reconstruction and HiDream's Qwen3-VL-based diffusion pipeline, registered as WanGP model families.

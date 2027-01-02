@@ -1,0 +1,1 @@
+`parse_audio` automatically triggers download of Wav2Vec2 weights and tokenizer files via `shared.utils.download.process_files_def_if_needed(query_download_def())`; no manual `huggingface-cli login` or pre-download step is needed. Projection weights must be present as `fantasy_proj_model.safetensors` resolved by `shared.utils.files_locator.locate_file`.

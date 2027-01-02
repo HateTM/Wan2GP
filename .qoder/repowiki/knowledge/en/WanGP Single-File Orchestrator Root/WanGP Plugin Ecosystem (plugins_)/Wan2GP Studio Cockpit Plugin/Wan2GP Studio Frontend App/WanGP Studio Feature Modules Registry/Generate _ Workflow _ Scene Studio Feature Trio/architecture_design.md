@@ -1,0 +1,4 @@
+All three panes are registered as child routes in `app/App.tsx` (`generate`, `workflow`, `scene-studio`) and lazily code-split via dynamic `import()`; `DOCK_HIDDEN_ROUTES` keeps them outside the left dock nav. Cross-feature wiring is done indirectly rather than by direct imports:
+- Each feature owns its own React state layer (`generateUiStore.ts`, `graphStore.ts`, `useWorkflowRuns.ts/useWorkflowTemplates.ts`) and does not import from siblings.
+- All three drive job execution against the same `@/queue` pipeline and can surface outputs in the shared `media/` gallery (via `MediaDock`, `MediaPickerDialog`, and the `mediaRoles` schema adapter).
+- `pose-camera/`, `parameters/`, `models/`, and `queue/` are sibling cross-cutting modules used by more than one of the three features rather than owned by any single one.

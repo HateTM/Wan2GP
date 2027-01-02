@@ -1,0 +1,1 @@
+Pure Python with `from __future__ import annotations` for postponed evaluation and standard-library typing only; no third-party runtime dependencies.

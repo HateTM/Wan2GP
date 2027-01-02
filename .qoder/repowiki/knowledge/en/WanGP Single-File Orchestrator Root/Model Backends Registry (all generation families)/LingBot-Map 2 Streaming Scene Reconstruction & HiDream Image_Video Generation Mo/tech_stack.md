@@ -1,0 +1,1 @@
+PyTorch inference over mmgp offloaded models; OpenCV / FFmpeg for LingBot-Map view decoding; Transformers' Qwen2VL/Qwen3VL processor/tokenizer stack for HiDream; MMGP state rings for INT8 KV history; Accelerate `init_empty_weights` for zero-init model construction.

@@ -1,0 +1,1 @@
+Open-source inference backend for KugelAudio text-to-speech, combining a Qwen2-based language model with acoustic/semantic tokenizers and a diffusion head that predicts speech latents via DPM-Solver sampling.

@@ -1,0 +1,2 @@
+- Bootstrap-sensitive imports (native libstdcxx preload, CUDA device selection, memory allocator tuning, MPS patch) run in a fixed order at the top of `wgp.py` before the heavy torch/mmgp/model imports, so any new cross-child capability added to the host is inserted into this ordered section rather than lazily inside functions.
+- Third-party capabilities are integrated by adding entries to the same `model_handler_sources` / `model_definition_sources` dicts populated at startup, so plugins and built-in families reuse one dispatch path instead of branching elsewhere.

@@ -1,0 +1,5 @@
+- Expensive third-party modules (Transformers, MMGP engines, shared utilities) are imported lazily inside methods rather than at module top level to keep import cost low.
+- Shared constants such as the task tuple, asset folder name, and preset numbers (e.g. `TASKS`, `PREFILL_CHUNK_TOKENS`, `SEGMENT_MAX_SECONDS`) are declared as module-level constants in `pipeline.py` and reused across the handler/pipeline/wrapper layers.
+- Human-facing strings (INFOS, PROMPT_INFOS, DEEPY_INFOS) live in `help.py` and are referenced verbatim by both the handler's `query_model_def` and the Deepy tool, keeping UI/help and runtime logic separated.
+- Offloading is configured declaratively via an `offload_def` dict (with `pipe`, `coTenantsMap`, optional `budgets`) returned alongside the wrapped `TranscriptionModel`.
+- Interrupt/cancellation is propagated through a `_interrupt` flag on the pipeline that every decode loop checks before processing the next token.

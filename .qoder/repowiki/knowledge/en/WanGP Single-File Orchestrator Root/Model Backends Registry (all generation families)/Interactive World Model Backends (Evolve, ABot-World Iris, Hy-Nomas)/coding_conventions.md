@@ -1,0 +1,6 @@
+- Model construction uses `accelerate.init_empty_weights()` as a context manager to instantiate the transformer, then fills weights via `mmgp.offload.load_model_data(..., default_dtype=torch.bfloat16, writable_tensors=False)`.
+- Each backend exposes a top-level `model_factory` class taking `(model_filename, model_type, base_model_type, text_encoder_filename, save_quantized=...)` that builds the transformer, VAE/text encoder and holds a mutable `session` field.
+- Interactive worlds are represented as a `manifest` dict plus a session object, persisted through `world_file.py` and continued by replaying segment history rather than re-deriving.
+- Camera poses are expressed as numpy/OpenCV (right×down×forward) 4x4 SE(3) matrices, with preset trajectory names resolved by string lookup and key bindings parsed into per-frame deltas in `camera.py`.
+- CPU-bound text encoding is dispatched through `shared.utils.text_encoder_cache.TextEncoderCache` so repeated prompts share hidden states across calls.
+- Long-running generation loops call `check_abort()` alongside tqdm progress hooks (`generation_progress`, `set_phase_status`) provided by `shared.utils.phase_progress`.

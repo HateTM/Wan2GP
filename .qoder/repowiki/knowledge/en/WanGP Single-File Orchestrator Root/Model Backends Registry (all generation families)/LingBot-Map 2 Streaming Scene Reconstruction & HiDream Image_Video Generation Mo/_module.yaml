@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/lingbot_map2_and_hidream
+title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models
+scope:
+    - models/lingbot_map2/
+    - models/hidream/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: d374cc1a-a073-4d05-82e3-1b3f28c9a680
+kk_ordinal: 17
+kk_cards:
+    architecture_design:
+        id: 84a5a98e-89ea-426d-8577-7875b1cc9721
+        title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models
+    coding_conventions:
+        id: e2d7592c-1a9a-4271-990d-448817ac83f3
+        title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models
+    overview:
+        id: 943f15fa-35cd-4c82-82f2-f92fca8a5512
+        title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models
+    tech_stack:
+        id: e3600cdc-b7c6-4d2a-860e-17c96b1a82d9
+        title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models

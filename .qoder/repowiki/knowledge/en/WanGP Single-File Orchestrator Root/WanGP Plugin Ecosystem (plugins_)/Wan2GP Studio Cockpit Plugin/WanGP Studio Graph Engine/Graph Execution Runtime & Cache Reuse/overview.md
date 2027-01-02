@@ -1,0 +1,1 @@
+Executes Studio native IR graphs through a WanGP session with topological scheduling, output caching based on deterministic content hashes, and concurrent thread-managed run lifecycle.

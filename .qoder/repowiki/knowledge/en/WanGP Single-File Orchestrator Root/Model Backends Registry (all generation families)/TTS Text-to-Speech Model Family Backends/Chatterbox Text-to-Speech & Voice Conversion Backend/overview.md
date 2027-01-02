@@ -1,0 +1,1 @@
+WanGP integration for the ResembleAI Chatterbox multilingual TTS/VC pipeline, combining T3 (LLM-based speaker control), S3GEN (autoregressive codec synthesis), a voice encoder, and tokenizer.

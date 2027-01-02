@@ -1,0 +1,1 @@
+Provides model-family handlers and pipelines for image generation (Flux/Flux2/Klein/Chroma) and 3D asset generation (Hunyuan3D shape + paint/texturer), integrating with WanGP's model-loading and prompt-enhancement framework.

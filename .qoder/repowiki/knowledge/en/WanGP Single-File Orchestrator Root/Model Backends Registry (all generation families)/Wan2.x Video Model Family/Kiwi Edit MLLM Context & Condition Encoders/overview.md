@@ -1,0 +1,1 @@
+Runtime for Wan2.2 Kiwi-edit variants: Qwen2.5-VL-based multimodal text context encoder plus patch-embedding condition embedders and variant dispatch.

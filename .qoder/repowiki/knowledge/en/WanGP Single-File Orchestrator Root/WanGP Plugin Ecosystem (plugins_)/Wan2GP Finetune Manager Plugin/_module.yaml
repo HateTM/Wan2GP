@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: plugins/finetune_manager
+title: Wan2GP Finetune Manager Plugin
+scope:
+    - plugins/Wan2GP-finetune-manager/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/model_management_plugins
+      reason: Model management plugins and finetune manager both browse/edit model registries; one manages files, other loads community/adult models for publishing.
+kk_module_id: 71d47046-5f7a-4584-b11c-888380e968a8
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 744d7b2b-1681-4f6a-8c7a-5530e060cb70
+        title: Wan2GP Finetune Manager Plugin
+    coding_conventions:
+        id: 6b922c24-14bd-4f4d-b7b1-f1843035ddce
+        title: Wan2GP Finetune Manager Plugin
+    overview:
+        id: 80d5dd0d-43bc-44d3-99db-56faf198994b
+        title: Wan2GP Finetune Manager Plugin
+    tech_stack:
+        id: 2369da43-ee27-4efd-87a2-ffe33ff23bc8
+        title: Wan2GP Finetune Manager Plugin
+    unique_setup_and_commands:
+        id: 92c49164-70a8-465e-99b2-cb5608bf8519
+        title: Wan2GP Finetune Manager Plugin

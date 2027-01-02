@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio
+title: Wan2GP Studio Cockpit Plugin
+scope:
+    - plugins/wan2gp_studio/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 117ab17e-b641-468a-b929-efad39bb3726
+kk_cards:
+    architecture_design:
+        id: 6eafc757-03ed-4b19-a76f-579d77e043cb
+        title: Wan2GP Studio Cockpit Plugin
+    overview:
+        id: 43539dd8-bedf-45af-a2a3-2e006b62e87e
+        title: Wan2GP Studio Cockpit Plugin
+    tech_stack:
+        id: 47150b6c-8cbf-460a-b4da-f3517b0cabaa
+        title: Wan2GP Studio Cockpit Plugin
+    unique_setup_and_commands:
+        id: 9236c6e7-5568-4147-9793-a7faa1ea55e7
+        title: Wan2GP Studio Cockpit Plugin

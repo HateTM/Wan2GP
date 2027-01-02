@@ -1,0 +1,4 @@
+- Heavy tensors are moved between CPU/GPU with explicit device flags passed down (e.g. `device='cpu'` defaults in `get_embedding`) rather than relying on global devices.
+- Tensor shape gymnastics go through `einops.rearrange`/`repeat` instead of hand-written view/permute chains.
+- Optional or heavy third-party kernels (flash-attn v2/v3, xformers) are gated behind try/except or runtime probes so the module degrades gracefully.
+- Helper modules expose only their public API via `__all__` lists (e.g. `attention.__all__`).

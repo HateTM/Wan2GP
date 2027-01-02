@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/dots_tts
+title: Dots.TTS Speech Synthesis & Editing Backend
+scope:
+    - models/TTS/dots_tts/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a277a6dc-8c12-4c70-83fe-73f19bd8d61c
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 55cfb53d-8748-4a18-a7ff-0f5d341b6ad6
+        title: Dots.TTS Speech Synthesis & Editing Backend
+    coding_conventions:
+        id: fbb71c98-cefe-432c-b1f7-8af5968f0b36
+        title: Dots.TTS Speech Synthesis & Editing Backend
+    overview:
+        id: 8eb7d8fc-6da8-4e36-b77b-8d948b210c5c
+        title: Dots.TTS Speech Synthesis & Editing Backend
+    tech_stack:
+        id: 11b1f19e-fb88-411c-80c8-5395cebdf569
+        title: Dots.TTS Speech Synthesis & Editing Backend
+    unique_setup_and_commands:
+        id: a73f5830-656a-40ea-ba25-293d5619861d
+        title: Dots.TTS Speech Synthesis & Editing Backend

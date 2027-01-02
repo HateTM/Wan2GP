@@ -1,0 +1,1 @@
+Session-scoped Playwright harness that boots a real uvicorn/WanGPStudio FastAPI server and drives headless Chromium against each React SPA screen.

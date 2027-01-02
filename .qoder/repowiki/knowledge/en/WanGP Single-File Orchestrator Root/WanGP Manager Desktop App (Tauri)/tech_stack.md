@@ -1,0 +1,1 @@
+Tauri 2.12 (Rust 2021 edition, Rust 1.90); WebView2 on Windows, GTK+webkit2gtk on Linux; `tauri-plugin-dialog`, `tauri-plugin-single-instance`, `tauri-plugin-clipboard-manager`; `uuid`, `sha2`, `serde_json` for native ops; NSIS installer via `tauri-bundle`.

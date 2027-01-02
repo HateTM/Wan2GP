@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/processor_catalog
+title: Postprocess Processor Catalog & Dispatch
+scope:
+    - plugins/wan2gp_studio/graph/processors/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f170f0ae-8631-4cb8-bd97-ae0353edb507
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 2b66cdd5-3621-4424-b066-3bca3b862ba7
+        title: Postprocess Processor Catalog & Dispatch
+    coding_conventions:
+        id: eb8fde3b-2240-4bbf-957e-d8c97ec20b45
+        title: Postprocess Processor Catalog & Dispatch
+    overview:
+        id: 41dd6576-bb0e-4f5b-8839-c62341f268ca
+        title: Postprocess Processor Catalog & Dispatch
+    tech_stack:
+        id: dc80b1e4-35f7-4f93-ac1b-7918e3bdfcf7
+        title: Postprocess Processor Catalog & Dispatch

@@ -1,0 +1,1 @@
+WanGP adapters for the SenseNova-U1 text/image model (image generation, editing, self-correction) and the LongCat video/avatar pipeline (t2v, avatar voice-driven video with audio/Wav2Vec2/Whisper backends).

@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/queue
+title: Queue & Live Job Tracking
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/queue/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/rest_api_routes
+      reason: Queue view subscribes to per-job SSE event streams exposed by the FastAPI job/history route group for live progress/status updates.
+kk_module_id: 6074fe39-4ba7-40db-aa8b-f9650e4dcffb
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: fb343e1a-9b27-4933-b19a-7758e767ec73
+        title: Queue & Live Job Tracking
+    coding_conventions:
+        id: d91a6417-e016-41bf-87b4-af284b932d78
+        title: Queue & Live Job Tracking
+    overview:
+        id: 756c802a-7073-4803-9cc7-36a8e7044675
+        title: Queue & Live Job Tracking
+    tech_stack:
+        id: bbbdafcd-7d47-4c09-8251-a92471f3c670
+        title: Queue & Live Job Tracking

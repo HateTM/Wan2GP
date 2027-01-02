@@ -1,0 +1,1 @@
+Reusable React components providing modal dialogs with focus trapping, a command palette for keyboard-driven navigation, an onboarding hint banner, and the in-app Help dialog.

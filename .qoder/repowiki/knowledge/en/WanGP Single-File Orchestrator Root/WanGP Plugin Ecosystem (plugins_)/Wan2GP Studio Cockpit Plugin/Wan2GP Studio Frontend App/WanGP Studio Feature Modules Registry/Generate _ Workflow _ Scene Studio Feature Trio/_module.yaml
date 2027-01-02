@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene
+title: Generate / Workflow / Scene Studio Feature Trio
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/generate/
+    - plugins/wan2gp_studio/frontend/src/features/workflow/
+    - plugins/wan2gp_studio/frontend/src/features/scene-studio/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 168e63b5-7a0d-4890-a469-d07db6d73602
+kk_cards:
+    architecture_design:
+        id: 7d195c7b-ffff-45cf-a651-4fbf96f5f5c0
+        title: Generate / Workflow / Scene Studio Feature Trio
+    coding_conventions:
+        id: 9bfcf6bc-48e2-4736-84a9-516614cff2d5
+        title: Generate / Workflow / Scene Studio Feature Trio
+    overview:
+        id: 3e8ed33e-f9e3-43c5-8694-9d7bd1e6a151
+        title: Generate / Workflow / Scene Studio Feature Trio
+    tech_stack:
+        id: 8561482f-676b-4c1b-82ee-7fc7af03efee
+        title: Generate / Workflow / Scene Studio Feature Trio

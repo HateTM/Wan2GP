@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/ideogram_and_kandinsky
+title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+scope:
+    - models/ideogram4/
+    - models/kandinsky5/
+    - models/kandinsky6/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7c2fad8d-74ef-4409-a714-d5c4390f6e62
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 1ca7eecc-0463-470b-8b7b-f96b3ce4aefa
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+    coding_conventions:
+        id: 16d7e17d-51dc-4377-bcd5-68ca6d603cdf
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+    overview:
+        id: a2819199-8703-4b6d-87d8-a04313768aea
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+    tech_stack:
+        id: f562fe85-3d7c-44bb-a206-830e8ba9fe5e
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+    unique_setup_and_commands:
+        id: 2fe05cee-5295-4f88-95b4-77d0f59cac76
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends

@@ -1,0 +1,1 @@
+Python FastAPI + WebSockets for the plugin's own frontend serving; Gradio integration via `WAN2GPPlugin`; depends on Vidu S3 Avatar Mini for the face/animation model, ZONOS3 Mini for speech synthesis, Whisper for transcription, and shared WanGP plugins (`shared.deepy`, `shared.gradio`, `shared.utils`).

@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/minimax_h3/veda
+title: MiniMax H3 Veda Sparse Triton Attention
+scope:
+    - models/minimax_h3/veda/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/vidu_voices_model/attention_kernels
+      reason: MiniMax H3's sparse attention (VEDA/VSA) and Vidu S3's packed T5Gemma attention share block-sparse Triton kernel strategies optimized for single-GPU inference.
+kk_module_id: 6fdf92d2-e157-4371-adb3-c0628d541a06
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 34fae829-2a78-4699-9b56-933899517b96
+        title: MiniMax H3 Veda Sparse Triton Attention
+    coding_conventions:
+        id: 3da7ee2d-c667-4bd4-8873-e9dbe719a6eb
+        title: MiniMax H3 Veda Sparse Triton Attention
+    overview:
+        id: a328e866-a101-4bf9-82eb-dad9c423fff2
+        title: MiniMax H3 Veda Sparse Triton Attention
+    tech_stack:
+        id: e2e5b196-02c2-4563-a855-9ee714988905
+        title: MiniMax H3 Veda Sparse Triton Attention
+    unique_setup_and_commands:
+        id: 43a5c46a-a763-439f-92dd-4802cfeb1599
+        title: MiniMax H3 Veda Sparse Triton Attention

@@ -1,0 +1,1 @@
+Variant registration is purely through adding a handler class (e.g. `class family_handler()`) with the standard query methods and a matching `.json` file under `models/wan/configs/`; no central registry is manually edited — the handler directory itself becomes discoverable by the parent WanGP loader.

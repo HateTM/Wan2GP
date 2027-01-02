@@ -1,0 +1,30 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/unit_and_fixture_tests
+title: Studio Plugin Unit & Fixture Test Suite
+scope:
+    - plugins/wan2gp_studio/tests/
+    - plugins/wan2gp_studio/scripts/
+    - plugins/wan2gp_studio/docs/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/graph_engine
+      reason: Studio unit tests exercise the graph IR, processor catalog, ComfyUI adapters, jobs, media index, scene library and VRAM lifecycle defined by this module.
+kk_module_id: 1b8dc760-035e-4376-b4c5-344293ece78d
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 758ce256-9146-4f38-85f7-99c02e6e2bdb
+        title: Studio Plugin Unit & Fixture Test Suite
+    coding_conventions:
+        id: 08bc5e4d-4510-4233-93e3-50d8983b1f5e
+        title: Studio Plugin Unit & Fixture Test Suite
+    overview:
+        id: 3010108e-df65-4803-9d77-1580b3311375
+        title: Studio Plugin Unit & Fixture Test Suite
+    tech_stack:
+        id: ba2a3a56-8a8d-4752-90e8-92aa6d0e63a1
+        title: Studio Plugin Unit & Fixture Test Suite
+    unique_setup_and_commands:
+        id: e5cc824a-4abf-4767-a155-892aad72a563
+        title: Studio Plugin Unit & Fixture Test Suite

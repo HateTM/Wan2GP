@@ -1,0 +1,5 @@
+- Channel-order transformations between "released" and "WanGP" layouts go through an explicit permutation table (`ROPE_ORDER`) plus index-based reorderings rather than positional assumptions.
+- Per-device/per-width layout lookup results are memoized with `functools.lru_cache(maxsize=None)` and converted to device tensors inside the cached closure.
+- CUDA graph compatibility is opt-in via `mmgp.cuda_graphs.register_constant` for tensors that are read by graphed blocks during `apply_rotary`.
+- In-place Triton writes guard correctness with `tl.debug_barrier()` only when `IN_PLACE` is true and use `tl.constexpr` parameters for compile-time shapes and modes.
+- Packing helpers patch shared Transformer state temporarily and always restore original configuration objects in a `try / finally` cleanup block.

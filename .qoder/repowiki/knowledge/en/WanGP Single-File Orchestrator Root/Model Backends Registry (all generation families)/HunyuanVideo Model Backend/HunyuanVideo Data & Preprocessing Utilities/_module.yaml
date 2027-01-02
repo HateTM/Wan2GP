@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/data_kits
+title: HunyuanVideo Data & Preprocessing Utilities
+scope:
+    - models/hyvideo/data_kits/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7987d1aa-e477-4ef7-a3bb-5d79f8033405
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: db095cd5-310d-46e7-a773-8a6e258d1764
+        title: HunyuanVideo Data & Preprocessing Utilities
+    coding_conventions:
+        id: 5e83cb27-9496-46ae-8bf4-38e8263c2e97
+        title: HunyuanVideo Data & Preprocessing Utilities
+    overview:
+        id: a634a5ef-6051-4b63-bd47-8fc859fa1b93
+        title: HunyuanVideo Data & Preprocessing Utilities
+    tech_stack:
+        id: 2db2793b-4f6d-4958-9d48-dea1cfac7ad4
+        title: HunyuanVideo Data & Preprocessing Utilities

@@ -1,0 +1,1 @@
+Pure Python with `from __future__ import annotations` and `dataclasses.dataclass(frozen=True)` mappings; no third-party runtime dependencies beyond the host project's `..ir` schema.

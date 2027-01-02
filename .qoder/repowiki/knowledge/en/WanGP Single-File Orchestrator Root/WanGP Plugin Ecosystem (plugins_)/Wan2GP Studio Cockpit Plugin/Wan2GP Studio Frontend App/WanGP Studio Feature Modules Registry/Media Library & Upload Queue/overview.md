@@ -1,0 +1,1 @@
+React feature providing the Media Center grid, media picker dialog, lightbox, upload queue, and windowed paging cache for browsing, selecting, and uploading media assets.

@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/ovi_family
+title: OVi Video+Audio Diffusion Model Backbone
+scope:
+    - models/wan/ovi/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 5f80dc64-6c39-422f-a2bf-9f790a6956a8
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 3b4a456f-e0cf-47c2-a196-c4b9d5958a61
+        title: OVi Video+Audio Diffusion Model Backbone
+    coding_conventions:
+        id: abb840f0-8b1e-43cc-8fb6-cf0abd6d38c9
+        title: OVi Video+Audio Diffusion Model Backbone
+    overview:
+        id: 5e088746-2c03-4adc-bcd7-db819df61e8c
+        title: OVi Video+Audio Diffusion Model Backbone
+    tech_stack:
+        id: fb2bad0e-2004-467d-abfc-ded906ad7646
+        title: OVi Video+Audio Diffusion Model Backbone

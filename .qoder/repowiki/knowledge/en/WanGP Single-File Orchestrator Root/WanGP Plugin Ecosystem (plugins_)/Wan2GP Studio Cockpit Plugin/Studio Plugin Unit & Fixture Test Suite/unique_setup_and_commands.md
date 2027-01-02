@@ -1,0 +1,1 @@
+The GPU acceptance test requires a CUDA-capable device and is run from the repository root as `python plugins/wan2gp_studio/scripts/gpu_acceptance.py --model-a TYPE [--model-b TYPE]`, printing one `[acceptance]` line per checkpoint and exiting non-zero if any checkpoint fails.

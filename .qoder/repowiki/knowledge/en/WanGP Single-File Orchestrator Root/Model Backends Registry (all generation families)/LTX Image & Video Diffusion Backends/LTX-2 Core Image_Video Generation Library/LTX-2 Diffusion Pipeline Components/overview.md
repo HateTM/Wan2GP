@@ -1,0 +1,1 @@
+Pluggable diffusion-sampling components — schedulers, guidance strategies, denoising steps, noise injectors, and latent patchifiers — unified by Protocol interfaces.

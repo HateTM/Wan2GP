@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: mmgp_runtime
+title: MMGP GPU-Poor Model Offloading Runtime
+scope:
+    - mmgp/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c18fffe5-616a-4663-bab2-b4045a159fc4
+kk_cards:
+    architecture_design:
+        id: a96ff14b-0455-4813-a53c-2a728ab7a6cf
+        title: MMGP GPU-Poor Model Offloading Runtime
+    coding_conventions:
+        id: 1193305f-3765-433e-8a4f-0a0896310afc
+        title: MMGP GPU-Poor Model Offloading Runtime
+    overview:
+        id: eef3788e-8944-41e5-a04d-677185b9e6c1
+        title: MMGP GPU-Poor Model Offloading Runtime
+    tech_stack:
+        id: 9068783b-363e-47f3-ba60-d0ac8c67c3b8
+        title: MMGP GPU-Poor Model Offloading Runtime
+    unique_setup_and_commands:
+        id: 1b9d2c47-d18c-438d-9d7f-bff416cc1949
+        title: MMGP GPU-Poor Model Offloading Runtime

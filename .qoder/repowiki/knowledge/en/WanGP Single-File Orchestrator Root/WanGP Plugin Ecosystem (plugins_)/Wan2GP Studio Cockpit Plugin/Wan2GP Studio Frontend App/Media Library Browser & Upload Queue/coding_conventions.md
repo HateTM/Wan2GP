@@ -1,0 +1,4 @@
+- Shared transient UI cross-cutting state (lightbox open/id) is kept in a small Zustand store created at module level and consumed via component-level selectors (`useMediaUiStore((s) => s.xxx)`).
+- Windowed/virtualized lists are built by combining a page-sized cache (`PageWindowCache` with PAGE=200, max 3 pages) with `computeVirtualWindow` to derive `startIndex`/`endIndex`, then fetching only missing pages via `listMedia({ limit: PAGE, offset })`.
+- Long-running async effects guard against stale state by capturing an `epochRef.current` value at effect start and skipping cache updates when the epoch has changed since the effect began.
+- Pure logic modules (window math, upload queue) export classes/functions without React imports so they can be unit-tested directly beside their `*.test.ts` file.

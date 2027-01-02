@@ -1,0 +1,3 @@
+- Each test file independently rebuilds the `REPO_ROOT` path by walking up from its own directory and appending `PLUGINS_ROOT` and `REPO_ROOT` to `sys.path` before importing `wan2gp_studio.*`, so tests survive execution from arbitrary working directories.
+- ComfyUI payload fixtures are kept as raw JSON files under `tests/fixtures/comfyui/` and loaded in tests via direct filesystem access rather than constructed programmatically.
+- Tests that need a deterministic processor catalog use the `injected_processor_catalog` fixture to swap the global catalog provider instead of editing module-level state directly.

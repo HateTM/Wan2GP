@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/vidu_voices_model
+title: Vidu S3 Model Backend (Editing & Avatar)
+scope:
+    - models/vidu_s3/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: e892a31c-4a24-4bef-9e51-e65d10d3608f
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: c050c190-b8ba-41a1-8fbc-ca2213d09405
+        title: Vidu S3 Model Backend (Editing & Avatar)
+    coding_conventions:
+        id: 45fa9ae8-e572-427a-a26e-2171c4dd661f
+        title: Vidu S3 Model Backend (Editing & Avatar)
+    overview:
+        id: 6a671219-89e8-4298-a414-15bdd29adb97
+        title: Vidu S3 Model Backend (Editing & Avatar)
+    tech_stack:
+        id: 08c709bc-7add-4db9-8df0-24951e83a8fb
+        title: Vidu S3 Model Backend (Editing & Avatar)

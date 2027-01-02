@@ -1,0 +1,1 @@
+Server-side Scene Studio action engine, transpiled H3 JS prompt generator, save/pose library persistence, DWPose photo analysis and Prompt Enhancer integration.

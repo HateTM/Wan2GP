@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/ace_step_family
+title: ACE-Step Music Generation Family (v1 + v1.5)
+scope:
+    - models/TTS/ace_step/
+    - models/TTS/ace_step15/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 978352dd-6751-47fe-bc42-162682a498a9
+kk_cards:
+    architecture_design:
+        id: 03a38b98-cd35-4a64-93d5-f0289454df62
+        title: ACE-Step Music Generation Family (v1 + v1.5)
+    coding_conventions:
+        id: 780c9cff-3771-4758-8fc1-b6361ee6d0f8
+        title: ACE-Step Music Generation Family (v1 + v1.5)
+    overview:
+        id: c182d6f9-f5a9-4de6-94f1-eb784c8ad944
+        title: ACE-Step Music Generation Family (v1 + v1.5)
+    tech_stack:
+        id: 9680b216-1f84-4dbc-a6a7-541db75371d9
+        title: ACE-Step Music Generation Family (v1 + v1.5)

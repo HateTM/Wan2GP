@@ -1,0 +1,5 @@
+- Per-device/per-shape caches are keyed on tuples and stored on the policy object (e.g. `signature`, `layout`, `index_cache` entries like `("heads",...)`, `("lut", heads)`, `("prefix", heads)`) so repeated forwards skip rebuilds.
+- Heavy-weight computations are split across small tensors sized `heads x n_tiles x dim` rather than full `[H,S,D]` to stay within a fixed `_TILED_BYTES = 128MB` head chunk bound.
+- Triton kernels share a `LaunchTuner(...)` wrapper with a `_launches` table of `(num_warps, num_stages)` pairs, and only tune when `rows >= 8` is satisfied.
+- Kernel input lists are mutated in place — `qkv_list.clear()`, `gate_list.clear()` after extracting views — and the function returns a newly allocated tensor to avoid retaining inputs.
+- Quantization scales are folded into the query tensor using `dim ** -0.5 * LOG2E` (log2 units) before INT8 conversion, matching the kernel's expectation.

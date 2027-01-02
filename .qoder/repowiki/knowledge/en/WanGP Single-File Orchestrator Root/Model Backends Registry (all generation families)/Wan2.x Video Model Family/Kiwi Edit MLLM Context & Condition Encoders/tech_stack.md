@@ -1,0 +1,1 @@
+Qwen2.5-VL (transformers + diffusers `ModelMixin/ConfigMixin`) driven via a vendored `mllm_encoder.py` and loaded lazily with `importlib.util` under a SHA1-derived module name; mmgp `offload.fast_load_transformers_model` for merged Qwen weights; patch-embedding ViT-style condition encoders on top of Wan VAE latents.

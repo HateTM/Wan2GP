@@ -1,0 +1,1 @@
+pytest with conftest fixtures; the GPU acceptance script uses `torch.cuda.mem_get_info` for VRAM probing and calls into `shared.api.init()` to exercise the live API against actual GPU backends.

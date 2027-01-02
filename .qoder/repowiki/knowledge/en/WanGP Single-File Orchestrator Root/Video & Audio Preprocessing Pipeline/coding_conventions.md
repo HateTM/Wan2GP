@@ -1,0 +1,4 @@
+- Each preprocessor package ships an `assets.py` that declares downloadable weight files via a `query_download_def()` callable, which the central dispatcher invokes before loading models.
+- Preprocessors expose a uniform `*VideoAnnotator` class whose `.forward(img)` method takes images/tensors and returns annotated frames, enabling `get_preprocessor()` to return a single-call lambda wrapper.
+- Heavy third-party modules (dwpose, depth_anything_v2/v3, midas, canny, scribble, flow, rembg, roformer, kokoro, sam3, matanyone) are imported only inside the corresponding branch of `get_preprocessor()` / `prepare_generation_assets()`, keeping cold-start imports minimal.
+- Configurable preprocessor variants are routed through a `server_config` dict passed by `processors.py` rather than global constants.

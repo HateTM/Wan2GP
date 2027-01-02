@@ -1,0 +1,1 @@
+PyTorch model architecture definitions for LTX-2, providing the transformer backbone plus optional audio VAE, video VAE, and latent upsampler components with config-driven instantiation.

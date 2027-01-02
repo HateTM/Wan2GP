@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/kiwi_family
+title: Kiwi Edit MLLM Context & Condition Encoders
+scope:
+    - models/wan/kiwi/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/handlers_pipeline
+      reason: Kiwi Edit MLLM context encoder (Qwen2.5-VL) supplies multimodal conditioning tokens used by the Wan DiT backbone for editing workflows.
+kk_module_id: 3b655359-d770-41a7-bddd-0b3b3fec2039
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: f4c77557-935a-4d80-bdd2-0440d1ccfb23
+        title: Kiwi Edit MLLM Context & Condition Encoders
+    coding_conventions:
+        id: 15e3275d-d0a3-4655-bd59-a8b6cae2e9d8
+        title: Kiwi Edit MLLM Context & Condition Encoders
+    overview:
+        id: f8ae4278-a143-40f0-bed1-b232b9e19430
+        title: Kiwi Edit MLLM Context & Condition Encoders
+    tech_stack:
+        id: c247f532-4027-45e9-b512-98aa241bf4b0
+        title: Kiwi Edit MLLM Context & Condition Encoders

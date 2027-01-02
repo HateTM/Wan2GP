@@ -1,0 +1,1503 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: en
+commit: c486367c669d69a7e6582f7e36433f48b6ee0765
+branch: main
+exported_at: "2027-01-02T00:33:11Z"
+modules:
+    installation_tooling:
+        dir_name: Managed Installation & Dependency Resolver
+        title: Managed Installation & Dependency Resolver
+        scope:
+            - installation/
+            - scripts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: manager_app
+              reason: Manager Tauri installer/launcher consumes managed environments produced by the standalone CLI resolver (journal + per-version rollbacks) when booting WanGP.
+    manager_app:
+        dir_name: WanGP Manager Desktop App (Tauri)
+        title: WanGP Manager Desktop App (Tauri)
+        scope:
+            - manager/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    mmgp_runtime:
+        dir_name: MMGP GPU-Poor Model Offloading Runtime
+        title: MMGP GPU-Poor Model Offloading Runtime
+        scope:
+            - mmgp/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends:
+        dir_name: Model Backends Registry (all generation families)
+        title: Model Backends Registry (all generation families)
+        scope:
+            - models/
+        source_files: []
+        children:
+            - model_backends/actionmesh_and_animate_mesh
+            - model_backends/evolve_abot_family
+            - model_backends/fibo2_and_magihuman
+            - model_backends/grog3d_and_direct_dit
+            - model_backends/hi3d_and_supratex
+            - model_backends/hunyuan_video_model
+            - model_backends/ideogram_and_kandinsky
+            - model_backends/image_generation_models
+            - model_backends/krea2_and_moshi_image
+            - model_backends/lingbot_map2_and_hidream
+            - model_backends/ltx_image_family
+            - model_backends/mesh_and_3d_reconstruction
+            - model_backends/ming_and_z_image
+            - model_backends/minimax_h3
+            - model_backends/moss_and_other_image
+            - model_backends/qwen_image_family
+            - model_backends/sam_objects_and_background_removal
+            - model_backends/sensenova_and_longcat
+            - model_backends/trellis_and_glb_coder
+            - model_backends/tts_text_to_speech
+            - model_backends/vidu_voices_model
+            - model_backends/wan_video_family
+            - model_backends/worldmirror_and_flito
+        depends_on: []
+        related_to:
+            - path: plugins/showrunner
+              reason: Showrunner plugin orchestrates media flows and generation through WanGP's models registry, leveraging handlers for music-video storyboard rendering.
+    model_backends/actionmesh_and_animate_mesh:
+        dir_name: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+        title: ActionMesh V2 & AnimateAnyMesh Mesh Animation Backends
+        scope:
+            - models/actionmesh_v2/
+            - models/animate_any_mesh/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/trellis_and_glb_coder
+              reason: ActionMesh V2 (bone-based) and AnimateAnyMesh (vertex trajectory) both animate meshes from different inputs — one video-driven, other prompt+mesh driven.
+    model_backends/evolve_abot_family:
+        dir_name: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+        scope:
+            - models/evoke/
+            - models/abot_world/
+            - models/hy_nomas/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/fibo2_and_magihuman:
+        dir_name: Fibo2 & MAGI Human Image_Video Backends
+        title: Fibo2 & MAGI Human Image/Video Backends
+        scope:
+            - models/fibo2/
+            - models/magi_human/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/grog3d_and_direct_dit:
+        dir_name: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+        scope:
+            - models/grog3d/
+            - models/direct3d_v3/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/mesh_and_3d_reconstruction
+              reason: Direct3D-V3 SDF DiT refinement and Grog3D sparse-flow reconstruction operate on coarse meshes from upstream 3D generators before downstream processing.
+    model_backends/hi3d_and_supratex:
+        dir_name: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+        title: Hi3D Mesh Refinement & SUPRA-Tex Material Generation
+        scope:
+            - models/hi3d/
+            - models/supratex/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model:
+        dir_name: HunyuanVideo Model Backend
+        title: HunyuanVideo Model Backend
+        scope:
+            - models/hyvideo/
+        source_files: []
+        children:
+            - model_backends/hunyuan_video_model/data_kits
+            - model_backends/hunyuan_video_model/diffusion
+            - model_backends/hunyuan_video_model/helpers
+            - model_backends/hunyuan_video_model/modules
+            - model_backends/hunyuan_video_model/text_encoder
+            - model_backends/hunyuan_video_model/vae
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/data_kits:
+        dir_name: HunyuanVideo Data & Preprocessing Utilities
+        title: HunyuanVideo Data & Preprocessing Utilities
+        scope:
+            - models/hyvideo/data_kits/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/diffusion:
+        dir_name: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+        title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+        scope:
+            - models/hyvideo/diffusion/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/helpers:
+        dir_name: HunyuanVideo Utilities & SigLIP Vision Encoder
+        title: HunyuanVideo Utilities & SigLIP Vision Encoder
+        scope:
+            - models/hyvideo/utils/
+            - models/hyvideo/vision_encoder/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/modules:
+        dir_name: Hunyuan Video Diffusion Transformer Modules
+        title: Hunyuan Video Diffusion Transformer Modules
+        scope:
+            - models/hyvideo/modules/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/text_encoder:
+        dir_name: Hunyuan Video Text Encoders (CLIP _ LLaVA _ byT5 _ Qwen2.5-VL)
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+        scope:
+            - models/hyvideo/text_encoder/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/hunyuan_video_model/vae:
+        dir_name: Hunyuan Video 3D Causal VAE
+        title: Hunyuan Video 3D Causal VAE
+        scope:
+            - models/hyvideo/vae/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ideogram_and_kandinsky:
+        dir_name: Ideogram 4 & Kandinsky 5_6 Video_Image Generation Backends
+        title: Ideogram 4 & Kandinsky 5/6 Video/Image Generation Backends
+        scope:
+            - models/ideogram4/
+            - models/kandinsky5/
+            - models/kandinsky6/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/image_generation_models:
+        dir_name: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+        title: Image & 3D Generation Model Backends (Flux, Flux3, Hunyuan3D)
+        scope:
+            - models/flux/
+            - models/flux3/
+            - models/hunyuan3d/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/moss_and_other_image
+              reason: Moss-Image diffusion family (MOSSFET+VAE) shares DiT+VAE architecture pattern with Flux/Flux3 handlers exposed under the same image_generation_models registry.
+    model_backends/krea2_and_moshi_image:
+        dir_name: Krea2 & Moss Image Model Backends
+        title: Krea2 & Moss Image Model Backends
+        scope:
+            - models/krea2/
+            - models/moss_image/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/qwen_image_family
+              reason: Krea2 (Qwen3-VL DiT) and Qwen Image share multimodal transformer architectures built on Qwen3/Qwen2.5-VL bases for unified image editing/generation.
+    model_backends/lingbot_map2_and_hidream:
+        dir_name: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image_Video Generation Mo
+        title: LingBot-Map 2 Streaming Scene Reconstruction & HiDream Image/Video Generation Models
+        scope:
+            - models/lingbot_map2/
+            - models/hidream/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family:
+        dir_name: LTX Image & Video Diffusion Backends
+        title: LTX Image & Video Diffusion Backends
+        scope:
+            - models/ltx2/
+            - models/ltx_video/
+        source_files: []
+        children:
+            - model_backends/ltx_image_family/ltx_video_model
+            - model_backends/ltx_image_family/ltx_video_pipeline_runtime
+            - model_backends/ltx_image_family/ltx2_core
+            - model_backends/ltx_image_family/ltx2_integrations
+            - model_backends/ltx_image_family/ltx2_pipelines
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx_video_model:
+        dir_name: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+        title: LTX-Video Diffusion Backbone (VAE + Transformer3D + Rectified-Flow Scheduler)
+        scope:
+            - models/ltx_video/models/
+            - models/ltx_video/schedulers/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/hunyuan_video_model
+              reason: LTX-Video and HunyuanVideo both wrap causal video autoencoders + transformer backbones with custom schedulers behind WanGP's diffusers pipelines.
+    model_backends/ltx_image_family/ltx_video_pipeline_runtime:
+        dir_name: LTX Video Inference Pipeline & Runtime Utilities
+        title: LTX Video Inference Pipeline & Runtime Utilities
+        scope:
+            - models/ltx_video/pipelines/
+            - models/ltx_video/utils/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_core:
+        dir_name: LTX-2 Core Image_Video Generation Library
+        title: LTX-2 Core Image/Video Generation Library
+        scope:
+            - models/ltx2/ltx_core/
+        source_files: []
+        children:
+            - model_backends/ltx_image_family/ltx2_core/components
+            - model_backends/ltx_image_family/ltx2_core/conditioning
+            - model_backends/ltx_image_family/ltx2_core/loader
+            - model_backends/ltx_image_family/ltx2_core/model_architecture
+            - model_backends/ltx_image_family/ltx2_core/text_encoders
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_core/components:
+        dir_name: LTX-2 Diffusion Pipeline Components
+        title: LTX-2 Diffusion Pipeline Components
+        scope:
+            - models/ltx2/ltx_core/components/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/ltx_image_family/ltx2_pipelines
+              reason: LTX2 core components (schedulers/guidance/latent patchifiers) are re-used by the high-level ltx_pipelines module for video/audio generation workflows.
+    model_backends/ltx_image_family/ltx2_core/conditioning:
+        dir_name: LTX-2 Conditioning Protocols & Type Implementations
+        title: LTX-2 Conditioning Protocols & Type Implementations
+        scope:
+            - models/ltx2/ltx_core/conditioning/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_core/loader:
+        dir_name: LTX2 Model Weight Loader & State-Dict Operations
+        title: LTX2 Model Weight Loader & State-Dict Operations
+        scope:
+            - models/ltx2/ltx_core/loader/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_core/model_architecture:
+        dir_name: LTX-2 Model Architecture
+        title: LTX-2 Model Architecture
+        scope:
+            - models/ltx2/ltx_core/model/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_core/text_encoders:
+        dir_name: LTX-2 Gemma Text Encoders
+        title: LTX-2 Gemma Text Encoders
+        scope:
+            - models/ltx2/ltx_core/text_encoders/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/hunyuan_video_model/text_encoder
+              reason: "Both use Qwen2.5/Qwen3 multimodal bases: HunyuanVideo's text encoder wraps CLIP/byT5/Qwen2.5-VL, LTX-2 encoders wrap Gemma3 — different models, same pattern."
+            - path: model_backends/lingbot_map2_and_hidream
+              reason: HiDream's Qwen3-VL-based multimodal encoder parallels LTX-2's Gemma3 text/audio encoder — both fuse visual tokens into latent conditioning for diffusion.
+            - path: model_backends/ltx_image_family/ltx2_pipelines
+              reason: LTX2 Gemma text encoders are consumed by both the LTX-2 diffusion components and high-level video pipelines for audio/visual token encoding.
+    model_backends/ltx_image_family/ltx2_integrations:
+        dir_name: LTX-2 Video_Audio Generation Integration
+        title: LTX-2 Video/Audio Generation Integration
+        scope:
+            - models/ltx2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/ltx_image_family/ltx2_pipelines:
+        dir_name: LTX-2 High-Level Video Generation Pipelines
+        title: LTX-2 High-Level Video Generation Pipelines
+        scope:
+            - models/ltx2/ltx_pipelines/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/ltx_image_family/ltx2_core/loader
+              reason: LTX2 core loader resolves safetensors state dicts into models on meta/CUDA devices consumed by both diffusion components and high-level pipelines.
+    model_backends/mesh_and_3d_reconstruction:
+        dir_name: 3D Reconstruction & Mesh _ Splat Generation Backends
+        title: 3D Reconstruction & Mesh / Splat Generation Backends
+        scope:
+            - models/recon3d/
+            - models/triposg/
+            - models/triposplat/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/trellis_and_glb_coder
+              reason: TRELLIS.2 asset + GLB Coder + SAM 3D Body share single-image-to-3D pipeline contract with recon3d/triposg/triposplat under mesh_and_3d_reconstruction family.
+            - path: model_backends/image_generation_models
+              reason: 3D reconstruction backends implement model_factory/handler contract identical to Flux/Flux3 for consistent WanGP registry registration and loading.
+            - path: model_backends/hi3d_and_supratex
+              reason: Hi3D mesh refinement and SUPRA-Tex material generation build on coarse meshes produced by upstream reconstruction/backbone models in similar pipeline stages.
+            - path: model_backends/worldmirror_and_flito
+              reason: WorldMirror 2 multi-view→splats/point-cloud and FLiTo single-image LiTo/PBR both handle 3D reconstruction but differ in input modality and output format.
+    model_backends/ming_and_z_image:
+        dir_name: Z-Image Text-to-Image Backend
+        title: Z-Image Text-to-Image Backend
+        scope:
+            - models/z_image/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/minimax_h3:
+        dir_name: MiniMax H3 Model Package
+        title: MiniMax H3 Model Package
+        scope:
+            - models/minimax_h3/
+        source_files: []
+        children:
+            - model_backends/minimax_h3/components
+            - model_backends/minimax_h3/h3_models_and_pipeline
+            - model_backends/minimax_h3/veda
+            - model_backends/minimax_h3/vsa
+        depends_on: []
+        related_to:
+            - path: model_backends/vidu_voices_model
+              reason: Minimax H3 AudioVideo transformer uses packed-token sequence layout similar to Vidu S3's attention routing to optimize single-GPU inference.
+    model_backends/minimax_h3/components:
+        dir_name: MiniMax H3 Autoencoders & Packed-Token Geometry
+        title: MiniMax H3 Autoencoders & Packed-Token Geometry
+        scope:
+            - models/minimax_h3/components/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/vidu_voices_model/avatar_components
+              reason: MiniMax H3's packed-token geometry + Sol-H3 ViT decoder shares structural pattern with Vidu S3's causal DiT backbone for efficient single-GPU video inference.
+    model_backends/minimax_h3/h3_models_and_pipeline:
+        dir_name: MiniMax H3 Model Definition & Inference Pipeline
+        title: MiniMax H3 Model Definition & Inference Pipeline
+        scope:
+            - models/minimax_h3/transformer.py
+            - models/minimax_h3/pipeline.py
+            - models/minimax_h3/h3_image.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/minimax_h3/components
+              reason: MiniMax H3 image variant and H3 video transformer share the same packed-token sequence layout and Sol-H3 decoder, differing only in conditioning modality.
+    model_backends/minimax_h3/veda:
+        dir_name: MiniMax H3 Veda Sparse Triton Attention
+        title: MiniMax H3 Veda Sparse Triton Attention
+        scope:
+            - models/minimax_h3/veda/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/vidu_voices_model/attention_kernels
+              reason: MiniMax H3's sparse attention (VEDA/VSA) and Vidu S3's packed T5Gemma attention share block-sparse Triton kernel strategies optimized for single-GPU inference.
+    model_backends/minimax_h3/vsa:
+        dir_name: H3 Video Sparse Attention (VSA)
+        title: H3 Video Sparse Attention (VSA)
+        scope:
+            - models/minimax_h3/vsa/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+        similar_to:
+            - path: model_backends/minimax_h3/veda
+              reason: Veda (block-int8) and VSA (top-k pooled-tiles) are parallel sparse-attention backends both pluggable into MiniMax H3's transformer for single-GPU inference.
+    model_backends/moss_and_other_image:
+        dir_name: Moss-Image, Prism & MAGI-2 Model Backends
+        title: Moss-Image, Prism & MAGI-2 Model Backends
+        scope:
+            - models/moss_image/
+            - models/prism/
+            - models/magi2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/qwen_image_family:
+        dir_name: Qwen Image & Qwen Image 2.1 Model Backends
+        title: Qwen Image & Qwen Image 2.1 Model Backends
+        scope:
+            - models/qwen/
+            - models/qwen21/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/sam_objects_and_background_removal:
+        dir_name: SAM 3D Objects & Background Removal Backends
+        title: SAM 3D Objects & Background Removal Backends
+        scope:
+            - models/sam_3d_objects/
+            - models/background_removal/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/sensenova_and_longcat:
+        dir_name: SenseNova-U1 & LongCat Model Backends
+        title: SenseNova-U1 & LongCat Model Backends
+        scope:
+            - models/sensenova_u1/
+            - models/longcat/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/tts_text_to_speech
+              reason: SenseNova-U1 text/image model and LongCat avatar pipeline both integrate voice/Wav2Vec2 audio backends alongside visual generation for multimedia outputs.
+    model_backends/trellis_and_glb_coder:
+        dir_name: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Bod
+        title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)
+        scope:
+            - models/trellis2/
+            - models/glb_coder/
+            - models/sam_3d_body/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech:
+        dir_name: TTS Text-to-Speech Model Family Backends
+        title: TTS Text-to-Speech Model Family Backends
+        scope:
+            - models/TTS/
+        source_files: []
+        children:
+            - model_backends/tts_text_to_speech/ace_step_family
+            - model_backends/tts_text_to_speech/chatterbox
+            - model_backends/tts_text_to_speech/dots_tts
+            - model_backends/tts_text_to_speech/fish_audio
+            - model_backends/tts_text_to_speech/heartmula
+            - model_backends/tts_text_to_speech/index_tts2
+            - model_backends/tts_text_to_speech/kugelaudio
+            - model_backends/tts_text_to_speech/moss_tts
+            - model_backends/tts_text_to_speech/music_generation
+            - model_backends/tts_text_to_speech/nemotron_transcribe
+            - model_backends/tts_text_to_speech/omnivoice
+            - model_backends/tts_text_to_speech/qwen3
+            - model_backends/tts_text_to_speech/shared_handlers_and_utils
+            - model_backends/tts_text_to_speech/zonos3
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/ace_step_family:
+        dir_name: ACE-Step Music Generation Family (v1 + v1.5)
+        title: ACE-Step Music Generation Family (v1 + v1.5)
+        scope:
+            - models/TTS/ace_step/
+            - models/TTS/ace_step15/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/chatterbox:
+        dir_name: Chatterbox Text-to-Speech & Voice Conversion Backend
+        title: Chatterbox Text-to-Speech & Voice Conversion Backend
+        scope:
+            - models/TTS/chatterbox/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/tts_text_to_speech/dots_tts
+              reason: Chatterbox and Dots.TTS both integrate DeepBeepMeep's autoregressive codec synthesis pipelines for multilingual voice cloning/editing.
+    model_backends/tts_text_to_speech/dots_tts:
+        dir_name: Dots.TTS Speech Synthesis & Editing Backend
+        title: Dots.TTS Speech Synthesis & Editing Backend
+        scope:
+            - models/TTS/dots_tts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/fish_audio:
+        dir_name: Fish Audio Drama-3 TTS Pipeline
+        title: Fish Audio Drama-3 TTS Pipeline
+        scope:
+            - models/TTS/fish_audio/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/heartmula:
+        dir_name: HeartMula TTS Two-Stage Inference Pipeline
+        title: HeartMula TTS Two-Stage Inference Pipeline
+        scope:
+            - models/TTS/HeartMula/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/tts_text_to_speech/index_tts2
+              reason: HeartMula and IndexTTS2 both use Llama-style LM backbones plus diffusion s2mel vocoders to convert text into speech audio in WanGP.
+    model_backends/tts_text_to_speech/index_tts2:
+        dir_name: IndexTTS2 Text-to-Speech Synthesis Pipeline
+        title: IndexTTS2 Text-to-Speech Synthesis Pipeline
+        scope:
+            - models/TTS/index_tts2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/kugelaudio:
+        dir_name: KugelAudio TTS Text-to-Speech Backend
+        title: KugelAudio TTS Text-to-Speech Backend
+        scope:
+            - models/TTS/kugelaudio/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/moss_tts:
+        dir_name: MOSS-TTS Text-to-Speech Model Backend
+        title: MOSS-TTS Text-to-Speech Model Backend
+        scope:
+            - models/TTS/moss_tts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/music_generation:
+        dir_name: Text-to-Music Generation Backends (Stable Audio 3 _ YuE2 _ MiniMax Music 3)
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+        scope:
+            - models/TTS/stable_audio3/
+            - models/TTS/yue2/
+            - models/TTS/minimax_music3/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/nemotron_transcribe:
+        dir_name: Nemotron 3.5 Transcribe Backend
+        title: Nemotron 3.5 Transcribe Backend
+        scope:
+            - models/TTS/nemotron_transcribe/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/omnivoice:
+        dir_name: OmniVoice Text-to-Speech Model Backend
+        title: OmniVoice Text-to-Speech Model Backend
+        scope:
+            - models/TTS/omnivoice/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/tts_text_to_speech/kugelaudio
+              reason: OmniVoice and KugelAudio both combine Qwen-family language models with acoustic tokenizers to produce multilingual TTS outputs.
+    model_backends/tts_text_to_speech/qwen3:
+        dir_name: Qwen3 TTS Pipeline
+        title: Qwen3 TTS Pipeline
+        scope:
+            - models/TTS/qwen3/
+        source_files: []
+        children:
+            - model_backends/tts_text_to_speech/qwen3/qwen3_configs
+            - model_backends/tts_text_to_speech/qwen3/qwen3_core
+            - model_backends/tts_text_to_speech/qwen3/qwen3_inference
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/qwen3/qwen3_configs:
+        dir_name: Qwen3 TTS Model Configuration Definitions
+        title: Qwen3 TTS Model Configuration Definitions
+        scope:
+            - models/TTS/qwen3/configs/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/qwen3/qwen3_core:
+        dir_name: Qwen3-TTS Core Model & Tokenizer Implementation
+        title: Qwen3-TTS Core Model & Tokenizer Implementation
+        scope:
+            - models/TTS/qwen3/core/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/qwen3/qwen3_inference:
+        dir_name: Qwen3 TTS Inference Wrapper
+        title: Qwen3 TTS Inference Wrapper
+        scope:
+            - models/TTS/qwen3/inference/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/shared_handlers_and_utils:
+        dir_name: TTS Model Family Registry and Help Definitions
+        title: TTS Model Family Registry and Help Definitions
+        scope:
+            - models/TTS/
+            - models/TTS/__init__.py
+            - models/TTS/help.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/tts_text_to_speech/zonos3:
+        dir_name: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+        title: ZONOS3 Mini TTS Backend (LM, ZAC1 Codec, Steering)
+        scope:
+            - models/TTS/zonos3/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/tts_text_to_speech/ace_step_family
+              reason: ACE-Step family and ZONOS3 Mini both deliver LM-based audio synthesis; ACE-Step handles text-to-music while ZONOS3 focuses on TTS voice output.
+            - path: model_backends/tts_text_to_speech/fish_audio
+              reason: ZONOS3 and Fish Audio Drama-3 share LM + RVQ codec TTS patterns for single-GPU speech synthesis with different codecs.
+    model_backends/vidu_voices_model:
+        dir_name: Vidu S3 Model Backend (Editing & Avatar)
+        title: Vidu S3 Model Backend (Editing & Avatar)
+        scope:
+            - models/vidu_s3/
+        source_files: []
+        children:
+            - model_backends/vidu_voices_model/attention_kernels
+            - model_backends/vidu_voices_model/avatar_components
+            - model_backends/vidu_voices_model/avatar_pipeline
+            - model_backends/vidu_voices_model/editing_and_attention
+            - model_backends/vidu_voices_model/model_entrypoints
+        depends_on: []
+        related_to: []
+    model_backends/vidu_voices_model/attention_kernels:
+        dir_name: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+        scope:
+            - models/vidu_s3/rotary.py
+            - models/vidu_s3/rotary_triton.py
+            - models/vidu_s3/t5gemma_packed.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/vidu_voices_model/avatar_components:
+        dir_name: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+        title: Vidu S3 Avatar Conditioning & Backbone (Audio, DiT Backbone, Refiner)
+        scope:
+            - models/vidu_s3/avatar_audio.py
+            - models/vidu_s3/avatar_backbone.py
+            - models/vidu_s3/avatar_light.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/vidu_voices_model/avatar_pipeline:
+        dir_name: Vidu S3 Avatar Mini Inference Pipeline
+        title: Vidu S3 Avatar Mini Inference Pipeline
+        scope:
+            - models/vidu_s3/avatar_model.py
+            - models/vidu_s3/avatar_options.py
+            - models/vidu_s3/avatar_refiner.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/vidu_voices_model/editing_and_attention:
+        dir_name: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+        title: Vidu S3 Editing Backbone, Refiner & Prompt Enhancer
+        scope:
+            - models/vidu_s3/editing_backbone.py
+            - models/vidu_s3/editing_refiner.py
+            - models/vidu_s3/enhancer.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/vidu_voices_model/model_entrypoints:
+        dir_name: Vidu S3 Model Backend (Editing & Avatar)
+        title: Vidu S3 Model Backend (Editing & Avatar)
+        scope:
+            - models/vidu_s3/__init__.py
+            - models/vidu_s3/infos.py
+            - models/vidu_s3/vidu_s3_handler.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family:
+        dir_name: Wan2.x Video Model Family
+        title: Wan2.x Video Model Family
+        scope:
+            - models/wan/
+        source_files: []
+        children:
+            - model_backends/wan_video_family/animate_family
+            - model_backends/wan_video_family/camera_and_trajectory
+            - model_backends/wan_video_family/core_modules
+            - model_backends/wan_video_family/edit_wearact
+            - model_backends/wan_video_family/fantalking_family
+            - model_backends/wan_video_family/handlers_pipeline
+            - model_backends/wan_video_family/kiwi_family
+            - model_backends/wan_video_family/lynx_family
+            - model_backends/wan_video_family/multitalk_family
+            - model_backends/wan_video_family/ovi_family
+            - model_backends/wan_video_family/scail_family
+            - model_backends/wan_video_family/taomate_steadydancer
+            - model_backends/wan_video_family/vista4d_family
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/animate_family:
+        dir_name: Wan Video Animate Family (Drive-Guided Image_Video Animation)
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+        scope:
+            - models/wan/animate/
+            - models/wan/animate2.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/camera_and_trajectory:
+        dir_name: Wan Camera Control & Trajectory Editor
+        title: Wan Camera Control & Trajectory Editor
+        scope:
+            - models/wan/camera_control/
+            - models/wan/wanmove/
+            - models/wan/trajectory_editor/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/core_modules:
+        dir_name: Wan Video Model Core Architecture & Configurations
+        title: Wan Video Model Core Architecture & Configurations
+        scope:
+            - models/wan/modules/
+            - models/wan/configs/
+            - models/wan/alpha/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/vista4d_family
+              reason: Vista4D extension adds camera/Plucker-ray embedding and depth preprocessing that augments the base Wan video diffusion backbone for 3D pose control.
+            - path: model_backends/wan_video_family/lynx_family
+              reason: Lynx IP-adapter resampler in Wan Video family provides cross-attention conditioning that complements the core transformer backbone for image-driven generation.
+            - path: model_backends/wan_video_family/multitalk_family
+              reason: Multitalk family's Wav2Vec2 audio encoder produces features fused into the DiT UNet-style backbone for multi-talk video synthesis.
+    model_backends/wan_video_family/edit_wearact:
+        dir_name: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+        title: Loxi-Edit Character Swap & WearAct Virtual Try-On Pipelines
+        scope:
+            - models/wan/loxi_edit/
+            - models/wan/wearact/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/handlers_pipeline
+              reason: Edit/WearAct pipelines integrate expert networks into WanVideo DiT backbone as conditional editing backends registered via handlers pipeline.
+    model_backends/wan_video_family/fantalking_family:
+        dir_name: Fantasy Talking Audio Conditioning for Wan Video
+        title: Fantasy Talking Audio Conditioning for Wan Video
+        scope:
+            - models/wan/fantasytalking/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/core_modules
+              reason: Fantasy Talking audio conditioning extracts Wav2Vec2 features and projects tokens per latent frame for cross-attention into the DiT backbone.
+            - path: model_backends/wan_video_family/multitalk_family
+              reason: Multi-talk audio encoder (Wav2Vec2) in multitalk family produces features projected per latent frame that fan-talking uses for DiT cross-attention conditioning.
+    model_backends/wan_video_family/handlers_pipeline:
+        dir_name: Wan Video Model Family Handlers
+        title: Wan Video Model Family Handlers
+        scope:
+            - models/wan/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/camera_and_trajectory
+              reason: Camera & trajectory editor generates Plucker-ray conditions consumed by Wan Video handler family for pose-controlled video generation.
+            - path: model_backends/fibo2_and_magihuman
+              reason: Fibo2 image + MAGI Human video/audio adapters follow same model_factory/handler contract as Wan family backends for consistent checkpoint loading/inference.
+    model_backends/wan_video_family/kiwi_family:
+        dir_name: Kiwi Edit MLLM Context & Condition Encoders
+        title: Kiwi Edit MLLM Context & Condition Encoders
+        scope:
+            - models/wan/kiwi/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/handlers_pipeline
+              reason: Kiwi Edit MLLM context encoder (Qwen2.5-VL) supplies multimodal conditioning tokens used by the Wan DiT backbone for editing workflows.
+    model_backends/wan_video_family/lynx_family:
+        dir_name: Lynx IP-Adapter & Resampler Backends
+        title: Lynx IP-Adapter & Resampler Backends
+        scope:
+            - models/wan/lynx/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/multitalk_family:
+        dir_name: Wan2.1 Multi-Talk Video Synthesis Family
+        title: Wan2.1 Multi-Talk Video Synthesis Family
+        scope:
+            - models/wan/multitalk/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/ovi_family:
+        dir_name: OVi Video+Audio Diffusion Model Backbone
+        title: OVi Video+Audio Diffusion Model Backbone
+        scope:
+            - models/wan/ovi/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/wan_video_family/scail_family:
+        dir_name: SCAIL Pose Preprocessing & WanGP Integration
+        title: SCAIL Pose Preprocessing & WanGP Integration
+        scope:
+            - models/wan/scail/
+            - models/wan/scail2/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/handlers_pipeline
+              reason: SCAIL pose preprocessing converts videos into 2D/3D pose tokens consumed downstream by diffusion transformers for motion-guided generation.
+            - path: model_backends/wan_video_family/vista4d_family
+              reason: Vista4D camera/Plucker-ray embedding and SCAIL pose preprocessing both generate conditioning tokens consumed downstream by Wan Video diffusion transformers.
+    model_backends/wan_video_family/taomate_steadydancer:
+        dir_name: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+        scope:
+            - models/wan/taomate/
+            - models/wan/steadydancer/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/wan_video_family/multitalk_family
+              reason: TaoMate-FVSR/SteadyDancer backend consumes HuBERT audio features and face-crop frames to drive per-frame audio attention inside the denoising transformer.
+    model_backends/wan_video_family/vista4d_family:
+        dir_name: Vista4D Extension for Wan Video Models
+        title: Vista4D Extension for Wan Video Models
+        scope:
+            - models/wan/vista4d/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    model_backends/worldmirror_and_flito:
+        dir_name: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+        title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+        scope:
+            - models/worldmirror/
+            - models/flito/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins:
+        dir_name: WanGP Plugin Ecosystem (plugins_)
+        title: WanGP Plugin Ecosystem (plugins/)
+        scope:
+            - plugins/
+        source_files: []
+        children:
+            - plugins/configuration
+            - plugins/finetune_manager
+            - plugins/media_flow
+            - plugins/misc_small_plugins
+            - plugins/model_management_plugins
+            - plugins/plugin_infrastructure
+            - plugins/publications
+            - plugins/showrunner
+            - plugins/soulmancer
+            - plugins/wan2gp_studio
+            - plugins/wandini
+        depends_on: []
+        related_to: []
+    plugins/configuration:
+        dir_name: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+        title: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+        scope:
+            - plugins/configuration/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/finetune_manager:
+        dir_name: Wan2GP Finetune Manager Plugin
+        title: Wan2GP Finetune Manager Plugin
+        scope:
+            - plugins/Wan2GP-finetune-manager/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/model_management_plugins
+              reason: Model management plugins and finetune manager both browse/edit model registries; one manages files, other loads community/adult models for publishing.
+    plugins/media_flow:
+        dir_name: Media Flow Media Processing Plugin
+        title: Media Flow Media Processing Plugin
+        scope:
+            - plugins/media_flow/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: postprocessing
+              reason: Media Flow plugin invokes WanGP's post-processors (spatial-upscaling, frame-interpolation, audio) for restoration/outpainting/interpolation of long videos.
+    plugins/misc_small_plugins:
+        dir_name: Miscellaneous Small Plugins (About, Guides, Hide UI)
+        title: Miscellaneous Small Plugins (About, Guides, Hide UI)
+        scope:
+            - plugins/about/
+            - plugins/guides/
+            - plugins/Wan2GP-HideUI/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/model_management_plugins:
+        dir_name: Model Inventory, Downloads & Mask Creator Plugins
+        title: Model Inventory, Downloads & Mask Creator Plugins
+        scope:
+            - plugins/models_manager/
+            - plugins/downloads/
+            - plugins/video_mask_creator/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/plugin_infrastructure:
+        dir_name: Plugin Manager & Sample Plugin
+        title: Plugin Manager & Sample Plugin
+        scope:
+            - plugins/plugin_manager/
+            - plugins/sample/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: profiles_and_defaults
+              reason: App & Plugin Manager Gradio UI surfaces profile/install options defined by the bundled JSON default profiles and accelerator presets.
+    plugins/publications:
+        dir_name: Deepy Prime Publications & Scheduled Jobs Viewer
+        title: Deepy Prime Publications & Scheduled Jobs Viewer
+        scope:
+            - plugins/publications/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/showrunner:
+        dir_name: Showrunner — Deepy-Directed Production Studio
+        title: Showrunner — Deepy-Directed Production Studio
+        scope:
+            - plugins/showrunner/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/soulmancer:
+        dir_name: Soulmancer Live Avatar Plugin
+        title: Soulmancer Live Avatar Plugin
+        scope:
+            - plugins/soulmancer/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: model_backends/vidu_voices_model
+              reason: Soulmancer avatar plugin calls into Vidu S3 model backend for video-to-avatar animation backed by AAC+wav2vec2 conditioning and DiT backbone.
+    plugins/wan2gp_studio:
+        dir_name: Wan2GP Studio Cockpit Plugin
+        title: Wan2GP Studio Cockpit Plugin
+        scope:
+            - plugins/wan2gp_studio/
+        source_files: []
+        children:
+            - plugins/wan2gp_studio/e2e_spa_tests
+            - plugins/wan2gp_studio/frontend_app
+            - plugins/wan2gp_studio/graph_engine
+            - plugins/wan2gp_studio/media_index
+            - plugins/wan2gp_studio/rest_api_routes
+            - plugins/wan2gp_studio/scene_studio_service
+            - plugins/wan2gp_studio/unit_and_fixture_tests
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/e2e_spa_tests:
+        dir_name: Playwright Browser E2E Tests for the Studio SPA
+        title: Playwright Browser E2E Tests for the Studio SPA
+        scope:
+            - plugins/wan2gp_studio/e2e/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app
+              reason: E2E Playwright tests drive the SPA's React UI under headless Chromium against the real cockpit routes for acceptance validation.
+    plugins/wan2gp_studio/frontend_app:
+        dir_name: Wan2GP Studio Frontend App
+        title: Wan2GP Studio Frontend App
+        scope:
+            - plugins/wan2gp_studio/frontend/
+        source_files: []
+        children:
+            - plugins/wan2gp_studio/frontend_app/app_shell_and_api_client
+            - plugins/wan2gp_studio/frontend_app/media_browse
+            - plugins/wan2gp_studio/frontend_app/parameters_input
+            - plugins/wan2gp_studio/frontend_app/product_features
+            - plugins/wan2gp_studio/frontend_app/queue
+            - plugins/wan2gp_studio/frontend_app/shared_components
+            - plugins/wan2gp_studio/frontend_app/utils_styles_public
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/app_shell_and_api_client:
+        dir_name: App Shell & API Client
+        title: App Shell & API Client
+        scope:
+            - plugins/wan2gp_studio/frontend/src/app/
+            - plugins/wan2gp_studio/frontend/src/api/
+            - plugins/wan2gp_studio/frontend/src/main.tsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/queue_and_parameters
+              reason: Queue view depends on API client to poll jobs; shared components (modals, command palette) are reused across product panes.
+            - path: plugins/wan2gp_studio/frontend_app/product_features
+              reason: Frontend app shell bootstraps lazy-loaded feature views registered in product_features via hash-based router consuming shared api/ client layer.
+    plugins/wan2gp_studio/frontend_app/media_browse:
+        dir_name: Media Library Browser & Upload Queue
+        title: Media Library Browser & Upload Queue
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/media/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/parameters_input:
+        dir_name: WanGP Parameter Schema & Field Editor
+        title: WanGP Parameter Schema & Field Editor
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/parameters/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features:
+        dir_name: WanGP Studio Feature Modules Registry
+        title: WanGP Studio Feature Modules Registry
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/
+        source_files: []
+        children:
+            - plugins/wan2gp_studio/frontend_app/product_features/dashboard_bench_models_plugins
+            - plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene
+            - plugins/wan2gp_studio/frontend_app/product_features/media_browse
+            - plugins/wan2gp_studio/frontend_app/product_features/pose_camera
+            - plugins/wan2gp_studio/frontend_app/product_features/queue_and_parameters
+            - plugins/wan2gp_studio/frontend_app/product_features/settings_plugins_system
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/dashboard_bench_models_plugins:
+        dir_name: Dashboard, Benchmark & Models Feature Views
+        title: Dashboard, Benchmark & Models Feature Views
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/dashboard/
+            - plugins/wan2gp_studio/frontend/src/features/benchmark/
+            - plugins/wan2gp_studio/frontend/src/features/models/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene:
+        dir_name: Generate _ Workflow _ Scene Studio Feature Trio
+        title: Generate / Workflow / Scene Studio Feature Trio
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/generate/
+            - plugins/wan2gp_studio/frontend/src/features/workflow/
+            - plugins/wan2gp_studio/frontend/src/features/scene-studio/
+        source_files: []
+        children:
+            - plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/generate
+            - plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/scene_studio
+            - plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/generate:
+        dir_name: Text-to-Image Generation Workspace
+        title: Text-to-Image Generation Workspace
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/generate/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/rest_api_routes
+              reason: Generate feature's parameter form fetches model metadata and native settings via models route group in the SPA HTTP client.
+    plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/scene_studio:
+        dir_name: Scene Studio Video-Prompt Composer
+        title: Scene Studio Video-Prompt Composer
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/scene-studio/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/pose_camera
+              reason: Pose & Camera feature exports rendered pose/silhouette/depth maps into node params consumed by scene-studio storyboard composer's reference-image slots.
+            - path: plugins/wan2gp_studio/scene_studio_service
+              reason: Scene Studio React UI composes storyboard prompts and submits them to the H3 Scene Studio action engine and save/pose library persisted on the server.
+        similar_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+              reason: "Both modules implement scene/storyboard composition UIs: workflow graph editor is node/edge-based, scene studio is storyboard-style for video-prompt sequencing."
+    plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow:
+        dir_name: Workflow Graph Editor
+        title: Workflow Graph Editor
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/workflow/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/media_browse:
+        dir_name: Media Library & Upload Queue
+        title: Media Library & Upload Queue
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/media/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/pose_camera:
+        dir_name: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+        title: Pose & Camera Studio Feature (3D Rig, Map Rendering, Presets)
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/pose-camera/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/product_features/queue_and_parameters:
+        dir_name: Queue & Parameter Schema Feature
+        title: Queue & Parameter Schema Feature
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/queue/
+            - plugins/wan2gp_studio/frontend/src/features/parameters/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/media_browse
+              reason: Media browse and queue modules both expose React feature panes managing media/job state with SSE streams — structurally similar workspace widgets.
+    plugins/wan2gp_studio/frontend_app/product_features/settings_plugins_system:
+        dir_name: Settings, Plugins & System Resources Features
+        title: Settings, Plugins & System Resources Features
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/settings/
+            - plugins/wan2gp_studio/frontend/src/features/plugins/
+            - plugins/wan2gp_studio/frontend/src/features/system/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/queue:
+        dir_name: Queue & Live Job Tracking
+        title: Queue & Live Job Tracking
+        scope:
+            - plugins/wan2gp_studio/frontend/src/features/queue/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/rest_api_routes
+              reason: Queue view subscribes to per-job SSE event streams exposed by the FastAPI job/history route group for live progress/status updates.
+    plugins/wan2gp_studio/frontend_app/shared_components:
+        dir_name: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+        title: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+        scope:
+            - plugins/wan2gp_studio/frontend/src/components/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/frontend_app/utils_styles_public:
+        dir_name: Shared Formatting Utilities & Global Theme Tokens
+        title: Shared Formatting Utilities & Global Theme Tokens
+        scope:
+            - plugins/wan2gp_studio/frontend/src/utils/
+            - plugins/wan2gp_studio/frontend/src/styles/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features
+              reason: Product features registry composes all top-level panes (dashboard, models, settings) which reuse shared formatting helpers and theme tokens.
+    plugins/wan2gp_studio/graph_engine:
+        dir_name: WanGP Studio Graph Engine
+        title: WanGP Studio Graph Engine
+        scope:
+            - plugins/wan2gp_studio/graph/
+        source_files: []
+        children:
+            - plugins/wan2gp_studio/graph_engine/comfy_integration
+            - plugins/wan2gp_studio/graph_engine/graph_execution_runtime
+            - plugins/wan2gp_studio/graph_engine/graph_store_and_metadata
+            - plugins/wan2gp_studio/graph_engine/intermediate_representation
+            - plugins/wan2gp_studio/graph_engine/pipeline_templates
+            - plugins/wan2gp_studio/graph_engine/processor_catalog
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/graph_engine/comfy_integration:
+        dir_name: ComfyUI Graph Import_Export Bridge
+        title: ComfyUI Graph Import/Export Bridge
+        scope:
+            - plugins/wan2gp_studio/graph/comfy/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/graph_engine/intermediate_representation
+              reason: ComfyUI bridge validates imported graphs against the canonical IR schema before handing them off to the executor pipeline.
+    plugins/wan2gp_studio/graph_engine/graph_execution_runtime:
+        dir_name: Graph Execution Runtime & Cache Reuse
+        title: Graph Execution Runtime & Cache Reuse
+        scope:
+            - plugins/wan2gp_studio/graph/executor.py
+            - plugins/wan2gp_studio/graph/runner.py
+            - plugins/wan2gp_studio/graph/cache.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/generate
+              reason: Generate feature submits jobs into the queue that ultimately triggers graph execution runtime via the graph route group's run endpoint.
+            - path: plugins/wan2gp_studio/graph_engine/processor_catalog
+              reason: Graph execution runtime schedules node runs through the processor catalog (post-processors/control preprocessors) to build WanGPSession RPC calls.
+    plugins/wan2gp_studio/graph_engine/graph_store_and_metadata:
+        dir_name: Graph Persistence, Node Settings Assembly & Run Records
+        title: Graph Persistence, Node Settings Assembly & Run Records
+        scope:
+            - plugins/wan2gp_studio/graph/store.py
+            - plugins/wan2gp_studio/graph/nodes.py
+            - plugins/wan2gp_studio/graph/run_record.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+              reason: Workflow editor persists graphs through graph_store_and_metadata (node settings/run records) after normalizing to IR v1.
+    plugins/wan2gp_studio/graph_engine/intermediate_representation:
+        dir_name: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+        title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+        scope:
+            - plugins/wan2gp_studio/graph/ir/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/graph_engine/graph_store_and_metadata
+              reason: Graph store persistence and node settings assembly depend on IR schema validation before workflows are saved or loaded back into the executor.
+    plugins/wan2gp_studio/graph_engine/pipeline_templates:
+        dir_name: Studio Pipeline Template Registry & Adapter
+        title: Studio Pipeline Template Registry & Adapter
+        scope:
+            - plugins/wan2gp_studio/graph/templates/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/graph_engine/intermediate_representation
+              reason: Template registry normalizes starter pipelines into IR v1 using the same schema/validator as intermediate representation before they're persisted or executed.
+    plugins/wan2gp_studio/graph_engine/processor_catalog:
+        dir_name: Postprocess Processor Catalog & Dispatch
+        title: Postprocess Processor Catalog & Dispatch
+        scope:
+            - plugins/wan2gp_studio/graph/processors/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/media_index:
+        dir_name: WanGP Media Output Index & Probe
+        title: WanGP Media Output Index & Probe
+        scope:
+            - plugins/wan2gp_studio/media_index/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/rest_api_routes:
+        dir_name: Cockpit FastAPI Route Registry
+        title: Cockpit FastAPI Route Registry
+        scope:
+            - plugins/wan2gp_studio/routes/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/e2e_spa_tests
+              reason: E2E test harness boots a real uvicorn/WanGPStudio FastAPI server, exercising the whole SPA against live rest_api_routes + graph_engine.
+            - path: plugins/wan2gp_studio/frontend_app
+              reason: The SPA's HTTP/SSE client against `/api/` calls route groups registered by rest_api_routes (system, model, media, SendTo, job/history, graph, scene-studio).
+    plugins/wan2gp_studio/scene_studio_service:
+        dir_name: H3 Scene Studio Engine & Pose Library
+        title: H3 Scene Studio Engine & Pose Library
+        scope:
+            - plugins/wan2gp_studio/scene_studio/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    plugins/wan2gp_studio/unit_and_fixture_tests:
+        dir_name: Studio Plugin Unit & Fixture Test Suite
+        title: Studio Plugin Unit & Fixture Test Suite
+        scope:
+            - plugins/wan2gp_studio/tests/
+            - plugins/wan2gp_studio/scripts/
+            - plugins/wan2gp_studio/docs/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/wan2gp_studio/graph_engine
+              reason: Studio unit tests exercise the graph IR, processor catalog, ComfyUI adapters, jobs, media index, scene library and VRAM lifecycle defined by this module.
+    plugins/wandini:
+        dir_name: WanDini Image Editor Plugin
+        title: WanDini Image Editor Plugin
+        scope:
+            - plugins/wandini/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    postprocessing:
+        dir_name: Post-processing Plugin Registry (Spatial _ Temporal _ Audio)
+        title: Post-processing Plugin Registry (Spatial / Temporal / Audio)
+        scope:
+            - postprocessing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    preprocessing:
+        dir_name: Video & Audio Preprocessing Pipeline
+        title: Video & Audio Preprocessing Pipeline
+        scope:
+            - preprocessing/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: plugins/model_management_plugins
+              reason: Video-mask creator plugin leverages preprocessing implementations (SAM3/MatAnyOne segmentation) to generate masks from video inputs.
+            - path: plugins/wandini
+              reason: WanDini image editor uses preprocessing for subject posing in 3D (depth/mask) and leverages postprocessing pipeline for Deepy-driven edit proposals.
+    profiles_and_defaults:
+        dir_name: Model Profiles & Default Configurations
+        title: Model Profiles & Default Configurations
+        scope:
+            - profiles/
+            - defaults/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    root:
+        dir_name: WanGP Single-File Orchestrator Root
+        title: WanGP Single-File Orchestrator Root
+        scope:
+            - README.md
+            - LICENSE.txt
+            - AGENTS.md
+            - .gitignore
+            - Dockerfile
+            - entrypoint.sh
+            - setup.py
+            - requirements.txt
+            - pyrightconfig.json
+            - wgp.py
+            - plugins.json
+            - setup_config.json
+            - desktop-config.json
+            - ui_mode.json
+        source_files: []
+        children:
+            - installation_tooling
+            - manager_app
+            - mmgp_runtime
+            - model_backends
+            - plugins
+            - postprocessing
+            - preprocessing
+            - profiles_and_defaults
+            - shared_libs
+        depends_on: []
+        related_to: []
+    shared_libs:
+        dir_name: WanGP Shared Library & Deep Engine
+        title: WanGP Shared Library & Deep Engine
+        scope:
+            - shared/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []

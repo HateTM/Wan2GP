@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/nemotron_transcribe
+title: Nemotron 3.5 Transcribe Backend
+scope:
+    - models/TTS/nemotron_transcribe/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: af1c5185-5911-4f5f-bff2-5063720c62a0
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: e7a9e6bb-355a-4a9d-9632-ffd2252a1f26
+        title: Nemotron 3.5 Transcribe Backend
+    coding_conventions:
+        id: 53ffe544-8977-4ea5-b0ee-ddc9f7bec68e
+        title: Nemotron 3.5 Transcribe Backend
+    overview:
+        id: 49699a12-8902-448a-8bec-14051003749e
+        title: Nemotron 3.5 Transcribe Backend
+    tech_stack:
+        id: 5713cc74-84fc-4f21-a677-3fcf43816a12
+        title: Nemotron 3.5 Transcribe Backend
+    unique_setup_and_commands:
+        id: 92386fdb-1298-4339-aee3-da066e365d85
+        title: Nemotron 3.5 Transcribe Backend

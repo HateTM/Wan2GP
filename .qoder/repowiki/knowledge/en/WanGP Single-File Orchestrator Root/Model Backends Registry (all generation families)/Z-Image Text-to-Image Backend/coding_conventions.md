@@ -1,0 +1,4 @@
+- Variant-specific behavior is expressed as `model_def` flag lookups (`model_def.get('flow_shift')`, `.get('uniform_sigmas')`, `.get('guidance_max_phases')`, `.get('NAG')`, `.get('unified_solver')`) rather than subclassing the transformer.
+- UI/help metadata is assembled by mutating a plain dict and passing it through `merge_help(...)` combined with `z_image_help(base_model_type)` inside `family_handler.query_model_def`.
+- Transformer configs live as sibling JSON files named after the `base_model_type` (`configs/<base_model_type>.json`), loaded via `os.path.join(os.path.dirname(__file__), 'configs', ...)` at build time.
+- Weight-key reconciliation between upstream checkpoint names and this repo's module naming is done via explicit lookup dicts (`_ZIMAGE_FUSED_SPLIT_MAP`, `inverse_replace`) applied in a `preprocess_sd` callback passed to the loader.

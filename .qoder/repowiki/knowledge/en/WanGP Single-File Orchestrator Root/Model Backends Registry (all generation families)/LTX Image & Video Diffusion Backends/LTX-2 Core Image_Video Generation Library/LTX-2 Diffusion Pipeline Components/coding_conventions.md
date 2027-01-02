@@ -1,0 +1,5 @@
+- Each component family exposes its contract through a `typing.Protocol` in `protocols.py` that other modules implement (e.g. `GuiderProtocol.delta`, `SchedulerProtocol.execute`, `DiffusionStepProtocol.step`).
+- Stateless guidders and schedulers are declared as `@dataclass(frozen=True)` with parameters listed as dataclass fields rather than `__init__` arguments.
+- Schedules return a sigma tensor ending with a terminal `0.0` value, and step implementations branch on `sigma_next == 0` to short-circuit and return the denoised sample instead of computing further.
+- Guiders implement an `enabled()` method returning `True` when their scale parameter departs from the neutral value (e.g. `scale != 1.0` for CFG/APG, `scale != 0.0` for STG), allowing callers to skip computation.
+- Component classes inherit the behavior they declare but not any concrete base class — they satisfy protocols directly rather than extending a common abstract base.

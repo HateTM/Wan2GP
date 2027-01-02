@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/queue_and_parameters
+title: Queue & Parameter Schema Feature
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/queue/
+    - plugins/wan2gp_studio/frontend/src/features/parameters/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features/media_browse
+      reason: Media browse and queue modules both expose React feature panes managing media/job state with SSE streams — structurally similar workspace widgets.
+kk_module_id: 42e8e261-a3cf-4bde-9b43-badc33d8d725
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: fe0522a5-dcf1-41f3-bf15-6f0cfa426a6e
+        title: Queue & Parameter Schema Feature
+    coding_conventions:
+        id: 6ffa892f-5c86-4f13-8b61-ac07c158537c
+        title: Queue & Parameter Schema Feature
+    overview:
+        id: 26c814ab-bb24-44ed-92d6-027a1be8e7b9
+        title: Queue & Parameter Schema Feature
+    tech_stack:
+        id: 87434c42-6635-4ea5-8494-9e024cf29be1
+        title: Queue & Parameter Schema Feature

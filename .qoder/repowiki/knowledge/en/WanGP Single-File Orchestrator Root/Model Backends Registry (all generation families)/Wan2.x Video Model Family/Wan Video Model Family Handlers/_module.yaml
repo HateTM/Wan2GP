@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/handlers_pipeline
+title: Wan Video Model Family Handlers
+scope:
+    - models/wan/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/camera_and_trajectory
+      reason: Camera & trajectory editor generates Plucker-ray conditions consumed by Wan Video handler family for pose-controlled video generation.
+    - path: model_backends/fibo2_and_magihuman
+      reason: Fibo2 image + MAGI Human video/audio adapters follow same model_factory/handler contract as Wan family backends for consistent checkpoint loading/inference.
+kk_module_id: 72c27619-deff-41a7-b85b-319e126abf20
+kk_ordinal: 12
+kk_cards:
+    architecture_design:
+        id: f8210e0d-11a6-4f5c-86d2-83c5362345b3
+        title: Wan Video Model Family Handlers
+    coding_conventions:
+        id: 00e685c4-160f-48fc-8192-66b51bf73650
+        title: Wan Video Model Family Handlers
+    overview:
+        id: 6a8f13cf-3f16-444f-b8e3-9b3bfbc4e8df
+        title: Wan Video Model Family Handlers
+    tech_stack:
+        id: f539a192-fe23-49ad-aa54-bfae660d1be9
+        title: Wan Video Model Family Handlers

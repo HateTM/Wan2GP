@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/evolve_abot_family
+title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+scope:
+    - models/evoke/
+    - models/abot_world/
+    - models/hy_nomas/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 37a3526b-506c-4b56-9778-91d43ade3769
+kk_ordinal: 9
+kk_cards:
+    architecture_design:
+        id: 22b4061c-65ce-4c96-8718-2fcce1e6a2b8
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+    coding_conventions:
+        id: 2a993b53-3cd4-4b54-af8d-2c2b7c3a3fbb
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+    overview:
+        id: 2cb92673-3185-4a37-8bdd-9c6795719cf0
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+    tech_stack:
+        id: 1a00d7df-2d92-4c6a-88dd-0e0aa45ed800
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)
+    unique_setup_and_commands:
+        id: 064a17ea-a47b-4aa8-b2ea-56da2e1324dc
+        title: Interactive World Model Backends (Evolve, ABot-World Iris, Hy-Nomas)

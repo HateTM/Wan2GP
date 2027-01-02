@@ -1,0 +1,1 @@
+PyTorch + mmgp (offload with fused split maps), accelerate `init_empty_weights` for BF16 locked-trunk loading, PIL/OpenCV for view preprocessing, numpy for geometry buffers; configs loaded as JSON, safetensors weights via `file_locator` from `DeepBeepMeep/3D` repo.

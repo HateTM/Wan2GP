@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/lynx_family
+title: Lynx IP-Adapter & Resampler Backends
+scope:
+    - models/wan/lynx/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 93ac4bb7-5a2b-4cff-b89b-ee2ef5bbd07f
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 9b2bc85b-7cb1-4df5-8ca9-efdc3a4c206c
+        title: Lynx IP-Adapter & Resampler Backends
+    coding_conventions:
+        id: 97681082-e64d-45c8-86eb-9c746cfeab4a
+        title: Lynx IP-Adapter & Resampler Backends
+    overview:
+        id: 26c3688d-dfa7-4c81-8400-b643f83821e0
+        title: Lynx IP-Adapter & Resampler Backends
+    tech_stack:
+        id: 66bf5e34-e41e-4ca8-a114-f3aae751da73
+        title: Lynx IP-Adapter & Resampler Backends

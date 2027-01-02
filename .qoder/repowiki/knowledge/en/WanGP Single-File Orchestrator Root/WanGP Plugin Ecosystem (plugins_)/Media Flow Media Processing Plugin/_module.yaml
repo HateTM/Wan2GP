@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/media_flow
+title: Media Flow Media Processing Plugin
+scope:
+    - plugins/media_flow/
+source_files: []
+depends_on: []
+related_to:
+    - path: postprocessing
+      reason: Media Flow plugin invokes WanGP's post-processors (spatial-upscaling, frame-interpolation, audio) for restoration/outpainting/interpolation of long videos.
+kk_module_id: a92dd897-74dd-4346-8b33-57e0cfaca28a
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: dc82b358-d225-45c5-a46b-1a9afd13b995
+        title: Media Flow Media Processing Plugin
+    coding_conventions:
+        id: 0eca64ef-bbef-4ada-b8a7-a1bc4a1b3de6
+        title: Media Flow Media Processing Plugin
+    overview:
+        id: 0adb672b-77b2-4917-937a-140fb044bd0f
+        title: Media Flow Media Processing Plugin
+    tech_stack:
+        id: 294f41c5-6376-411b-a031-3fb6a68f12e2
+        title: Media Flow Media Processing Plugin

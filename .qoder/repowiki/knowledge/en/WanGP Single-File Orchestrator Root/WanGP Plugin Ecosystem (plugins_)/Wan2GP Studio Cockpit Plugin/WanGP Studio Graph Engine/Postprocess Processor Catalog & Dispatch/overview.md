@@ -1,0 +1,1 @@
+Discovers WanGP's registered post-processors and control preprocessors, resolves graph `postprocess` node parameters against the live catalog, and emits the WanGPSession RPC calls that run them.

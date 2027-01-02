@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/misc_small_plugins
+title: Miscellaneous Small Plugins (About, Guides, Hide UI)
+scope:
+    - plugins/about/
+    - plugins/guides/
+    - plugins/Wan2GP-HideUI/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 34d2b03e-d4e5-430b-8175-2214067bb5e4
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 24ab66fb-7e19-4fbd-ae44-bdd04460d510
+        title: Miscellaneous Small Plugins (About, Guides, Hide UI)
+    coding_conventions:
+        id: 1335268a-c5bb-48e1-8293-6317c7d816f6
+        title: Miscellaneous Small Plugins (About, Guides, Hide UI)
+    overview:
+        id: dc53a276-096b-4252-a362-688cc439706f
+        title: Miscellaneous Small Plugins (About, Guides, Hide UI)
+    tech_stack:
+        id: 15c33db6-4ef8-472a-8040-9be1760eaa09
+        title: Miscellaneous Small Plugins (About, Guides, Hide UI)

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/media_browse
+title: Media Library & Upload Queue
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/media/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c5e6bcba-18b8-42e1-a380-29eaa4f31d1c
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: c962ea0e-b0fc-47ab-b636-fc601ec9f2fa
+        title: Media Library & Upload Queue
+    coding_conventions:
+        id: 717a745c-669d-4b17-acdd-25c7d9f424a6
+        title: Media Library & Upload Queue
+    overview:
+        id: f4b10686-788b-4786-9932-ee43de1e7f67
+        title: Media Library & Upload Queue
+    tech_stack:
+        id: 4eacbbad-6053-4e31-8216-89026539e6c8
+        title: Media Library & Upload Queue
+    unique_setup_and_commands:
+        id: 73f32cf9-cd82-4cb2-aa69-d1ef498bc296
+        title: Media Library & Upload Queue

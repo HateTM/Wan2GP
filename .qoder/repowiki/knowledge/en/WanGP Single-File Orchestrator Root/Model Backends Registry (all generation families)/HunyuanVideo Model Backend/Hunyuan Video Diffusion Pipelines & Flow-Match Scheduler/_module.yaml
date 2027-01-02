@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/diffusion
+title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+scope:
+    - models/hyvideo/diffusion/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 81be6490-0c60-4d25-83f6-28df19ad4849
+kk_cards:
+    architecture_design:
+        id: c5cd135c-9999-47de-bacb-d6f1a7f13f1b
+        title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+    coding_conventions:
+        id: bc10d73d-b917-4092-83b9-8ece141335ef
+        title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+    overview:
+        id: a0b9e7bc-5be9-4e41-ac59-6f4c8887c29c
+        title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler
+    tech_stack:
+        id: bd79d1c0-7bcf-411c-8a7f-23fd545f2fbb
+        title: Hunyuan Video Diffusion Pipelines & Flow-Match Scheduler

@@ -1,0 +1,1 @@
+Pure Python standard library plus PIL for image handling; DWPose inference pulls in `torch` and numpy at call time (optional, inside `photo_points`); state serialization uses a compact `["p", value]` / `["r", index]` graph format rather than standard JSON for cyclic structures.

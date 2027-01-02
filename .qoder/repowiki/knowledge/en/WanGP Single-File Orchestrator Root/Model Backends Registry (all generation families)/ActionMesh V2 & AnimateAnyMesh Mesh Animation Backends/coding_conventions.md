@@ -1,0 +1,5 @@
+- Subpackages expose a `model_factory` class that reads `CONFIG_PATH` JSON, instantiates networks inside `accelerate.init_empty_weights()`, and loads tensors via `offload.load_model_data(..., writable_tensors=False)` before setting `requires_grad_(False)`.
+- Checkpoint-bearing modules have their `_convertWeightsFloatTo` attribute set to `None` after loading so MMGP does not attempt dtype conversion.
+- Long-running phases are reported through `set_phase_status` / `PhaseProgress` from `shared.utils.phase_progress`, and interruptibility is checked with `check_abort()` at loop boundaries.
+- Text/video embeddings are wrapped in a cache key lookup against `TextEncoderCache` so repeated runs reuse encoded features keyed on input digest.
+- Mesh vertex frames are converted between GLTF (+Y up, +Z front) and the model's +Z-up convention via explicit `to_model_frame` / `from_model_frame` helpers rather than ad-hoc index swizzles.

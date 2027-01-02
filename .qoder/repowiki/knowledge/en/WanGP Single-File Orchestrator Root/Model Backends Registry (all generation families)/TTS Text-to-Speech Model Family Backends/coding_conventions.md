@@ -1,0 +1,6 @@
+- Each family ships a `<family>_handler.py` implementing the WanGP model-family protocol (`query_*`, `load_model`, optional `fix_settings`/`validate_generative_prompt`).
+- `load_model` returns the pipeline object plus a `pipe` dict describing transformer keys, `coTenantsMap`, `cudaGraphs`, `budgets`, and VAE dtype.
+- Model metadata is declared in a `_get_<family>_model_def()` dict (group, profiles_dir, sliders, specialisations) and merged with `merge_help({...}, HELP)` before returning.
+- Downloadable weights are described by `query_model_files` as a list of `{repoId, sourceFolderList, fileList}` tuples pointing at DeepBeepMeep HuggingFace repositories.
+- User-facing help uses `help_text` with `SPEECH_PROMPT`/`LYRICS_PROMPT` bases and sets `.specialities = specialities(...)` to label capabilities like voice cloning or music generation.
+- Per-family config JSON files (e.g. `*.json` under the family dir) are paired with separate configuration/modeling Python modules following the `configuration_xxx` / `modeling_xxx` naming pattern.

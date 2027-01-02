@@ -1,0 +1,1 @@
+React TypeScript; types `ChoiceItem` and `ModelDetailResponse` come from the shared `../../api/types`; file size limit `MAX_UPLOAD_BYTES` comes from `../../api/media`.

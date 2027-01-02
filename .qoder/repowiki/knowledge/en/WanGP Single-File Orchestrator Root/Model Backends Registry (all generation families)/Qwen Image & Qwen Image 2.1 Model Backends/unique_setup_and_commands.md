@@ -1,0 +1,1 @@
+Config files under each package's `configs/` directory drive model wiring; `convert_diffusers_qwen_vae.py` is an explicit tool to convert Diffusers-format Qwen VAE checkpoints into the backend format. GGUF-encoded Qwen3-VL text encoders are remapped through `encoder_state_dict` in `qwen21_handler.py` rather than loaded directly.

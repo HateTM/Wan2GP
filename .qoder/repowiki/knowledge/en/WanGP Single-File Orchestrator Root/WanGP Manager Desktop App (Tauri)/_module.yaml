@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: manager_app
+title: WanGP Manager Desktop App (Tauri)
+scope:
+    - manager/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cf36631a-4578-466b-a4bf-e55ecdc6b8d5
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 66d4f296-0bb8-49b2-b5ad-41104348267e
+        title: WanGP Manager Desktop App (Tauri)
+    coding_conventions:
+        id: f9fc5602-44d4-4613-aa5b-fe660fbeb272
+        title: WanGP Manager Desktop App (Tauri)
+    overview:
+        id: 945bb1f2-4726-49f4-b60e-883b3038c973
+        title: WanGP Manager Desktop App (Tauri)
+    tech_stack:
+        id: b0d2ea18-98f4-4c11-a5ce-08f4e52211d2
+        title: WanGP Manager Desktop App (Tauri)
+    unique_setup_and_commands:
+        id: fd898725-cddd-4c0f-a346-74682b362cf5
+        title: WanGP Manager Desktop App (Tauri)

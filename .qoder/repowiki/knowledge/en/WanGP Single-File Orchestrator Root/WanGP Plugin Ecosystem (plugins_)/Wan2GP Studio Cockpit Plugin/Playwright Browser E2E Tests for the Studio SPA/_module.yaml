@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/e2e_spa_tests
+title: Playwright Browser E2E Tests for the Studio SPA
+scope:
+    - plugins/wan2gp_studio/e2e/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app
+      reason: E2E Playwright tests drive the SPA's React UI under headless Chromium against the real cockpit routes for acceptance validation.
+kk_module_id: acacb547-fea6-494f-9ff8-31e5e407dad9
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: ea66a199-52d7-46b0-b40d-50f2b5b5ac2a
+        title: Playwright Browser E2E Tests for the Studio SPA
+    coding_conventions:
+        id: 9509f626-6bac-4550-9382-205c19a82cae
+        title: Playwright Browser E2E Tests for the Studio SPA
+    overview:
+        id: 30ae58ec-b87b-45d7-8465-93c57e53b05d
+        title: Playwright Browser E2E Tests for the Studio SPA
+    tech_stack:
+        id: ade5d5c7-f6a3-40b2-b020-fd90ece05dbc
+        title: Playwright Browser E2E Tests for the Studio SPA
+    unique_setup_and_commands:
+        id: a7632136-a6cf-4c85-ad26-7f2e8a6f23f6
+        title: Playwright Browser E2E Tests for the Studio SPA

@@ -1,0 +1,5 @@
+- Heavy third-party packages (Deepy, Vidu S3, Whisper) are imported lazily inside method bodies rather than at module top-level so plugin registration stays cheap.
+- Configuration and conversation data are persisted as one JSON file per entity (config.json, conversation.json, transcript.jsonl, clips.jsonl) under `<settings>/soulmancer` and `<workspaces>/soulmancer/media`, read/written through the `SoulmancerStore` class.
+- User-facing choices (voices, weights, rendering, text encoders) are declared as top-level constants in `presets.py` / `store.py` and consumed by both the Python engine and the frontend.
+- Server-side request/response payloads use Pydantic `BaseModel` classes (e.g. `ConfigUpdate`) with `model_validator` blocks handling legacy field migrations.
+- The long-running live session holds GPU/CPU resources (VideoResidency, GpuHolds, Playbacks) and uses `threading.Lock` or explicit run queues to guard cross-thread access from the websocket loop.

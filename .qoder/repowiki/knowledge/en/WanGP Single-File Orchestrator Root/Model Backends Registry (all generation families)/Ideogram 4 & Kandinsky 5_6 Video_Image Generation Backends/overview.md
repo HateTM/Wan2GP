@@ -1,0 +1,1 @@
+Model backend implementations for Ideogram 4 image generation and Kandinsky 5/6 text/video/audio generation, each with a handler entry point and pipeline.

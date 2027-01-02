@@ -1,0 +1,1 @@
+Implements three single-image-to-3D generation backends — recon3d (MoGe-2, MapAnything, Depth Anything 3 per-pixel 3D), TripoSG image-to-mesh, and TripoSplat image-to-Gaussian-splat — with their MMGP-backed loaders, configs and family handlers.

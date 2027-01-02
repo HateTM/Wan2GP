@@ -1,0 +1,1 @@
+PyTorch + `diffusers`' `RMSNorm`; the resampler adapts Phil Wang / Tencent AI Lab IP-Adapter code, licensed Apache 2.0 with Bytedance modifications noted in headers.

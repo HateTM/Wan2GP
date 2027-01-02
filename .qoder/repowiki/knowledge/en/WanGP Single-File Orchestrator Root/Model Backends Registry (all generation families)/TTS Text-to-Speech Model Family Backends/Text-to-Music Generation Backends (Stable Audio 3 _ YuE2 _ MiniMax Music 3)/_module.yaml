@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/music_generation
+title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+scope:
+    - models/TTS/stable_audio3/
+    - models/TTS/yue2/
+    - models/TTS/minimax_music3/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 205bd844-a3aa-47c0-a9d0-1aa79c3d3983
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: e34c8efe-a3e9-4d2c-9b9b-c347fbfd7faf
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+    coding_conventions:
+        id: 768133db-8992-48d1-803a-f27f9782faf2
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+    overview:
+        id: b66dde42-7fd2-4fef-bdaa-fafbffb93cd8
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+    tech_stack:
+        id: 8c6dcd28-1af1-4b8d-9403-b01aaa336254
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)
+    unique_setup_and_commands:
+        id: 272058de-1e41-4fa7-8767-efe2747f80ff
+        title: Text-to-Music Generation Backends (Stable Audio 3 / YuE2 / MiniMax Music 3)

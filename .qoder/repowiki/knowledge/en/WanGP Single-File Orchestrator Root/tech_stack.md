@@ -1,0 +1,1 @@
+Python 3 with uv-managed dependency resolution; Gradio UI layer over PyTorch/Triton GPU stack; `mmgp` offloading runtime shared by every model backend and preprocessor; Tauri 2 desktop shell wrapping the same Python environment.

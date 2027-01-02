@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/soulmancer
+title: Soulmancer Live Avatar Plugin
+scope:
+    - plugins/soulmancer/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/vidu_voices_model
+      reason: Soulmancer avatar plugin calls into Vidu S3 model backend for video-to-avatar animation backed by AAC+wav2vec2 conditioning and DiT backbone.
+kk_module_id: 1db012b0-4340-4262-a64c-e953cd5c9dbd
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 7d99be40-7727-4db8-9d85-9fc146a93e81
+        title: Soulmancer Live Avatar Plugin
+    coding_conventions:
+        id: cb130b15-539a-4d0e-a3e5-d86c640872d6
+        title: Soulmancer Live Avatar Plugin
+    overview:
+        id: eab1ae0c-b1e1-4591-8ff6-665b1c0392d5
+        title: Soulmancer Live Avatar Plugin
+    tech_stack:
+        id: 602f24f0-7ba6-4f61-83bf-85f2400aa89f
+        title: Soulmancer Live Avatar Plugin

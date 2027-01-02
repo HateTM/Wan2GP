@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/shared_components
+title: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+scope:
+    - plugins/wan2gp_studio/frontend/src/components/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 274494a8-1172-490a-9f91-b6c8d4535031
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 7bc5d12e-3b64-4e27-a0b5-99897c74b7a6
+        title: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+    coding_conventions:
+        id: 725dd788-5c49-468e-a116-89808511aef4
+        title: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+    overview:
+        id: 372f29bc-2abc-4899-9ed5-a549dc48b743
+        title: Shared UI Components (Modals, Command Palette, Onboarding Hints)
+    tech_stack:
+        id: cdff7d43-036f-4491-9486-bb1bdd676eff
+        title: Shared UI Components (Modals, Command Palette, Onboarding Hints)

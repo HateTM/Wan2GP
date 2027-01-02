@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/helpers
+title: HunyuanVideo Utilities & SigLIP Vision Encoder
+scope:
+    - models/hyvideo/utils/
+    - models/hyvideo/vision_encoder/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 84a05106-d7bb-46e9-a625-e389ed003e55
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 523e3d93-b3f3-45ed-b23b-c6e3ee818c4d
+        title: HunyuanVideo Utilities & SigLIP Vision Encoder
+    coding_conventions:
+        id: bbfbbacf-9bc6-49b5-8bc3-aa99bde2443d
+        title: HunyuanVideo Utilities & SigLIP Vision Encoder
+    overview:
+        id: 6dd56864-c85d-4034-b069-1e2dfcbaf9b2
+        title: HunyuanVideo Utilities & SigLIP Vision Encoder
+    tech_stack:
+        id: cee0eac3-2dd1-4788-9b33-df41310bbef4
+        title: HunyuanVideo Utilities & SigLIP Vision Encoder

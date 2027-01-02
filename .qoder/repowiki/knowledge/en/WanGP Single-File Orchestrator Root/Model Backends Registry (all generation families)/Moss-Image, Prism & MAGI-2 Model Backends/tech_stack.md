@@ -1,0 +1,1 @@
+PyTorch with `mmgp` offloading and split-linear loading; transformers UMT5/Qwen3.5 tokenizer paths via HuggingFace URLs (`build_hf_url`); CUDA graphed list-attention via Triton (MAGI-2); sparse video kernels (`sparse_kernel.py`) for Prism; Flow Matching / UniPC scheduling.

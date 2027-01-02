@@ -1,0 +1,4 @@
+- Model construction follows a `from_local(ckpt_dir, device)` factory that builds empty networks, loads safetensors state dicts, sets `.eval()`, and optionally loads `conds.pt` as `Conditionals`.
+- Reference voice processing chains librosa load → resample to `S3_SR` → split at `ENC_COND_LEN`/`DEC_COND_LEN` bounds before feeding to VE, S3GEN embed, and T3 token prompt.
+- Sub-model instances carry an explicit `_model_dtype` attribute set to `torch.float32` by the caller before use, rather than relying on dtype propagation during construction.
+- Cross-component conditionals are passed as a single `Conditionals` dataclass holding a `T3Cond` and a dict of tensors, with `to(device)` and `save/load` convenience methods.

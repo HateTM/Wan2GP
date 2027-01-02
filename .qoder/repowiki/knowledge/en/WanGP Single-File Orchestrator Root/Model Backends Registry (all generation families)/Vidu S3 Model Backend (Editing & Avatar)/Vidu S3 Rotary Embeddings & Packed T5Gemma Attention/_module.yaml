@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/vidu_voices_model/attention_kernels
+title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+scope:
+    - models/vidu_s3/rotary.py
+    - models/vidu_s3/rotary_triton.py
+    - models/vidu_s3/t5gemma_packed.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7d77cd0c-470b-4560-8241-e357b3039e1f
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: f889264c-dc6b-4c72-a573-d631ecdcefee
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+    coding_conventions:
+        id: 05fd4500-407b-4b5d-9b87-298a09d860b3
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+    overview:
+        id: cca7a375-d8f8-4276-a19e-e1c80e74ef22
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+    tech_stack:
+        id: 3e26db11-6fa1-4dcd-ba0c-552839d07474
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention
+    unique_setup_and_commands:
+        id: e3f4be51-291f-44d8-9609-d7630bdb7349
+        title: Vidu S3 Rotary Embeddings & Packed T5Gemma Attention

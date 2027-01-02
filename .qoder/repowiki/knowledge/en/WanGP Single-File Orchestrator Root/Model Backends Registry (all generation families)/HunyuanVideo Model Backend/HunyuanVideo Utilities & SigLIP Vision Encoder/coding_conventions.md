@@ -1,0 +1,5 @@
+- Factory helpers return a pair of `(object, path)` values, with `None` meaning fall back to a shared registry dict (`VISION_ENCODER_PATH`).
+- Dtype selection goes through the explicit `PRECISION_TO_TYPE` map (`fp32`/`fp16`/`bf16`) rather than string-to-torch casting inline.
+- Optional scalar-or-sequence config arguments are normalized via the `_ntuple(n)` family (`to_1tuple`, `to_2tuple`, ...) or `as_tuple` before use.
+- Tensor-layout conversion helpers take an alignment factor and round up/down (`math.ceil` / `math.floor`) to multiples of that alignment.
+- Vision models wrap transformer outputs into a dataclass `ModelOutput` subclass (`VisionEncoderModelOutput`) instead of returning raw tuples or dicts.

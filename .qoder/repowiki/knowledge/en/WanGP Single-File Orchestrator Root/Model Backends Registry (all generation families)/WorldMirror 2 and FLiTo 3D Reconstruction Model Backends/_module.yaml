@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/worldmirror_and_flito
+title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+scope:
+    - models/worldmirror/
+    - models/flito/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b47362be-da24-4473-bc4a-f224bba8ad6b
+kk_ordinal: 16
+kk_cards:
+    architecture_design:
+        id: 95675fd9-823e-4e44-9d5c-b21f57f246ac
+        title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+    coding_conventions:
+        id: ac92d88f-8556-49cd-bf3c-dc88532f65f6
+        title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+    overview:
+        id: 13569fc9-2c76-491d-8066-1c1001383627
+        title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends
+    tech_stack:
+        id: eaf52785-c480-46d2-9a20-3a0ea000106a
+        title: WorldMirror 2 and FLiTo 3D Reconstruction Model Backends

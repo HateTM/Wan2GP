@@ -1,0 +1,1 @@
+Gradio (UI), `huggingface_hub.snapshot_download` (LoRA pack retrieval), and integration with the `matanyone_app` preprocessing module for mask generation.

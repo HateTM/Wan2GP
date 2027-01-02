@@ -1,0 +1,5 @@
+- Model loading goes through accelerate `init_empty_weights` followed by `mmgp.offload.load_model_data` (or `offload.load_model_data`) rather than direct checkpoint loading.
+- Streaming KV caches use MMGP `runtime.state_ring` with per-block shapes returned from a `kv_history.plane_shapes(rows, 16, 64, torch.bfloat16, "int8")` factory and are committed through an explicit `commit(layer, rows)` API.
+- Module-level settings/constants (e.g. `ARCH`, `CONFIG_FILE`, `SETTINGS`, `DEFAULTS`, `SPECIALITY`) are declared in a dedicated `settings.py` and consumed by pipeline files instead of inline literals.
+- Family adapters implement the `family_handler` contract with static `query_model_def`, `load_model`, `update_default_settings` / `fix_settings`, and `preview_latents` methods returning dicts populated via `merge_help(..., HELP_DICT)`.
+- Long-running inference loops decorate functions with `@generation_progress` / `PhaseProgress` context managers and call `set_phase_status` / `check_abort` / `generation_progress` for UI progress reporting.

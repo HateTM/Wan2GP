@@ -1,0 +1,1 @@
+Defines the HunyuanVideo transformer building blocks — dual-stream DiT blocks, attention, normalization, modulation, embeddings, token refinement, and audio projection — that compose the HYVideoDiffusionTransformer.

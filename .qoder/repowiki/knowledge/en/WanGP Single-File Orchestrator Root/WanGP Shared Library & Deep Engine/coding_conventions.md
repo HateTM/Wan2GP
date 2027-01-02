@@ -1,0 +1,6 @@
+- Every Python source starts with a SPDX-style comment identifying the project as part of WanGP / DeepBeepMeep with a license reference.
+- Per-feature or per-format subpackages expose a minimal public interface through their own `__init__.py`, while detailed implementation lives in sibling files (used pattern across `kernels/*/`, `qtypes/*`, `prompt_enhancer/*`, `llm_engines/lmgp/*` modules).
+- Native build entrypoints are colocated with the C/CUDA sources under a `build.py` script instead of being driven from a top-level Makefile (seen in `kernels/cpu_linear/`, `kernels/native_int8/`, `kernels/cpu_experts/`, `triton_runtime/rebuild.py`).
+- Runtime selection between quant/backend variants is done via thin dispatch modules (e.g. `kernels/row_linear_triton.py`, `kernels/expert_gguf_triton.py`, `qtypes/routed_rows.py`) rather than conditional imports scattered at call sites.
+- Gradio custom components pair a `.py` component class with a `frontend/` directory of JS/TS assets and a `templates/component/` Jinja template (see `hierarchy_selector/` and `wangp_image_editor/`).
+- Top-level `shared/*.py` modules act as facade/compat shims (`api.py`, `attention.py`, `sol_core.py`, `magic_mask.py`) over the deeper `kernels`, `qtypes`, and `utils` packages so external code imports stable names.

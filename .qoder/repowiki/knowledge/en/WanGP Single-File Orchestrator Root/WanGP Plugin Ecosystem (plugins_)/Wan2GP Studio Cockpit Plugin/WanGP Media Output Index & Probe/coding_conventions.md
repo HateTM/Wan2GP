@@ -1,0 +1,5 @@
+- Heavy third-party libraries (PIL, mutagen, `shared.utils.*`, `shared.deepy.thumbnails`) are imported inside the function body rather than at module top, keeping startup cost minimal.
+- Per-file facts are memoized by a cache keyed on the entry id combined with a `(mtime_ns, size)` stamp tuple, and invalidated when the entry's mtime/size changes during `facts()` or `index_file()`.
+- Directory traversal uses `os.path.normcase(path)` as the cache key so path normalization is consistent across platforms before looking up `_dir_cache` and `seen_dirs`.
+- Kind-dependent branches in `index.py` (facts, detail, thumbnail) handle `image|video|audio|world|3d|app` with `except Exception` blocks that log warnings or return empty payloads instead of raising.
+- Public API surfaces through a single `MediaIndex` class with immutable-looking read methods (`stats`, `get`, `query`, `card`, `detail`) that acquire `self._lock`, while mutation methods (`refresh`, `index_file`, `delete`) additionally use the separate `self._scan_lock`.

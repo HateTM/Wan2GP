@@ -1,0 +1,63 @@
+schema_version: 1
+module_path: root
+title: WanGP Single-File Orchestrator Root
+scope:
+    - README.md
+    - LICENSE.txt
+    - AGENTS.md
+    - .gitignore
+    - Dockerfile
+    - entrypoint.sh
+    - setup.py
+    - requirements.txt
+    - pyrightconfig.json
+    - wgp.py
+    - plugins.json
+    - setup_config.json
+    - desktop-config.json
+    - ui_mode.json
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 1b81f348-27eb-4184-b05e-bf25069c7a64
+kk_cards:
+    architecture_design:
+        id: 638d0706-92ef-47c2-9aef-d0076698eb3e
+        title: WanGP Single-File Orchestrator Root
+    coding_conventions:
+        id: c8cc683d-b18b-4873-873a-aa8fefa6364b
+        title: WanGP Single-File Orchestrator Root
+    overview:
+        id: a66e6ac4-cf88-4c0a-8b11-e0038f186951
+        title: WanGP Single-File Orchestrator Root
+    tech_stack:
+        id: 71145736-dcc8-4d79-b6f7-debca7c3454b
+        title: WanGP Single-File Orchestrator Root
+    unique_setup_and_commands:
+        id: 75079cff-1380-4b74-a898-1a79e1ede065
+        title: WanGP Single-File Orchestrator Root
+    build_system:
+        id: db34c146-5320-4f14-a9a6-5aedb3c6e0dd
+        title: Docker + Custom Installer Build/Release System
+    configuration_system:
+        id: 1afa98af-51b9-494e-86e5-dc6aa69e47a2
+        title: "Layered JSON Configuration: wgp_config.json + Per-Module Constants + Install-Time Catalog"
+    dependency_management:
+        id: 38408a86-2092-4d37-917a-b26cc14a6a9e
+        title: Python + Node (uv/pip, PEP 508, local wheel/URL sources) Multi-Layer Dependency Management
+    error_handling:
+        id: 638dd02a-a7a4-4517-9a54-413f4fcdfc0a
+        title: Error Handling Across WanGP (sentinel exceptions + deepy error_payload)
+    frontend_style:
+        id: 3c2b6ac0-b712-4ede-ad74-df05c8a62a5d
+        title: WanGP Frontend Style System (Gradio Override + CSS Variables Theming)
+    logging_system:
+        id: 8b215e51-260d-43a1-bb02-1dd3feadbba9
+        title: Standard-library logging via root basicConfig; ad-hoc subproject loggers (loguru / colored)
+kk_repo_cards:
+    - build_system
+    - configuration_system
+    - dependency_management
+    - error_handling
+    - frontend_style
+    - logging_system

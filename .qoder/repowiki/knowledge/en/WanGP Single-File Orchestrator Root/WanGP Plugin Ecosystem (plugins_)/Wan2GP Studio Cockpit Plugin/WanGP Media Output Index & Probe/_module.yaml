@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/media_index
+title: WanGP Media Output Index & Probe
+scope:
+    - plugins/wan2gp_studio/media_index/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a5ce130a-68ec-4afe-abd1-8b6a61a095a4
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: dc5f1cc8-642a-4747-86ff-2a185c543697
+        title: WanGP Media Output Index & Probe
+    coding_conventions:
+        id: 25ce3dbd-6c0f-497f-be99-a3de7d7709c3
+        title: WanGP Media Output Index & Probe
+    overview:
+        id: f9799c44-465a-4ec3-8043-7e2d098dc76d
+        title: WanGP Media Output Index & Probe
+    tech_stack:
+        id: df670130-7afe-404a-84e2-22ff5fbc3744
+        title: WanGP Media Output Index & Probe

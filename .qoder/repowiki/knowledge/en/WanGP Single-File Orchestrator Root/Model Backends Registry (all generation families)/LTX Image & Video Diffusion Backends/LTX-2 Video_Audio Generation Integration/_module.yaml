@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_integrations
+title: LTX-2 Video/Audio Generation Integration
+scope:
+    - models/ltx2/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 75e4ea4f-89b5-49da-8cf1-666456f14ab6
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: da093c2e-816b-43f1-b0e1-18c818731193
+        title: LTX-2 Video/Audio Generation Integration
+    coding_conventions:
+        id: 852e54d4-29f2-4470-b012-55278b8efb8c
+        title: LTX-2 Video/Audio Generation Integration
+    overview:
+        id: 67705b05-4ab5-4873-af20-894402712d2b
+        title: LTX-2 Video/Audio Generation Integration
+    tech_stack:
+        id: d3540f28-908c-4485-a7d3-9750299277c3
+        title: LTX-2 Video/Audio Generation Integration

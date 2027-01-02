@@ -1,0 +1,5 @@
+- Inference entry points use `@torch.inference_mode()` or `@torch.no_grad()` decorators to disable gradients during generation.
+- Audio inputs are accepted in a union form (str path / http URL / base64 data URI / numpy ndarray or `(ndarray, sr)` tuple) and normalized by helper methods into float32 mono waveforms before tokenization.
+- HuggingFace-style initialization uses a `@classmethod from_pretrained(pretrained_model_name_or_path, **kwargs)` followed by an optional lower-level loader (`from_local`); extra options like `dtype` and `weights_path` are popped from `**kwargs` rather than named parameters.
+- Generation kwargs follow a three-tier merge order: explicitly passed value wins, otherwise look up `generate_defaults` (from `generate_config.json`), otherwise fall back to hard-coded constants defined inside `_merge_generate_kwargs`.
+- Optional downstream model capabilities are probed at runtime via `getattr(self.model, 'get_supported_x', None)` and silently skipped when absent, so wrappers stay compatible across model variants.

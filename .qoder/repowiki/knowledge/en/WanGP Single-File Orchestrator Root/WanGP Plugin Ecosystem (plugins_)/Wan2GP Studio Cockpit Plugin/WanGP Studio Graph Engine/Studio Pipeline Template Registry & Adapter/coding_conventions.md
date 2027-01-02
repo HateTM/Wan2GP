@@ -1,0 +1,5 @@
+- Templates declare generation nodes with a `_role` marker key (e.g. `t2i`, `i2v`, `edit_image`, `bg_removal`, `video_control`, `audio`) instead of hard-coding `model_type`; the adapter later resolves `_role` to a concrete model.
+- Graph shape is built by composing `node()` and `edge()` helpers from `base.py` rather than constructing raw dicts inline.
+- Each template carries a `category` field restricted to the constants `BASICS` or `PIPELINES`, which the registry maps through `CATEGORY_LABELS` into display labels.
+- Postprocess nodes signal their media kind via a `_media` placeholder (`image`/`video`) that the adapter swaps for a concrete processor id, falling back to `FALLBACK_METHODS` when none are enabled.
+- Installed-model selection uses substring matching on the model's `family` and `model_type` strings ordered by preference, with an `avoid` list disqualifying mismatched families.

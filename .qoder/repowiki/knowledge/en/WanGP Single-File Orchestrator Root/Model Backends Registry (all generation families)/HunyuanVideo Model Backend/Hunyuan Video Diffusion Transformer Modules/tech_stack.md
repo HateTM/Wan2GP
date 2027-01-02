@@ -1,0 +1,1 @@
+PyTorch + `diffusers.ModelMixin` / `ConfigMixin` base classes, `einops` for tensor rearrange, `mmgp` for runtime memory offloading/placement, and `numpy`. Model configs are registered via `register_to_config` from diffusers.

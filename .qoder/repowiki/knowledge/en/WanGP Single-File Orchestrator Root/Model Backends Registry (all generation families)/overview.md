@@ -1,0 +1,1 @@
+Aggregates every text/image/video/3D/TTS model family backend under models/, registering each family's handler via model_factory so WanGP loads, catalogs, and invokes them uniformly.

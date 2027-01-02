@@ -1,0 +1,6 @@
+- Schema merging follows a `CORE`-first rule: a parameter descriptor is assembled by taking `core` properties as defaults and overriding only where a runtime `NativeSettingDescriptor` exists, with `source` flag set to `"native"` or `"core"` accordingly.
+- Value coercion and comparison use the typed `CoerceResult { ok, value?, error? }` return shape rather than throwing, so callers branch on `ok` instead of catching exceptions.
+- Immutable state updates create new objects with spread/delete and use `Object.is(...)` before returning `settings` unchanged, avoiding stale subscriptions in React.
+- Group assignment for non-core keys is computed centrally through `groupForKey`'s named-key + regex fallback rules instead of scattering group decisions at call sites.
+- Attachments are filtered and classified through the single `ATTACHMENT_KEY_SET` whitelist and `kindForAttachmentKey` routing, never by ad-hoc string checks elsewhere in the module.
+- Field rendering isolates a local draft string plus a focus ref so on-blur commits go through `coerce`, preventing invalid typed values from entering the underlying settings.

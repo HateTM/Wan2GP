@@ -1,0 +1,1 @@
+Configs are consumed through the project config loader which expects either a `.json` file with `_class_name` (e.g. `"WanModel"`) or a `.py` factory; the JSON variant is the standard way to pick a prebuilt variant like `t2v_2_2`, `i2v_2_2`, `scail2_*`, `fun_inp_*`.

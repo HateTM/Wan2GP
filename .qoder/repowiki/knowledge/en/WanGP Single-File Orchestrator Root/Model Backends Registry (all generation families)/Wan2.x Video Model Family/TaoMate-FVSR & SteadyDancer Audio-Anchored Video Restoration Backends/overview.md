@@ -1,0 +1,1 @@
+Wan 2.2 transformer backends that turn an anchor image, a HuBERT audio track and a sequence of face-crop frames into a restored video via windowed denoising and per-frame audio attention.

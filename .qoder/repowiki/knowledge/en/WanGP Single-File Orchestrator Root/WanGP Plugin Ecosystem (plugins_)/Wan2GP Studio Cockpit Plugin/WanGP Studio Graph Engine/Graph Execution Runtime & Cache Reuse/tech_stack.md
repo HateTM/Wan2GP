@@ -1,0 +1,1 @@
+Pure Python using `threading.RLock` and daemon threads for concurrency, `uuid.uuid4().hex` run IDs, `hashlib.blake2b` (digest_size=8) for content hashing, and `os.stat` mtime+size file fingerprints instead of content digests.

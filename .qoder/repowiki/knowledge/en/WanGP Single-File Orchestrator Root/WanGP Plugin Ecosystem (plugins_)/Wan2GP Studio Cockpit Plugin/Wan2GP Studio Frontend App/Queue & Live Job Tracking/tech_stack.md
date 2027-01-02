@@ -1,0 +1,1 @@
+React with Zustand (vanilla `createStore`), TanStack Query (`useQuery`, `useQueryClient`), and Server-Sent Events via a project-local `api/sse.ts` helper.

@@ -1,0 +1,1 @@
+Generates and renders the Studio Generate parameter form by merging a core schema with backend native settings, computing field types, validation, status badges, media slots, and immutable state mutations.

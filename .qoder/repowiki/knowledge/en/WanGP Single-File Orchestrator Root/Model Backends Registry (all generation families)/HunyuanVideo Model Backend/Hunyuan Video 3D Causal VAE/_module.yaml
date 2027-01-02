@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/vae
+title: Hunyuan Video 3D Causal VAE
+scope:
+    - models/hyvideo/vae/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 5679bd9d-0384-4530-a766-f1e726425433
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: c74d1459-d4dc-4e6c-b5c6-95a63ce6c9e8
+        title: Hunyuan Video 3D Causal VAE
+    coding_conventions:
+        id: 4297dbda-1fb2-48e4-a038-7047feef854f
+        title: Hunyuan Video 3D Causal VAE
+    overview:
+        id: 8ad1cf52-8dba-4668-b0be-7e440f930398
+        title: Hunyuan Video 3D Causal VAE
+    tech_stack:
+        id: c53e4739-76f4-4cee-af71-5b9712ea3715
+        title: Hunyuan Video 3D Causal VAE

@@ -1,0 +1,1 @@
+No standalone build script; loaded at runtime by the parent Wan loader by importing `models.wan.animate.model_animate` (to register the post-embedding patch) and/or `models.wan.animate2`. Requires the shared `shared.attention` and `shared.kernels` packages to be importable.

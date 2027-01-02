@@ -1,0 +1,20 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/qwen3
+title: Qwen3 TTS Pipeline
+scope:
+    - models/TTS/qwen3/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 6cff465e-31e6-4c58-baf9-194756293797
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: c5fc9e3c-91e9-4db3-acd9-a0fce20597ef
+        title: Qwen3 TTS Pipeline
+    coding_conventions:
+        id: b604c426-b2d7-4074-a042-8fd0cde07008
+        title: Qwen3 TTS Pipeline
+    overview:
+        id: ce0194b4-261d-477f-a6cf-7e8739d2db72
+        title: Qwen3 TTS Pipeline

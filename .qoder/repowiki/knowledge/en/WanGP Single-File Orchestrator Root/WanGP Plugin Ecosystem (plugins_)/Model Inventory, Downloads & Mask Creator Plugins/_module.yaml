@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/model_management_plugins
+title: Model Inventory, Downloads & Mask Creator Plugins
+scope:
+    - plugins/models_manager/
+    - plugins/downloads/
+    - plugins/video_mask_creator/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: b1e78daa-a508-4384-9e36-469afa4a3fca
+kk_ordinal: 8
+kk_cards:
+    architecture_design:
+        id: 0d006b9f-db8d-4a83-91ab-37cf63550cf1
+        title: Model Inventory, Downloads & Mask Creator Plugins
+    coding_conventions:
+        id: 53d0491c-6067-497b-ae5c-b2d42ed54d74
+        title: Model Inventory, Downloads & Mask Creator Plugins
+    overview:
+        id: 31c2c460-ee8b-4c4e-a173-e17aafa3d0df
+        title: Model Inventory, Downloads & Mask Creator Plugins
+    tech_stack:
+        id: 0244c815-b575-4451-8095-d46b8edf5758
+        title: Model Inventory, Downloads & Mask Creator Plugins

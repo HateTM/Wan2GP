@@ -1,0 +1,1 @@
+PyTorch with HuggingFace Transformers and `accelerate.init_empty_weights`, MMGP offloading (`mmgp.offload`, `mmgp.runtime`) for BF16 weight loading/quantization routing, WAN-style DiT blocks with FlowMatch Euler discrete schedulers; LongCat avatar branch uses Whisper + Wav2Vec2 (librosa, pyloudnorm, scipy.signal) and optional block-sparse FlashAttention integration.

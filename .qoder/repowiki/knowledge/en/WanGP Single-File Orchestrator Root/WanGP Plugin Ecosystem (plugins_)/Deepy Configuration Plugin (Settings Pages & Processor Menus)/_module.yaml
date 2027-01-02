@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/configuration
+title: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+scope:
+    - plugins/configuration/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 8f060416-d166-4564-8d2b-d25b884afcd0
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 14b5e55b-ae59-4f6b-a8f7-ff6815c14cf9
+        title: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+    coding_conventions:
+        id: 8dcff40f-fa27-4ff7-b3d1-4100329ae021
+        title: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+    overview:
+        id: 9b8a1cde-e1dd-4d45-9408-0249f488e995
+        title: Deepy Configuration Plugin (Settings Pages & Processor Menus)
+    tech_stack:
+        id: b3a1c260-ff14-4745-b655-585913e80463
+        title: Deepy Configuration Plugin (Settings Pages & Processor Menus)

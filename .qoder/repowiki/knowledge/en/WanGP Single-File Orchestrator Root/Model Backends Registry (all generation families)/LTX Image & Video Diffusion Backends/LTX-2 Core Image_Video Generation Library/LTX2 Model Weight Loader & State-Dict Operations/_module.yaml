@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core/loader
+title: LTX2 Model Weight Loader & State-Dict Operations
+scope:
+    - models/ltx2/ltx_core/loader/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fbb79954-a984-433c-a493-9cccab0ca02a
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 2c4f315f-d6a1-4502-94c2-61c5747d1238
+        title: LTX2 Model Weight Loader & State-Dict Operations
+    coding_conventions:
+        id: 1adb051c-b7ab-4487-bef0-f0bcf5b946f0
+        title: LTX2 Model Weight Loader & State-Dict Operations
+    overview:
+        id: 2a858359-1a9b-46bb-9ef6-bff15b7894ce
+        title: LTX2 Model Weight Loader & State-Dict Operations
+    tech_stack:
+        id: 8560ee46-ae97-42b7-a225-a95dfb03b641
+        title: LTX2 Model Weight Loader & State-Dict Operations

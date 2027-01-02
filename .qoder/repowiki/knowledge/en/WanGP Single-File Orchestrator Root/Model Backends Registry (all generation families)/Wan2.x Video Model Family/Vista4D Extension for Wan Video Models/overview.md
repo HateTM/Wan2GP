@@ -1,0 +1,1 @@
+Adds a Vista4D conditional latent encoder, camera/Plucker-ray embedding, and depth/mask preprocessing utilities to augment a base Wan video diffusion model.

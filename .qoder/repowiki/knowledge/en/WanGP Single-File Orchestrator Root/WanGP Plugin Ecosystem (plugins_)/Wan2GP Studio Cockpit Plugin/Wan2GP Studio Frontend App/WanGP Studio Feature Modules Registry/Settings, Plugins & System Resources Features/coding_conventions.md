@@ -1,0 +1,6 @@
+- Each feature file is a single exported component imported directly into the router, keeping views decoupled from any container module.
+- Data fetching uses `@tanstack/react-query` with a stable string-array `queryKey` (e.g. `["system", "environment"]`, `["plugins", "health"]`) and calls `formatApiError(err, message)` in every error branch.
+- User-facing enum values are mapped through local lookup tables (`STATE_LABELS`, `INTEGRATION_LABELS`, `statusLabels.ts`) rather than rendering raw keys, with fallbacks returning the raw key or `Unknown`.
+- Status indicators follow a three-tier badge class convention: `vw-badge-ok` for healthy, `vw-badge-warn` for degraded/behind, `vw-badge-err` for unreachable/unavailable, plus `vw-muted-badge` as default.
+- Interactive test anchors use `data-testid="*-view"` / `data-testid="*-refresh"` markers on root containers and primary action buttons for end-to-end tests.
+- Optional GPU metrics gate their whole card section on `gpu?.available`, rendering a `vw-muted-badge` placeholder instead of showing undefined values.

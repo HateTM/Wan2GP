@@ -1,0 +1,4 @@
+- Model discovery goes through a `family_handler` / `model_factory` that exposes static `query_*` methods returning capability dictionaries (`image_outputs`, `custom_settings`, `sample_solvers`, `profiles_dir`, etc.).
+- Large models are constructed with `accelerate.init_empty_weights()` then streamed into place via `mmgp.offload.fast_load_transformers_model` or `offload.load_model_data`, never with a normal instantiate-and-load.
+- Generator scheduling parameters (base_shift, max_shift, num_train_timesteps, shift_terminal, time_shift_type) are passed inline as dictionaries per sample solver instead of defined in separate files.
+- GGUF-encoded components are normalized through the triplet `(state_dict, quantization_map, tied_weights_map)` returned by `remap_state_dict_triplet` paired with a GGUF→HF name mapping.

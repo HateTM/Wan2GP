@@ -1,0 +1,6 @@
+- A module exposes a `family_handler` class whose static methods (`query_supported_types`, `query_model_def`, `query_model_files`, `load_model`, `update_default_settings`, etc.) describe model metadata; the class itself owns no state.
+- Inference loops are wrapped with `@generation_progress` and call `set_phase_status(...)` at every logical step ('Preparing Text Conditioning', 'Denoising', 'VAE Decoding').
+- Model architecture hyperparameters are stored as plain dicts inside a `.json` file next to the pipeline and loaded via `Path(__file__).with_name('*.json').read_text()`, never hard-coded.
+- Weights are loaded through `mmgp.offload.load_model_data(..., writable_tensors=False, default_dtype=torch.bfloat16, fused_split_map=...)` with `init_empty_weights(include_buffers=True)` to build the empty model first.
+- Quantized checkpoint saving, when requested, is done by importing `save_quantized_model` lazily from `wgp` inside the `if save_quantized:` block of `load_model`.
+- HF asset locations are expressed as repo+folder+filename triples returned from `query_model_files` using `build_hf_url` and `fl.locate_file`, rather than inline URLs scattered across logic.

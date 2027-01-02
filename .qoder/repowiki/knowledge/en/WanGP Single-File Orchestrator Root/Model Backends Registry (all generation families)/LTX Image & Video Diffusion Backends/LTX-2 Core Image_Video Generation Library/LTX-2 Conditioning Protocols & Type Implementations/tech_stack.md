@@ -1,0 +1,1 @@
+PyTorch tensors and `typing.Protocol`; positional encodings come from `.../components/patchifiers.get_pixel_coords`, latent shapes from `.../types` (e.g. `AudioLatentShape`, `VideoLatentShape`, `LatentState`), and tools from `.../tools.LatentTools` / `VideoLatentTools`.

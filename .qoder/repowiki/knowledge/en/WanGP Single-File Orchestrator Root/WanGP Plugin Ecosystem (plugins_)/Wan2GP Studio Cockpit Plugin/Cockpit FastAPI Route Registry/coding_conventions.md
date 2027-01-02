@@ -1,0 +1,4 @@
+- Each route module defines a single `register_<domain>_routes(app: FastAPI, rt: StudioRuntime)` function that attaches its endpoints to the provided `FastAPI` instance, instead of mounting routers directly.
+- Route files use `from __future__ import annotations` at the top and document their domain in a module docstring starting with the URL prefix covered.
+- Cross-thread reads of shared runtime state go through `rt.jobs_lock` / `rt.history.jobs_history_lock` around dict/job-set access rather than relying on GIL protection.
+- Client-facing errors are raised as `fastapi.HTTPException` with explicit `status_code` and a human-readable `detail` string rather than returned dicts.

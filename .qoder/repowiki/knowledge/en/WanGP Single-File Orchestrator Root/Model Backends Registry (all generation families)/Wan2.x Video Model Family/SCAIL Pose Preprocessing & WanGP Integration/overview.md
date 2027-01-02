@@ -1,0 +1,1 @@
+Preprocesses videos into SCAIL's 2D/3D pose tokens (DWpose + NLFPose) and converts upstream SCAIL/SAT checkpoints for use by the WanGP diffusion model.

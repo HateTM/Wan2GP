@@ -1,0 +1,1 @@
+WanGP model backends that turn reference images or prompts into textured 3D assets, GLB meshes from code generation, and per-person untextured human meshes with pose/landmark metadata.

@@ -1,0 +1,1 @@
+Runs the Fish Speech Drama-3 text-to-speech stack — a MoE Qwen-like LM decoder paired with an RVQ audio-codebook codec — end to end inside WanGP.

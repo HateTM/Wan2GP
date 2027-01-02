@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/heartmula
+title: HeartMula TTS Two-Stage Inference Pipeline
+scope:
+    - models/TTS/HeartMula/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/tts_text_to_speech/index_tts2
+      reason: HeartMula and IndexTTS2 both use Llama-style LM backbones plus diffusion s2mel vocoders to convert text into speech audio in WanGP.
+kk_module_id: 7c5cefec-584b-4601-8db0-4c4f5fef2ad5
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: c2eff873-b036-4bff-b9fb-45ab17c75f15
+        title: HeartMula TTS Two-Stage Inference Pipeline
+    coding_conventions:
+        id: ef721977-c412-44a6-8e61-03ffa16c3c9c
+        title: HeartMula TTS Two-Stage Inference Pipeline
+    overview:
+        id: f2a9ab5d-03d2-4f89-a420-4707750ff2df
+        title: HeartMula TTS Two-Stage Inference Pipeline
+    tech_stack:
+        id: 9343091c-39dc-482b-9817-24606b4641fb
+        title: HeartMula TTS Two-Stage Inference Pipeline
+    unique_setup_and_commands:
+        id: dc91689a-b345-4c98-86bd-7df8b028aa05
+        title: HeartMula TTS Two-Stage Inference Pipeline

@@ -1,0 +1,1 @@
+The editor runs as `python -m models.wan.trajectory_editor.app --save_dir <base>`; it requires a TkAgg-capable matplotlib build. Pre-run the `images/`, `images_tracks/`, `tracks/`, and `videos_example/` directories are auto-created. Custom camera paths accepted by `build_camera_path` must be either Vista4D `.npz` (`cam_c2w`, `intrinsics`) or CameraCtrl `.txt` pose files.

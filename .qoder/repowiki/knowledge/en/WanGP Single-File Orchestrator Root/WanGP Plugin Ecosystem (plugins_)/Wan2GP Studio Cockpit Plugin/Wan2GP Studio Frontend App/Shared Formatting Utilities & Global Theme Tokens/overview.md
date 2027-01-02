@@ -1,0 +1,1 @@
+Provides the frontend app's shared formatting helpers (bytes, duration, API errors, labels) and global CSS theme tokens plus base styles for the Wan2GP Studio UI.

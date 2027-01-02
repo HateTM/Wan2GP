@@ -1,0 +1,1 @@
+React workflow canvas built on @xyflow/react that renders, edits, validates, saves, and runs Studio graphs as an interactive node/edge graph with streaming run feedback.

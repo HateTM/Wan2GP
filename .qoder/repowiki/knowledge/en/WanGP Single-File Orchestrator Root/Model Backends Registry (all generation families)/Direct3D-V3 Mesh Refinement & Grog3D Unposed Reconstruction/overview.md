@@ -1,0 +1,1 @@
+WanGP model backends that refine a coarse mesh with an SDF DiT (Direct3D-V3) and reconstruct textured scenes from unposed photos or video via VGGT-Omega and sparse flows (Grog3D).

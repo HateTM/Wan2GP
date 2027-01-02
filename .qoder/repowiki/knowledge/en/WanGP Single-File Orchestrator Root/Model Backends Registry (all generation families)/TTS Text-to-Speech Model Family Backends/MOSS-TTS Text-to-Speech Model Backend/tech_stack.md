@@ -1,0 +1,1 @@
+PyTorch with HuggingFace `AutoTokenizer`, wrapped by the mmGP offload/runtime layer (`mmgp.runtime`, `mmgp.cuda_graphs`, `mmgp.offload`) for sharded bfloat16 model loading and CUDA graph reuse; audio I/O via `soundfile` and resampling via `torchaudio.functional`; tokenization configuration loaded from the `configuration_moss_audio_tokenizer.py` + `codec*.json` schema.

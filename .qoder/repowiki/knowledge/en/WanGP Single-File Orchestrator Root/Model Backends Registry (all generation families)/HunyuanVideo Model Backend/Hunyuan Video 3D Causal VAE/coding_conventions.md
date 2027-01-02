@@ -1,0 +1,4 @@
+- Causal temporal behavior is enforced by replicating-only pad `(kernel-1, 0)` on the time axis in every `CausalConv3d` rather than zero padding.
+- Memory-limited decodes are performed by splitting tensors into tiles using `halo_plan` and fusing norm/activation/pad through `fused_norm_silu` or `vae_ops` instead of materialising full sequences.
+- VAE sub-components are selected by string keys via factory functions (`get_down_block3d`, `get_up_block3d`) that dispatch to pre-built `nn.Module` types.
+- Gradient checkpointing is wrapped in `torch.utils.checkpoint.create_custom_forward` inside modules so it can be toggled at runtime via a `gradient_checkpointing` flag.

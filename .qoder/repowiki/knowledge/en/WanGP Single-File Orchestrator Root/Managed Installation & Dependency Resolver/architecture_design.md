@@ -1,0 +1,10 @@
+The module exposes a single executable entry point `python -m installation` (`installation/__main__.py`) whose command routing lives in `cli.py` (argparse subcommands: plan, hardware, inspect, create-env, bundle, resolve, prepare, switch-version, versions, rollback, apply, recover, operation-status, cancel, launch). Internal layers are separated by responsibility rather than by sub-packages:
+
+- Catalog / plan: `catalog.py`, `catalog_seed/index.json`, `version_catalog.py` describe source layout; `plan.py::build_plan` turns catalog + profile + plugins into an ordered step graph of `{kind: create_environment | install_packages}`.
+- Resolution: `resolution.py` plus `kernel_wheels.py`, `sources.py`, `releases.py`, `manager_worker.py` fetch pin/version metadata and build the dependency lockset used by uv.
+- Runtime execution: `uv.py::UvRuntime` shells out to the uv binary; `execute.py::ProcessRunner` wraps child processes with cancellation signals.
+- Transactions & state: `transactions.py::TransactionEngine` builds `prepare_transaction` / `rollback` plans backed by journal records under `.manager/installation.json`; `state.py` provides atomic JSON helpers (`atomic_json`, `read_json`, `InstallError`, `InstallationLock`).
+- Environment lifecycle: `environments.py`, `environment_storage.py`, `checkpoints.py`, `conda.py`, `restart.py` manage interpreter roots, checkpoints, and conda compatibility.
+- Hardware & device selection: `hardware.py`, `recommendations.py`, `runtime.py`, `server_probe.py` feed profile/device choice into plan building.
+
+`scripts/` holds thin platform wrappers (`install.bat|sh`, `manage.bat|sh`, `run.bat|sh`, `update.bat|sh`, `install_dlss5.bat/.ps1`, `gpumem.cmd`, `gputrim.cmd/.py`, `sol_diagnostic.py`, `sync_version.py`, `args.txt`, `start-chrome-no-gpu.*`) that delegate to the Python CLI or run auxiliary tools — they are not part of the importable package but are the published user-facing entry points on Windows/Linux/macOS.

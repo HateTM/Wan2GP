@@ -1,0 +1,1 @@
+Block-sparse VSA-H3 attention implementation that per-query-tile keeps a top-k of video key tiles, supports INT8 QK/FP16 or BF16 exact paths, and fuses a coarse branch over pooled tiles.

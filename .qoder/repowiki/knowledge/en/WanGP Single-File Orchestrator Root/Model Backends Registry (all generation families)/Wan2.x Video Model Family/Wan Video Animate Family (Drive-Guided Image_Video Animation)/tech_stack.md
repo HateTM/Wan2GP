@@ -1,0 +1,1 @@
+PyTorch with einops rearrange; INT8 KV prefix caching via `shared.attention.attention_kit` and cuDNN-backed `attention_with_lse`; uses Q8-dequantized attention paths in animate2.

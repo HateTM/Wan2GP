@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/parameters_input
+title: WanGP Parameter Schema & Field Editor
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/parameters/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 65fae749-08f1-403b-b1cb-ef8f6f1353bd
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: ffdbc147-27ac-4abc-9a2b-7c3eb39c8f49
+        title: WanGP Parameter Schema & Field Editor
+    coding_conventions:
+        id: e3332ff2-b756-4d45-ae7b-12b163ca488e
+        title: WanGP Parameter Schema & Field Editor
+    overview:
+        id: 3ea82752-ab62-4771-87e3-98a5926b531c
+        title: WanGP Parameter Schema & Field Editor
+    tech_stack:
+        id: 9ba0762b-85fd-42d5-9a86-34a46d55ee42
+        title: WanGP Parameter Schema & Field Editor

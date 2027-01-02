@@ -1,0 +1,1 @@
+Three sibling world-generation backends — Evoke-Turbo, ABot-World Iris, and Hy-Nomas — that denoise sequential video segments, persist camera pose history, decode streaming frames, and support interactive exploration of open-ended .wgpworld sessions.

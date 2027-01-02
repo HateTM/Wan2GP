@@ -1,0 +1,1 @@
+Gradio-based tabs with inline client-side JavaScript and CSS (injected into the root page head); YAML + zip import for skills; SHA-256 revision checks for optimistic concurrency when editing notes.

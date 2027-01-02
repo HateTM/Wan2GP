@@ -1,0 +1,20 @@
+schema_version: 1
+module_path: postprocessing
+title: Post-processing Plugin Registry (Spatial / Temporal / Audio)
+scope:
+    - postprocessing/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cf7012a4-4700-4e3b-a305-c3f682efc137
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 3365f83a-dffd-475b-b76e-55f9888062e0
+        title: Post-processing Plugin Registry (Spatial / Temporal / Audio)
+    coding_conventions:
+        id: bcd21ebb-3af8-473b-a6e5-153e7599e09d
+        title: Post-processing Plugin Registry (Spatial / Temporal / Audio)
+    overview:
+        id: 49f0f385-1d5c-4c45-b949-babe54334c4b
+        title: Post-processing Plugin Registry (Spatial / Temporal / Audio)

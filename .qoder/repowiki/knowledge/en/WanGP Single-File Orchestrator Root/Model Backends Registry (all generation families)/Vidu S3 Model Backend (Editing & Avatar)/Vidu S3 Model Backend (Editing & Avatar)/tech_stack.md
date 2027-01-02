@@ -1,0 +1,1 @@
+Python + PyTorch; model weights are resolved via Hugging Face URLs built by `shared.utils.hf.build_hf_url` against the `DeepBeepMeep/Vidu-S3` repo; CUDA graphs enabled for `transformer`, `transformer2` (+ `dac_encoder`, `audio_encoder` for avatar); tiny-VAE graphs injected at runtime via `with_tiny_vae_graphs`.

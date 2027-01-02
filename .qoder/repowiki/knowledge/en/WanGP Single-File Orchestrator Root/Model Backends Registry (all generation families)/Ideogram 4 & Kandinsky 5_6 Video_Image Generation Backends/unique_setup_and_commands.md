@@ -1,0 +1,3 @@
+- Models are resolved through `shared.utils.files_locator.locate_file/locate_folder` against user-configured model folders rather than being bundled; missing weights surface as locate failures at factory init.
+- `save_quantized=True` triggers an optional `wgp.save_quantized_model` export path in both Kandinsky factories.
+- Kandinsky 5 MagCache ratios are read from the per-config YAML's `magcache.mag_ratios` block and cached process-wide in `_MAGCACHE_RATIOS_CACHE`.

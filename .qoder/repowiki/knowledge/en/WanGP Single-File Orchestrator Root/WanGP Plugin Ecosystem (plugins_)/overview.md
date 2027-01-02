@@ -1,0 +1,1 @@
+Hosts every WanGP application as a self-contained Gradio/Python plugin discovered at runtime via plugin_info.json, exposing settings pages, FastAPI routes, or standalone SPA tabs to the host application.

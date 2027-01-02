@@ -1,0 +1,1 @@
+The app expects an existing DOM `#root` element (throws otherwise), imports `tokens.css` and `app.css` globally from `main.tsx`, and starts host-visibility polling via `followHostVisibility()` before rendering the root.

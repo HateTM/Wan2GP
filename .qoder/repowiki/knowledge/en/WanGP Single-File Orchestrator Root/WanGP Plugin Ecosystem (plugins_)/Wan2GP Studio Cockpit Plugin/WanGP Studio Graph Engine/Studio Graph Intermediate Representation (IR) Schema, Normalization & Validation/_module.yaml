@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/intermediate_representation
+title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+scope:
+    - plugins/wan2gp_studio/graph/ir/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/graph_engine/graph_store_and_metadata
+      reason: Graph store persistence and node settings assembly depend on IR schema validation before workflows are saved or loaded back into the executor.
+kk_module_id: 8ab7feb3-fefa-42f3-ae16-4e7ee379b08d
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: c75258bc-d9e4-4483-a0e6-37cf3c140886
+        title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+    coding_conventions:
+        id: 356774f6-0073-4282-b54c-ea20d10bef65
+        title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+    overview:
+        id: 9acd7b9d-81f0-4c58-a1df-f55498240b74
+        title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation
+    tech_stack:
+        id: 82896585-e276-4eaf-a7a3-40f86d90e1e6
+        title: Studio Graph Intermediate Representation (IR) Schema, Normalization & Validation

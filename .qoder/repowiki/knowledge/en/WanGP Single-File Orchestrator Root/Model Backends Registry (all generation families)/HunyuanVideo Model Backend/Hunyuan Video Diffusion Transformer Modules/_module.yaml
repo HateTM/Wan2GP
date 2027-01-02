@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/modules
+title: Hunyuan Video Diffusion Transformer Modules
+scope:
+    - models/hyvideo/modules/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 83ae9d3c-e303-4e05-b0ab-204a0c124dff
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 459d6f58-ccbe-4101-8384-779a084723ba
+        title: Hunyuan Video Diffusion Transformer Modules
+    coding_conventions:
+        id: c8295a29-c895-463c-9ae9-c1fa829275e2
+        title: Hunyuan Video Diffusion Transformer Modules
+    overview:
+        id: ef33a681-9364-48a8-84cc-d4dc257ab8b1
+        title: Hunyuan Video Diffusion Transformer Modules
+    tech_stack:
+        id: 13884008-7a6e-46b1-b19a-d08e322dbff6
+        title: Hunyuan Video Diffusion Transformer Modules

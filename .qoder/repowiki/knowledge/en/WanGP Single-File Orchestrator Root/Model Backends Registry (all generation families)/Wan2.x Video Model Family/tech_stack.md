@@ -1,0 +1,1 @@
+PyTorch diffusers + HuggingFace transformers; shared utilities from `shared/startup_imports` for lazy module loading and `shared/utils/hf.build_hf_url` for remote checkpoint resolution; JSON+Python config mix in `configs/` describing each Wan2.x variant.

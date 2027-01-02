@@ -1,0 +1,1 @@
+React 18 + TypeScript, Zustand (`createStore` vanilla API + `useStore` selector), TanStack Query (`useQuery`) for remote model data, and lazy dynamic imports to defer heavy third-party libs out of the Generate bundle.

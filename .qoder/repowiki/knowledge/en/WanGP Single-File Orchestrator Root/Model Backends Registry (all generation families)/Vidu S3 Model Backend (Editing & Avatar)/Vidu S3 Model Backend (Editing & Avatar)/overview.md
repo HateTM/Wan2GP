@@ -1,0 +1,1 @@
+WanGP integration for the Vidu S3 model family, providing video-to-video editing and portrait avatar generation through the legacy `family_handler` interface.

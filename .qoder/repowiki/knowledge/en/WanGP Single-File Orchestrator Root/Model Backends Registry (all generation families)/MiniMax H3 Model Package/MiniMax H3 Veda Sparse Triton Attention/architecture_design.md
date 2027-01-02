@@ -1,0 +1,8 @@
+Single package `minimax_h3/veda` exposing a learnable `VedaAttention` module plus the kernels/plans it consumes. Internal layering:
+- `attention.py` — `VedaAttention` (per-head predictor heads + forward that calls `preprocess` and `sparse_int8`) and `VedaPolicy` which owns `PlanTable`, per-geometry layouts and head-group caching; `generation_context` resets layout buffers after each generation.
+- `plans.py` — offline-generated `TilePlan` / `PlanChoice` / `PlanTable` loaded from safetensors metadata JSON (`num_layers=50, num_heads=56, head_dim=128`, `FORMAT=wangp-h3-veda-v1`).
+- `selection.py` — rule-based sparse mask construction: `Budget`, Bresenham fractional spilling, `column_blocks` splitting video quadrant into reference+generated blocks, then top-k with forced diagonal and empty-tile exclusion.
+- `tiling.py` — fixed contract: `TILE_SIZE=128`, all power-of-two `(t,h,w)` triples producting 128, permutation `span_tiles` producing `[n_tiles, 128]` row IDs with valid-count prefix, cached `TileLayout` (perm, gather/scatter indices, slot validity).
+- `preprocess.py` — fused Triton kernels for pool/gather/scatter, residual accumulation over pooled features, and dense tile-score → compact sorted index/count conversion (`indices`).
+- `sparse_int8.py` — Triton INT8 quantize (+ per-block FP32 scale) and `_attention_kernel`: block-sparse QK×PV with partial-tile masking via `valid_count`, configured by `LaunchTuner("h3_veda_attention", …)` and gated by `kernel_policy.allow_approximate()`.
+Dependency direction is one-way: `attention` → {`preprocess`, `plans`, `selection`, `tiling`} → `sparse_int8`; only `sparse_int8` depends on shared Triton tuning utilities (`shared.kernels`).

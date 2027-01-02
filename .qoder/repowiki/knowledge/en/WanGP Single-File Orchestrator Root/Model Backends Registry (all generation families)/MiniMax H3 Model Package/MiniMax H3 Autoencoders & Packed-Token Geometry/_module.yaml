@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: model_backends/minimax_h3/components
+title: MiniMax H3 Autoencoders & Packed-Token Geometry
+scope:
+    - models/minimax_h3/components/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/vidu_voices_model/avatar_components
+      reason: MiniMax H3's packed-token geometry + Sol-H3 ViT decoder shares structural pattern with Vidu S3's causal DiT backbone for efficient single-GPU video inference.
+kk_module_id: c197334d-6a84-4554-98a8-2d2adee6c626
+kk_cards:
+    architecture_design:
+        id: 85522afe-9e10-47f5-acdc-8d78933fd963
+        title: MiniMax H3 Autoencoders & Packed-Token Geometry
+    coding_conventions:
+        id: dda0ebc2-3568-4f08-b55f-5cc3bc9a5ec9
+        title: MiniMax H3 Autoencoders & Packed-Token Geometry
+    overview:
+        id: 9e19ac5e-11f4-49bb-9d4c-48884a4cea55
+        title: MiniMax H3 Autoencoders & Packed-Token Geometry
+    tech_stack:
+        id: 4ee5119a-9669-498e-9ae2-83ef2977500a
+        title: MiniMax H3 Autoencoders & Packed-Token Geometry

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/krea2_and_moshi_image
+title: Krea2 & Moss Image Model Backends
+scope:
+    - models/krea2/
+    - models/moss_image/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/qwen_image_family
+      reason: Krea2 (Qwen3-VL DiT) and Qwen Image share multimodal transformer architectures built on Qwen3/Qwen2.5-VL bases for unified image editing/generation.
+kk_module_id: 873f1718-89b6-400b-b07d-15e02ba67faa
+kk_ordinal: 21
+kk_cards:
+    architecture_design:
+        id: 7823807f-c9f0-4062-890c-adb2cb52b667
+        title: Krea2 & Moss Image Model Backends
+    coding_conventions:
+        id: 5c034517-d420-4d7f-8190-855d37cdb439
+        title: Krea2 & Moss Image Model Backends
+    overview:
+        id: 890bb309-666e-49a3-8ed6-fa9350e57c6a
+        title: Krea2 & Moss Image Model Backends
+    tech_stack:
+        id: 8f89160e-2a7d-4ce8-8ff7-bbca79109cd7
+        title: Krea2 & Moss Image Model Backends

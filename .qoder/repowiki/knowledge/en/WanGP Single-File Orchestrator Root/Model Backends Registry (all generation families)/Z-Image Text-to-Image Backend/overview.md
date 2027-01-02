@@ -1,0 +1,1 @@
+Backend for the Alibaba Tongyi Z-Image diffusion family (Turbo, Base, Control v1/v2) — a DiT transformer paired with a Qwen3 text encoder and Flux-VAE.

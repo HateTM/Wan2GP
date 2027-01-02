@@ -1,0 +1,1 @@
+The feature ships bundled test files (`rig.test.ts`, `renderMaps.test.ts`, `usePoseApply.test.ts`, `userPresets.test.ts`) intended to be run against this module's scope through the project's existing Vitest configuration; no extra bootstrap script is needed.

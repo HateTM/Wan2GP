@@ -1,0 +1,5 @@
+- Each model family provides a `<family>_handler` (or `<family>_main`) exposing the shared `family_handler` API consumed by WanGP's model registry.
+- Checkpoints and per-version options are declared in a sibling JSON file (often named `_<family>_config.json` or `_infos.json`) rather than hard-coded.
+- Model capabilities (inputs, outputs, media inputs, prompts, masks) are described declaratively in `_settings.json` fields such as `image_prompt_types_allowed`, `guide_preprocessing`, `returns_audio`, `mesh_outputs`, and inferred by `model_metadata.store_metadata`.
+- Prompt rewriting/decorating hooks live in a `prompt_enhancers.py` / `prompts.py` per family, plugged into the shared `shared.prompt_enhancer` pipeline.
+- Downloadable models are listed in an `infos.py` / `_infos.json` describing weights, sizes, hash URLs so the UI can fetch them before running.

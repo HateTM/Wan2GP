@@ -1,0 +1,1 @@
+Pytest suite, shared fixtures and acceptance script that exercise WanGP Studio's graph IR, processor catalog, ComfyUI adapters, jobs/telemetry, media index, scene library and GPU VRAM lifecycle.

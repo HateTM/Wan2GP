@@ -1,0 +1,1 @@
+Python package using only stdlib except for vendored/consumed `uv` as the external package manager and environment creator; transaction/state persistence uses plain JSON with cryptographic digests for integrity checks.

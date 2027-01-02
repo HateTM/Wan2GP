@@ -1,0 +1,1 @@
+React with `@react-three/fiber` for the 3D canvas; Three.js primitives (`PerspectiveCamera`, `Matrix4`, `Euler`, `WebGLRenderTarget`, `MeshDepthMaterial`) used directly for forward kinematics and offscreen map rendering; MSAA render targets + Canvas 2D readback for PNG export.

@@ -1,0 +1,4 @@
+- Variant configs are created by instantiating an `EasyDict` named after the variant and calling `.update(wan_shared_cfg)` to inherit shared defaults before overriding task-specific fields.
+- Public symbols in `modules/__init__.py` are exposed through a `lazy_exports(__name__, {...})` callable mapped from module path strings, deferring heavy imports until first use.
+- Transformer/handler entry classes are registered with diffusers via `@register_to_config` and expose a `_class_name` string inside their config JSON for loader-side dispatch.
+- Optional external kernels (Triton, CUDA graphs, offload caches) are gated behind availability checks (`try/import except`, `kernel_policy.allow_approximate()`) so code degrades gracefully without them.

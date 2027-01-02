@@ -1,0 +1,1 @@
+Weights are pulled lazily at first run via `files_locator`/`build_hf_url` from the `DeepBeepMeep/TTS` HuggingFace hub (per-handler constants such as `STABLE_AUDIO3_REPO_ID`, `TEXT_ENCODER_FOLDER`, `REPO_ID`). Stable Audio 3 requires bfloat16 and an NVIDIA GPU; its `_max_duration` caps at 120s (small) or 380s (medium).

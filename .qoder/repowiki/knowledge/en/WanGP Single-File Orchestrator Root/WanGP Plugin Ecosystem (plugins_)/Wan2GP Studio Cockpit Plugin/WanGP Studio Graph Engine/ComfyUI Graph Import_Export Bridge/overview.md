@@ -1,0 +1,1 @@
+Bidirectional bridge that imports ComfyUI UI v0.4 workflows and API prompts into Studio IR v1 (and back) with lossless preservation of unsupported nodes.

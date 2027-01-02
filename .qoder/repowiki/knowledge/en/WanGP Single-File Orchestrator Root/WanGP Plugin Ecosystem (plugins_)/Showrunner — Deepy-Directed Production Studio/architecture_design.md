@@ -1,0 +1,12 @@
+The module is a self-contained WanGP app plugin (declared in `plugin_info.json` as `type: "app"`, serving `/showrunner`) built on a FastAPI web server (`api.py`) that exposes JSON endpoints plus a live WebSocket stream for production state, backed by Pydantic request models (`Created`, `RenderRequest`, `DirectorRequest`, `Settings`, etc.).
+
+Internal layering (top-to-bottom):
+- `service.py` defines the `Showrunner` class that owns the director lifecycle, render queue, voice-change/upscale bookkeeping, cast library handling and upload helpers; it composes `director.py` (`Director`) and `toolbox.py` (`ShowrunnerToolbox`).
+- `director.py` orchestrates Deepy's long-running per-production session (tasks `plan`, `shoot`, `continue`, `message`, `reshoot`, `assemble`, `review`, `resume`) and translates them into toolbox calls.
+- `toolbox.py` exposes the MCP-style tools that Deepy actually invokes to read/write the production document atomically.
+- `production.py` holds the single-source truth production document schema (brief, cast, style, shots, edit, deliverables, log), operations/revision protocol (`apply_ops`, `OperationError`), and utility constants (`KINDS`, `STAGES`, `TRANSITIONS`, `ASPECTS`, `RESOLUTIONS`).
+- `store.py` provides `ProductionStore`: one folder per production containing `production.json` plus `media`, `cache`, `exports`, `history`, `session`, `versions`; writes are atomic via a temp-file + `os.replace` loop and revision history is capped at `HISTORY_LIMIT`.
+- `web/` contains the SPA frontend: `index.html` boots a module script `assets/js/app.js` which dispatches to many small modules (`models.js`, `home.js`, `timeline.js`, `director.js`, `brief.js`, `cast.js`, `deliver.js`, `sequencer.js`, `inspector.js`, etc.), all talking to the `/api/*` endpoints.
+- Auxiliary modules: `assemble.py` builds edits from takes, `media.py` inspects media, `templates.py` resolves template advice, `titles.py` rasterizes SVG titles/captions via resvg, `review.py` handles take verdicts, `remake_groups.py` groups remake shots, and `plugin_api.py` exposes a stable public API (`add_card_button`, `productions`, `production`, `send_picture`) for other plugins.
+
+Dependency direction is strictly one-way: the web/API layer depends on service → (director, toolbox) → production/store; nothing above imports downstream helpers directly. `plugin.py` is the entry point that builds the `FastAPI` app, registers routes and embeds the HTML into WanGP's UI.

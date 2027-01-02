@@ -1,0 +1,1 @@
+React SPA that bootstraps the Wan2GP Studio UI, wiring a single hash-based router around lazy-loaded feature modules, a shared HTTP/SSE client, and reusable shell components.

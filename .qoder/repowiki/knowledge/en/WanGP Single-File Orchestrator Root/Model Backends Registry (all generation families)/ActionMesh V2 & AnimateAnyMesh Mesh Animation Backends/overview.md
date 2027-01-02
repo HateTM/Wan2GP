@@ -1,0 +1,1 @@
+WanGP integration backends for two 3D mesh-animation models — ActionMesh V2 (video → animated mesh with bone nodes) and AnimateAnyMesh (static mesh + text prompt → vertex trajectories).

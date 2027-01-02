@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/ltx_image_family/ltx2_core/model_architecture
+title: LTX-2 Model Architecture
+scope:
+    - models/ltx2/ltx_core/model/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 6e74347a-bc9c-41c6-a812-a94add4868f1
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 71d6f2e2-3932-427a-b909-e4e6b107d428
+        title: LTX-2 Model Architecture
+    coding_conventions:
+        id: 201d4dce-c169-4590-aee0-bd305905b6b9
+        title: LTX-2 Model Architecture
+    overview:
+        id: b4b70d44-09d9-46f2-985e-ec131fbdf8fb
+        title: LTX-2 Model Architecture
+    tech_stack:
+        id: aa50d02f-3409-42ae-8c17-f4b540c5b6f5
+        title: LTX-2 Model Architecture

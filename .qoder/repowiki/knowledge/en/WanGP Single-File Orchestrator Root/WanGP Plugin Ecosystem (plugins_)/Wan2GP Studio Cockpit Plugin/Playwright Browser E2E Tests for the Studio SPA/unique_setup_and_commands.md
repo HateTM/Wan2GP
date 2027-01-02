@@ -1,0 +1,1 @@
+Install the browser once via `env_uv/Scripts/python.exe -m playwright install chromium`, then run with `env_uv/Scripts/python.exe -m pytest plugins/wan2gp_studio/e2e -q`; tests skip entirely if playwright is unavailable. The suite needs internet-free local operation but does NOT have a live WanGP runtime.

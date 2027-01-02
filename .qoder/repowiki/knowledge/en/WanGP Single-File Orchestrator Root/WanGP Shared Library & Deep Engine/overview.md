@@ -1,0 +1,1 @@
+Monorepo-level shared library providing the Deep engine, Triton/C++/CUDA kernels, Gradio UI layer, MCP bridge, LLM engines, and assorted utilities powering WanGP generation.

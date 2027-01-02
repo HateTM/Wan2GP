@@ -1,0 +1,1 @@
+Pure Python using `hashlib.sha1`, `os.scandir`/`stat` for fast scanning, `threading.RLock`/`Lock` + `threading.Event` for concurrency control, PIL for images, mutagen (mp4 fallback) and zipfile+json for video/audio/world probing; relies on external shared packages `shared.deepy.thumbnails` and `shared.utils.*` for thumbnails and per-format metadata readers.

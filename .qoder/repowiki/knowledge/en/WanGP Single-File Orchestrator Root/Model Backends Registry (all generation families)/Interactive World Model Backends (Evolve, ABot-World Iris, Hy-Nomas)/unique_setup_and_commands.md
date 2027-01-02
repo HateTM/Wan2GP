@@ -1,0 +1,1 @@
+Weights are located via `files_locator.locate_folder` / `locate_file` against repository-relative names like `Qwen2.5-VL-7B-Instruct`, `umt5-xxl`, `Wan2.2_VAE.safetensors`, `evoke/vigeo1_1.safetensors`, `hy_nomas/pixelumm_decoder_fp8.safetensors`; quantized transformers can be serialized at load time when `save_quantized=True` through `wgp.save_quantized_model`.

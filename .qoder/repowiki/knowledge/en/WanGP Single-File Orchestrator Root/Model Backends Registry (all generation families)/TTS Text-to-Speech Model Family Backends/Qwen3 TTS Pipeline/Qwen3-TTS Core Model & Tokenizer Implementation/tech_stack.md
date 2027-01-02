@@ -1,0 +1,1 @@
+PyTorch + HuggingFace Transformers (`PreTrainedModel`, `GenerationMixin`, `Cache` utilities, `FlashAttentionKwargs`, `GradientCheckpointingLayer`); librosa for mel filterbank; huggingface_hub for snapshot-based weight download; integrates `torch.cuda.graph` via custom hooks in `cudagraph_hooks.py`.

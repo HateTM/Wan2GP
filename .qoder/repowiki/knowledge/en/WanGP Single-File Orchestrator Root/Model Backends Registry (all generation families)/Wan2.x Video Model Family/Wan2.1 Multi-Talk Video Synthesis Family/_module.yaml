@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/multitalk_family
+title: Wan2.1 Multi-Talk Video Synthesis Family
+scope:
+    - models/wan/multitalk/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f258ae60-b47b-4e33-9e85-9d46847ece1b
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 8e76f4f7-6f6f-4a29-87fa-c548107a5b7b
+        title: Wan2.1 Multi-Talk Video Synthesis Family
+    coding_conventions:
+        id: c3d396e7-1fe0-422a-84c1-b52d880d71bb
+        title: Wan2.1 Multi-Talk Video Synthesis Family
+    overview:
+        id: 95105be9-ab62-4ba4-af08-641fd4024b65
+        title: Wan2.1 Multi-Talk Video Synthesis Family
+    tech_stack:
+        id: 7330fd26-834d-4986-8337-35e700518583
+        title: Wan2.1 Multi-Talk Video Synthesis Family
+    unique_setup_and_commands:
+        id: e4de56ad-659b-4814-8fd8-247860382912
+        title: Wan2.1 Multi-Talk Video Synthesis Family

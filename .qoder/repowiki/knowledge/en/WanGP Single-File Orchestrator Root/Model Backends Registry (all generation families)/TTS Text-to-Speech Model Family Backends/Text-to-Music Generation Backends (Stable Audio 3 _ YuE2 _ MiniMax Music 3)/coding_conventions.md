@@ -1,0 +1,5 @@
+- Each backend exposes a handler object declaring `ARCHITECTURE`, `REPO_ID`, and a `family_handler` class with `query_model_def`, `get_lora_dir`, `query_family_infos`, etc., registered in the TTS registry.
+- The model loading code uses `mmgp.offload.fast_load_transformers_model` / `offload.load_model_data(..., default_dtype=..., writable_tensors=False)` so tensors live in MMGP's pinned pool rather than normal CUDA allocation.
+- Abandon/interrupt requests are propagated through a shared `weak_callback(self._abort_requested)` attached to either `self.text_encoder.abort_fn`, `self.transformer.abort_fn`, or per-decoder-layer forward hooks.
+- Sampler constants (`frame_rate`, `latent_hop_length`, `sample_rate`, token ranges, CFG scales, top-K) are declared as module-level constants near the top of the pipeline file.
+- Helper weight/config paths are built relative to the handler file's own directory via `os.path.dirname(__file__)` combined with `fl.locate_file`, never hard-coded absolute paths.

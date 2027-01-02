@@ -1,0 +1,6 @@
+- Public entry points are declared both in the module's `__all__` and re-exported from `service.py` so callers import from `scene_studio.__init__` rather than internals.
+- Concurrency-sensitive state (engine execution, saves list, history list) is protected by dedicated `threading.Lock` / `threading.RLock` class attributes (`_engine_lock`, `_saves_lock`, `_history_lock`, `LOCK`).
+- Input validation functions follow a `check(ok)` / `require(ok, msg)` pattern that raises `ValueError` with a human-readable message when preconditions fail, used consistently across `adapters.py` and `library.py`.
+- Schema and default-form construction layers through `load_schema()` → `_merged_schema(lang)` → `_deep_overlay(base, overlay)`, combining the base `schema.json` with an optional `schema.ru.json` overlay keyed by language.
+- Transient data written to disk goes through an atomic write helper (temp file → `fsync` → `os.replace` → remove temp) instead of in-place writes, applied in both save and library routines.
+- User-facing enhancement failures use a typed `EnhanceError(RuntimeError)` carrying `detail` and `status_code` rather than raw exceptions.

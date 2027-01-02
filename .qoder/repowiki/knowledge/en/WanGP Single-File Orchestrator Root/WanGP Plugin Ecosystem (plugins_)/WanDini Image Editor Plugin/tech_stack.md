@@ -1,0 +1,1 @@
+Gradio tab embedding an iframe pointing at a FastAPI/Starlette app served under `/wandini`; all data contracts use Pydantic v2; persistent project files are JSON descriptors referencing sha256-named asset blobs under `settings/wandini/`.

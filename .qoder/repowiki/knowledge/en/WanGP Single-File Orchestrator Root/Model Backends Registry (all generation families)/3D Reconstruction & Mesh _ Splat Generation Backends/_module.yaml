@@ -1,0 +1,36 @@
+schema_version: 1
+module_path: model_backends/mesh_and_3d_reconstruction
+title: 3D Reconstruction & Mesh / Splat Generation Backends
+scope:
+    - models/recon3d/
+    - models/triposg/
+    - models/triposplat/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/trellis_and_glb_coder
+      reason: TRELLIS.2 asset + GLB Coder + SAM 3D Body share single-image-to-3D pipeline contract with recon3d/triposg/triposplat under mesh_and_3d_reconstruction family.
+    - path: model_backends/image_generation_models
+      reason: 3D reconstruction backends implement model_factory/handler contract identical to Flux/Flux3 for consistent WanGP registry registration and loading.
+    - path: model_backends/hi3d_and_supratex
+      reason: Hi3D mesh refinement and SUPRA-Tex material generation build on coarse meshes produced by upstream reconstruction/backbone models in similar pipeline stages.
+    - path: model_backends/worldmirror_and_flito
+      reason: WorldMirror 2 multi-view→splats/point-cloud and FLiTo single-image LiTo/PBR both handle 3D reconstruction but differ in input modality and output format.
+kk_module_id: 2d77ed19-85c9-41f5-9c32-93afe054e7fc
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: 9ca71138-122c-483d-add7-91c86dd9937f
+        title: 3D Reconstruction & Mesh / Splat Generation Backends
+    coding_conventions:
+        id: 49428f2a-3429-46d0-a92c-6be1602103c7
+        title: 3D Reconstruction & Mesh / Splat Generation Backends
+    overview:
+        id: cc4567f6-802c-4169-8173-5afd3d7ae873
+        title: 3D Reconstruction & Mesh / Splat Generation Backends
+    tech_stack:
+        id: d10d9eaa-6f2f-4ae6-94f6-7ab4b9edba2f
+        title: 3D Reconstruction & Mesh / Splat Generation Backends
+    unique_setup_and_commands:
+        id: 289a27d0-7e2e-493f-924a-33a356e90761
+        title: 3D Reconstruction & Mesh / Splat Generation Backends

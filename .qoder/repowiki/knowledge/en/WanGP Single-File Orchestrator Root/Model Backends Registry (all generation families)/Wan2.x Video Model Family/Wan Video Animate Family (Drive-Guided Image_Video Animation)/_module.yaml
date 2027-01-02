@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/animate_family
+title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+scope:
+    - models/wan/animate/
+    - models/wan/animate2.py
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: db4d6fab-e9f8-4ab4-8ab8-4da7b53f2d2f
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: aa268cda-aae4-4c3e-a5f9-3990da46738f
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+    coding_conventions:
+        id: e9112888-b57d-4fd8-abf6-5bd456959b7c
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+    overview:
+        id: 1944aeee-7796-4ec0-8dce-5a321350499c
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+    tech_stack:
+        id: c0ad7761-a0ed-450f-b7d8-d8f012f4a238
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)
+    unique_setup_and_commands:
+        id: fbb74b94-73c4-413d-ac5f-ed14b3f87513
+        title: Wan Video Animate Family (Drive-Guided Image/Video Animation)

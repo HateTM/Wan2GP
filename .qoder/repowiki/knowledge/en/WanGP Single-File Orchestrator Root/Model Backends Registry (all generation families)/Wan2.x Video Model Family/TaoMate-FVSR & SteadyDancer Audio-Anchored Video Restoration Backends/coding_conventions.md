@@ -1,0 +1,5 @@
+- Windowed processing pattern: a helper builds per-window plans (`window_plans`) which are then iterated to slice latents, project audio tokens, and decode overlapping regions via indices stored in the plan dict.
+- Guidance combinatorics expressed via tuples of booleans/floats (`_branches`, `_guided`) rather than branching branches at call sites, so positive/negative audio and reference passes are generated uniformly.
+- In-place tensor manipulation with explicit dtype/device casting between `attention_dtype` (e.g. fp16/bf16) and x's native dtype around attention and projection calls inside the inner loop.
+- Shared numeric constants gathered at module top (`AUDIO_FRAMES`, `WINDOW_FRAMES`, `LATENT_CHANNELS`, …) and imported by siblings instead of hard-coded literals.
+- Standalone `.py` files in `steady dancer/` expose only functions/classes without an `__main__` or side effects, keeping them reusable by other preprocessing code paths.

@@ -1,0 +1,4 @@
+- Model definitions are constructed as plain dicts with a base set of keys, spread onto an `extra_model_def` before being deep-merged with user-supplied `model_def`, then passed to `merge_help` with the matching `*_HELP` constant.
+- Long-form user-facing descriptions live in `infos.py` as module-level string constants and are attached to UI widgets through the `help_text(...)` helper rather than inline strings.
+- The backend exposes itself through a static-only `family_handler` class whose methods (`query_supported_types`, `query_retired_*`, `query_model_family`, etc.) return metadata instead of instantiating objects, keeping the handler stateless.
+- Optional behavior paths (avatar vs editing mode, text encoder precision suffixes, retired quantization formats) branch off inside `video_configs` / `get_lora_dir` / `query_retired_files` using simple name-suffix checks.

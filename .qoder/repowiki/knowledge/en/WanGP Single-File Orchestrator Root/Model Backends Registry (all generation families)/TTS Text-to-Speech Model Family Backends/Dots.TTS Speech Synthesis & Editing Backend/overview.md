@@ -1,0 +1,1 @@
+WanGP backend integrating the DeepBeepMeep Dots.TTS text-to-speech pipeline, supporting both voice cloning and transcript-tagged audio editing.

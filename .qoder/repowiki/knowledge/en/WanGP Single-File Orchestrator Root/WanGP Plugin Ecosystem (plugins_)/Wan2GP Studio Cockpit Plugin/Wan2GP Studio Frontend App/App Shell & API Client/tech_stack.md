@@ -1,0 +1,1 @@
+React with TanStack Query (`@tanstack/react-query`) for data fetching + focusManager-driven visibility gating; TypeScript with `fetch`-based client, SSE for streaming, and hash-based SPA routing via `window.location.hash`.

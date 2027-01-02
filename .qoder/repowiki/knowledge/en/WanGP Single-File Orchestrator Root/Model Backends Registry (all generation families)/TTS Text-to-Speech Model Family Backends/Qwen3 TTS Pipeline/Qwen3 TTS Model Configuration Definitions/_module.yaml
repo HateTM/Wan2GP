@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/qwen3/qwen3_configs
+title: Qwen3 TTS Model Configuration Definitions
+scope:
+    - models/TTS/qwen3/configs/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 1d1f9a0a-8ca5-4364-9f0a-d970b41aabd0
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: f61025be-29e3-4578-a13d-44e5ad11066c
+        title: Qwen3 TTS Model Configuration Definitions
+    coding_conventions:
+        id: 72710e34-8605-448e-9eb4-d1368a31a6e7
+        title: Qwen3 TTS Model Configuration Definitions
+    overview:
+        id: 16b9bb87-4bcc-49e6-8ebe-ce5c90e14ab5
+        title: Qwen3 TTS Model Configuration Definitions
+    tech_stack:
+        id: 496f5e9e-bd2e-4727-b3d6-9c6bd82f24df
+        title: Qwen3 TTS Model Configuration Definitions

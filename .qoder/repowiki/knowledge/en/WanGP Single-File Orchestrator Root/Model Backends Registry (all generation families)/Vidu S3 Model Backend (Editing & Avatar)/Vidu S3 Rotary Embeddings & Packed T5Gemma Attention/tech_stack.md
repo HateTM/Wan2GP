@@ -1,0 +1,1 @@
+PyTorch rotary math with `lru_cache`-memoized layout tuples; Triton JIT kernel `@triton.jit(do_not_specialize=["ROWS", "XR", "OR"])`; integrates with MMGP (`mmgp.runtime.execution_device`, `mmgp.cuda_graphs.register_constant`, `mmgp.int8_backend.independent_rows`); registers against HuggingFace Transformers' T5Gema attention function registry (`ALL_ATTENTION_FUNCTIONS`).

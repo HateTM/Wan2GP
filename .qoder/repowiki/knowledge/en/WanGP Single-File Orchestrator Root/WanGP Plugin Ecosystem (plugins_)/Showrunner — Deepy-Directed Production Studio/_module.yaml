@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/showrunner
+title: Showrunner — Deepy-Directed Production Studio
+scope:
+    - plugins/showrunner/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: fa722dbf-8674-4b93-9446-aabc6e0de96e
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 06a1ed59-1c87-4fe1-b73b-1c37b365fcac
+        title: Showrunner — Deepy-Directed Production Studio
+    coding_conventions:
+        id: 1b478a00-2d25-429d-806c-d55d3ba67e05
+        title: Showrunner — Deepy-Directed Production Studio
+    overview:
+        id: 9a6adb62-dbc1-4a49-99af-5fd48ee21502
+        title: Showrunner — Deepy-Directed Production Studio
+    tech_stack:
+        id: 916cd195-87b3-48f9-b7ae-766ebdc1eb69
+        title: Showrunner — Deepy-Directed Production Studio
+    unique_setup_and_commands:
+        id: 0c68c7db-603f-4593-a358-7d00b1457cae
+        title: Showrunner — Deepy-Directed Production Studio

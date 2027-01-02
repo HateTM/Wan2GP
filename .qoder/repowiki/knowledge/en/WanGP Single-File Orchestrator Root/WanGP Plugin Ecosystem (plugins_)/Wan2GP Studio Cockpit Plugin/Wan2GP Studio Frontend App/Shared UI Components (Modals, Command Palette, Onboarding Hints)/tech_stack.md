@@ -1,0 +1,1 @@
+React functional components using hooks (useId, useRef, useLayoutEffect, useEffect, useMemo) and the browser `<dialog>` API with the Web Animations-style focus-trapping helper `cycleDialogFocus`; no third-party UI library is used.

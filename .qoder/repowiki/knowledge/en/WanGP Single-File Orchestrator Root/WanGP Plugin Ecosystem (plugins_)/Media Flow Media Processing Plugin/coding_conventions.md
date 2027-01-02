@@ -1,0 +1,5 @@
+- Process templates are declarative JSON files under `settings/image` / `settings/video` and discovered through `process_catalog.PROCESS_DEFINITIONS`, with migration tables (`MOVED_PROCESS_SETTINGS_PATHS`) for renames across versions.
+- User-visible state is stored in a shared `active_job` dict keyed by stable string storage keys defined in `process_catalog` (e.g. `PRESERVE_ARTIFACTS_STORAGE_KEY`, `PREVIEW_OUTPUT_STORAGE_KEY`, `BATCH_MODE_STORAGE_KEY`), with normalization helpers for bounds checking.
+- Long video processing uses chunked execution: jobs are split by `frame_planning`, executed in parallel or series by `chunk_executor.ChunkExecutor`, and results merged/promoted via `mux_session.MuxSession`.
+- External capabilities are checked lazily at runtime (e.g. temporal/spatial upscamplers in `deepy_toolbox.MediaFlowAgent._available`) rather than via module-level import guards, so missing models degrade gracefully.
+- Public plugin surface goes through `register_deepy_toolbox` / `register_deepy_action` with typed parameter schemas (`SUMMARY`, `GUIDE`, `ROUTING`) instead of ad-hoc documentation strings.

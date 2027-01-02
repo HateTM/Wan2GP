@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/trellis_and_glb_coder
+title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)
+scope:
+    - models/trellis2/
+    - models/glb_coder/
+    - models/sam_3d_body/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 35e50ac2-fb05-4e9d-82f0-73d7ec2d92e3
+kk_ordinal: 11
+kk_cards:
+    architecture_design:
+        id: 6841d915-ca57-4250-b32b-761603c32289
+        title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)
+    coding_conventions:
+        id: 38cb7ea5-2ef4-4a6f-aa1e-21eeddf8257c
+        title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)
+    overview:
+        id: 0aedf688-ddc1-4c6b-bf32-9afb23301a50
+        title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)
+    tech_stack:
+        id: 297830ee-15d7-4515-b4e3-002448eea238
+        title: 3D Asset & Human Reconstruction Model Backends (TRELLIS.2, GLB Coder, SAM 3D Body)

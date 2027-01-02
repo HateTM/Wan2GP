@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/qwen3/qwen3_core
+title: Qwen3-TTS Core Model & Tokenizer Implementation
+scope:
+    - models/TTS/qwen3/core/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 17538cb5-a532-4878-b65a-9f9d7499d630
+kk_cards:
+    architecture_design:
+        id: 1041941d-b0a5-451e-8ac6-895db23db312
+        title: Qwen3-TTS Core Model & Tokenizer Implementation
+    coding_conventions:
+        id: 00d7c21e-1cdf-4d81-a427-bc9e4be13c90
+        title: Qwen3-TTS Core Model & Tokenizer Implementation
+    overview:
+        id: e86ce45a-ec97-45b8-b44e-10642a27c0d0
+        title: Qwen3-TTS Core Model & Tokenizer Implementation
+    tech_stack:
+        id: e8bd8e0d-cb3f-4b14-8ce6-6da71c8796fd
+        title: Qwen3-TTS Core Model & Tokenizer Implementation

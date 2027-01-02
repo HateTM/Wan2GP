@@ -1,0 +1,5 @@
+- Dual-variant architecture is handled by a single `local` boolean flag passed through the whole stack, selecting between `transformer.py`/`codec.py` (upstream v1.5) and `local_transformer.py`/`local_generation.py`/`codec_v2.py` (local v1.5) at import time.
+- Model instantiation follows an empty-weights-then-offload pattern: build under `init_empty_weights(include_buffers=True)`, then call `offload.load_model_data(...)` with `writable_tensors=False` and bfloat16 default dtype.
+- Per-iteration generation loops expose cancellation and progress by binding `self.check_abort = ... interrupt_checker(self)` and calling `self.check_abort()` inside every step.
+- Audio frames are decoded in chunks sized by `get_vae_tile_size`, looping in `vae.stream(encode=...)` context managers so large references tile without exceeding memory.
+- Config objects are kept as flat `SimpleNamespace`s (e.g. `config.language_config`, optional `qwen3_config`/`gpt2_config` for local) populated from sibling `*.json` descriptor files rather than Pydantic/model classes.

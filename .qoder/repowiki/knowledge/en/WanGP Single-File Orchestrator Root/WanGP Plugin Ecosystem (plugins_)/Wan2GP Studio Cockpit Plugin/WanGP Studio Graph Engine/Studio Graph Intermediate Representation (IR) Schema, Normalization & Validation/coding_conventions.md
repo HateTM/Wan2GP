@@ -1,0 +1,5 @@
+- Node type classification is expressed as frozenset-like module constants grouped by category (`INPUT_NODE_TYPES`, `GENERATION_NODE_TYPES`, `CONFIG_NODE_TYPES`, ...) and composed into `V1_NODE_TYPES` / `ALL_KNOWN_NODE_TYPES` rather than ad-hoc string sets in call sites.
+- Port descriptors are built through private helpers `_in(...)` and `_out(...)` that centralize the `{direction, type, optional, variadic?, attachment?, config_kind?}` shape instead of literal dicts scattered across callers.
+- Model capability inference follows a consistent three-layer fallback pattern: first resolve `metadata.media_inputs.<type>` keys if present, otherwise derive from `image_prompt_types_allowed` strings (`S/E/V/A/L/I/F/M`), falling back to explicit `*_enabled` flags.
+- Legacy/migration paths are opt-in and isolated behind the `LEGACY_SCHEMAS` constant list, leaving the canonical v1 path (`normalize_graph`) free of fork-specific branches.
+- Validation helpers return structured result dicts (`{ok, errors, warnings}` or `{migrated, from_schema, remapped_ports}`) rather than raising for non-fatal issues, while only fatal structural problems raise `ValueError`.

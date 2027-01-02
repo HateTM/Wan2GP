@@ -1,0 +1,1 @@
+Runtime switches via environment variables: `WGP_VSA_KERNEL=triton` forces the Triton exact path instead of WGPKernels CUDA; `WGP_VSA_PV_ACCUM=fp16` switches PV accumulation to FP16 (SageAttention 2 variant). Requires NVIDIA SM80+ GPU and BF16 dtype; raises ValueError otherwise. The exact Triton kernel path is used when `shared.kernels.kernel_policy.allow_approximate()` is false.

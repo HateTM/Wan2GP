@@ -1,0 +1,1 @@
+Lynx model backend utilities providing an IP-adapter cross-attention resampler and NavIt tensor helpers used to condition Wan video generation on reference image features.

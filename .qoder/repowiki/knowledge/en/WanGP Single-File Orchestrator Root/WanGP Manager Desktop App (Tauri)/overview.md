@@ -1,0 +1,1 @@
+Desktop installer/launcher for WanGP installations, built as a Tauri 2 hybrid app where a vanilla JS UI calls into Rust plugins for process lifecycle, secrets, and platform operations.

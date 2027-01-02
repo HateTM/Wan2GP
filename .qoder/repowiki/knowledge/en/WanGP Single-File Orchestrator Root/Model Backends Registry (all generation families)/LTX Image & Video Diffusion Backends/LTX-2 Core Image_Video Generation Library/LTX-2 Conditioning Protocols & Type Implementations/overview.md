@@ -1,0 +1,1 @@
+Protocol and concrete conditioning-item implementations for injecting video/audio latents, keyframe slots, and reference media into LTX-2 latent diffusion states.

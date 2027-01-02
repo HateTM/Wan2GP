@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app
+title: Wan2GP Studio Frontend App
+scope:
+    - plugins/wan2gp_studio/frontend/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: efb4d2ca-0ff9-4d5a-acb4-ce2cd7c3d645
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: adcc375d-d7e8-4811-85f2-23cb31a832e9
+        title: Wan2GP Studio Frontend App
+    coding_conventions:
+        id: e8876648-4ac7-4201-af39-415b9e4b210a
+        title: Wan2GP Studio Frontend App
+    overview:
+        id: 18a230a8-d06a-41f0-9eeb-e0c53af3b379
+        title: Wan2GP Studio Frontend App
+    tech_stack:
+        id: 015199af-6a89-47e8-96c1-119e4d450292
+        title: Wan2GP Studio Frontend App
+    unique_setup_and_commands:
+        id: 1b98f404-8209-40b6-80d5-8fa704a45362
+        title: Wan2GP Studio Frontend App

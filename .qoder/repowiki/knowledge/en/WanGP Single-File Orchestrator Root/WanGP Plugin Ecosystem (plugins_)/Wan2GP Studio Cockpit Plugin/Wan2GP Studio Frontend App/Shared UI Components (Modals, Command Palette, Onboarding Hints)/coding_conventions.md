@@ -1,0 +1,4 @@
+- Each component defines an exported props interface next to the component function and receives a single `{ onClose }` or callback-based prop surface instead of event forwarding chains.
+- Modal dialogs are built by wrapping content in `ModalDialog` with a descriptive `ariaLabelledBy` title id and passing `initialFocusRef` so the close button receives focus on mount.
+- Test hooks are attached via `data-testid` attributes on root elements and inputs for end-to-end identification.
+- Dismissal/onboarding persistence uses `localStorage` with versioned keys (`studio.onboarding.*.v1`) wrapped in try/catch to tolerate blocked storage.

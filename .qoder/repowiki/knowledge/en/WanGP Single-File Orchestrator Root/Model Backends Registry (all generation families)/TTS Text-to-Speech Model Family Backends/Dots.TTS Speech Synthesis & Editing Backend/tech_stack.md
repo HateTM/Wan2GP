@@ -1,0 +1,1 @@
+PyTorch, torchaudio resampling, HuggingFace `tokenizers` Tokenizer, soundfile for WAV I/O, mmgp CUDA graphs/offload, and HuggingFace Hub download of `.safetensors` weights plus `tokenizer.json`.

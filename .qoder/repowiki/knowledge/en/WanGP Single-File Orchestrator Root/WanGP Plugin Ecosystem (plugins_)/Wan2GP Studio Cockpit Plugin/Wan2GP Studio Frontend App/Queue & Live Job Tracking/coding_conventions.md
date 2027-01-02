@@ -1,0 +1,6 @@
+- Global mutable side effects live on the exported `jobsStore` singleton accessed imperatively via `jobsStore.getState().*` (e.g. `pushToast`, `setServerActiveCount`, `upsertJob`) rather than through React hooks.
+- Terminal-state detection uses the shared `TERMINAL_STATUSES` set (`completed`, `failed`, `cancelled`) together with `isActiveStatus` across SSE end handling and UI filters.
+- Job objects are inserted via `upsertJob` which deduplicates by identity and prepends newly seen ids to `order` capped at 30 entries, keeping list order stable.
+- Event-stream lifecycle is managed per jobId inside `createJobSubscriptionManager`: `start` is idempotent, tracks the subscription handle in an `active` Map keyed by jobId, and `cleanup` removes it before closing the stream.
+- Component-to-store selection is done through the narrow `useJobsStore(selector)` helper instead of reading the full store state in hook calls.
+- Toast notifications are pushed with `(kind, message)` pairs where `error` kind disables auto-dismiss so failures are never silently dropped.

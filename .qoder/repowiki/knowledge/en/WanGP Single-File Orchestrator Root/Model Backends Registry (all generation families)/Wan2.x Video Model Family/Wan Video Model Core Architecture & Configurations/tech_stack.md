@@ -1,0 +1,1 @@
+PyTorch + diffusers (`ConfigMixin`, `register_to_config`, `ModelMixin`), einops, mmgp (offload allocator, CUDA-graph key registration), easydict configurations, Triton (optional fast path for VAE convolutions), and HuggingFace tokenizer/transformer backends (umt5-xxl, CLIP, XLM-Roberta).

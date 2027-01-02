@@ -1,0 +1,1 @@
+PyTorch + Triton JIT kernels (`triton.jit`, `triton.language`); optional `wgpkernels` attn library for the INT8-QK + FP8-PV path selected at runtime by `WGP_VSA_KERNEL` env var; launch tuning via `shared.kernels.triton_tuner.LaunchTuner`; metadata loaded through `safetensors` via `read_fasth3_inference`.

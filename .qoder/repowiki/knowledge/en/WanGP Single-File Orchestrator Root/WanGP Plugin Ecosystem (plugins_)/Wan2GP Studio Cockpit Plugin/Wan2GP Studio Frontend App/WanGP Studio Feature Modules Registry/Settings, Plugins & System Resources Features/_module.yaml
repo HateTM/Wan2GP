@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/settings_plugins_system
+title: Settings, Plugins & System Resources Features
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/settings/
+    - plugins/wan2gp_studio/frontend/src/features/plugins/
+    - plugins/wan2gp_studio/frontend/src/features/system/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 9bb6fd3c-0b8b-4a2f-90c2-b275721d0427
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 2824d3f3-009a-40cf-9158-9edd52a5aa21
+        title: Settings, Plugins & System Resources Features
+    coding_conventions:
+        id: bb0eb4fe-1862-4c58-ba6e-9b8a7441ece3
+        title: Settings, Plugins & System Resources Features
+    overview:
+        id: f8b74aa0-6e9a-46a0-8eba-1a9c0d0102f4
+        title: Settings, Plugins & System Resources Features
+    tech_stack:
+        id: 666d0f81-0dca-4b8b-b66c-ff5494dec55d
+        title: Settings, Plugins & System Resources Features

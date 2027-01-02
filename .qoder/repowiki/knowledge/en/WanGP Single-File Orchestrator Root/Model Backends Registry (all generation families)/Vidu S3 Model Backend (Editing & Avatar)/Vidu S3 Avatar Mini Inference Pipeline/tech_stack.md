@@ -1,0 +1,1 @@
+PyTorch with BF16 BERT-style towers, MMGP `offload`/`runtime`/`cuda_graphs`/`quant_router`, HuggingFace `Wav2Vec2Model`+`FeatureExtractor` on CPU for audio features, `accelerate.init_empty_weights` for zero-GPU placeholder construction, and `tqdm` for progress reporting.

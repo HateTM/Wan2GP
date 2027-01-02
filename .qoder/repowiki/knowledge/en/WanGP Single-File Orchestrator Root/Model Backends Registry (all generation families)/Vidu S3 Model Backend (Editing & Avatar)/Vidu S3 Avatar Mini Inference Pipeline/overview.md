@@ -1,0 +1,1 @@
+Avatar Mini variant of Vidu S3 that animates a portrait from driving audio using a half-res backbone plus an optional refiner, streaming chunks decoded by a StreamingVAE.

@@ -1,0 +1,1 @@
+Implements Vidu S3 video editing: a causal DiT editing backbone with rolling KV cache, an FP32 latent upscaler refiner, and the vision/caption prompt templates for prompting.

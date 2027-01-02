@@ -1,0 +1,1 @@
+React + TypeScript features mounted under a single hash-based router (`window.location.hash`); features share the app-wide `api/` client, `components/` primitives (ModalDialog, CommandPalette), and `styles/tokens.css`.

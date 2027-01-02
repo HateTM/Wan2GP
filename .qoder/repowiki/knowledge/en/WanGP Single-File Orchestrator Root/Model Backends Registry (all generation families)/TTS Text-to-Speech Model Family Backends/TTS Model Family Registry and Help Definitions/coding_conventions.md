@@ -1,0 +1,6 @@
+- Each TTS family implements a `family_handler` class whose static methods implement the adapter contract (`query_supported_types`, `query_model_family`, `query_model_def`, `load_model`, etc.) rather than standalone functions.
+- `load_model` lazily imports the per-family `pipeline` module, configures device/dtype/quantization parameters, constructs a `pipe` dict of named sub-modules, and returns `(pipeline, pipe)` paired with `coTenantsMap` and `cudaGraphs` metadata when applicable.
+- Per-family UI behavior and parameter defaults are expressed as data dicts returned from `query_model_def` (e.g. `duration_slider`, `alt_prompt`, `top_k_slider`, `audio_prompt_type_sources`) instead of imperative UI code.
+- Help and capability metadata are authored in `help.py` through `help_text(...)` from `models.help_shared`, then attached as a `specialities` list via `specialities(...)` so families share identical documentation scaffolding.
+- Download locations are declared declaratively by `query_model_files` returning repo-id/source-folder/file-list triples resolved through `shared.utils.files_locator` instead of hard-coded paths.
+- Prompt enhancement templates live in `prompt_enhancers.py` and are referenced from handlers via `text_prompt_enhancer_instructions` and an accompanying `prompt_enhancer_button_label` in the model definition dict.

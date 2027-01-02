@@ -1,0 +1,1 @@
+Python FastAPI (with Starlette BackgroundTask/WebSocket, pydantic models, FileResponse/HTMLResponse) serving a vanilla JavaScript SPA (ES modules, no framework) styled with CSS; production documents are persisted as JSON with revision history on disk.

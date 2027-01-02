@@ -1,0 +1,1 @@
+WanGP integration of two conditional video-edit models: Loxi-Edit character replacement with a two-stage Expert network, and Taobao/Tmall WearAct virtual try-on for a single garment photo.

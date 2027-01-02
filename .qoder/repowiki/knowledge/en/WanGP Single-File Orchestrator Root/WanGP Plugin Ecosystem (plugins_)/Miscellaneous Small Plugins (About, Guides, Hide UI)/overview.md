@@ -1,0 +1,1 @@
+Three small Gradio plugin modules: an About tab listing credits and contributors, a Guides/Infos tab with documentation tabs and a one-time welcome prompt, and a Mobile Toggle Helper for hiding/showing interface elements.

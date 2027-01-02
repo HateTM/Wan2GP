@@ -1,0 +1,6 @@
+- Public-facing contracts between components are declared as Pydantic `BaseModel` subclasses (e.g., `Created`, `RenderRequest`, `DirectorRequest`, `TextChange`, `Operations`) rather than ad-hoc dicts.
+- Long-running per-production work is isolated inside `Director`, keyed by production id and guarded by locks (`_render_lock`, `_analysis_lock`, `_direct_context`) so renders never run concurrently.
+- The production document is edited exclusively through atomic operation sequences validated against a stored revision, raising `OperationError` when concurrent edits conflict.
+- On-disk persistence uses a temporary file written via `write_synced` followed by `os.replace`, with a retry loop compensating for Windows lock conflicts from antivirus/search/index processes.
+- Heavy or transient dependencies (Deepy client, torch CUDA info, postprocessing upsamplers, transcription/lip-sync) are imported lazily inside method bodies instead of at module top.
+- Module docstrings state the file's architectural role (document model, store, toolbox, director, service, API) before any import, and every file begins with the DeepBeepMeep/WanGP license header.

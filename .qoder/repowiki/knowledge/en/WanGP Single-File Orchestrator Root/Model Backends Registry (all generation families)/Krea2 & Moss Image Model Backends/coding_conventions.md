@@ -1,0 +1,4 @@
+- Each backend exposes a `family_handler`-style class with a static `query_model_def` that returns a dictionary of Gradio/model descriptors (device flags, NAG knobs, VAE configs, URL lists, inpainting support).
+- Model state dicts are preprocessed to strip a known prefix (e.g. `model.diffusion_model.`) before being loaded into the native torch module, keeping diffuser-style checkpoints compatible with hand-written transformers.
+- Heavy computation is wrapped with `@torch.inference_mode()` and the project's `generation_progress` / `set_phase_status` progress decorators to integrate with the shared phase-progress system.
+- Offloading, device placement, and CUDA graphs are delegated to `mmgp`'s `offload`, `runtime.execution_device`, and `cuda_graphs` rather than explicit `.to(device)` throughout the forward path.

@@ -1,0 +1,1 @@
+PyTorch + mmgp runtime (KV cache layouts, CUDA graphs, offload), HuggingFace Accelerate (`init_empty_weights`), GGUF Qwen3.5-4B text encoder with tiled V-head layout, DINOv3 / ViT-H backbones, YOLOX person detector, opencv for GLTFO projection, and optional triton-based prompt enhancement.

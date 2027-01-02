@@ -1,0 +1,4 @@
+- Server data is fetched inside `useQuery` with a stable `queryKey` array prefix (e.g. `["models", "summary"]`, `["h3-tests-models"]`, `["models", "catalog-list"]`) and stale times tuned per domain.
+- Cross-feature mutations are performed by directly mutating global store instances (`generateUiStore.getState()`, `graphStore.addNodes(...)`, `jobsStore.getState().pushToast(...)` rather than passing props downward).
+- Route navigation to sibling features uses anchor hashes (`window.location.hash = "#/generate"`, `#/workflow`) instead of a router hook, and links in JSX use `<a href="#/...">` anchors.
+- Accessibility attributes follow consistent pairs of `aria-label` on inputs/selects/buttons plus `data-testid="*"` markers on containers and key controls.

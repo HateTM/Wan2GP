@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: model_backends/tts_text_to_speech/chatterbox
+title: Chatterbox Text-to-Speech & Voice Conversion Backend
+scope:
+    - models/TTS/chatterbox/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/tts_text_to_speech/dots_tts
+      reason: Chatterbox and Dots.TTS both integrate DeepBeepMeep's autoregressive codec synthesis pipelines for multilingual voice cloning/editing.
+kk_module_id: 69c3be69-4ae1-47b2-a102-d19c27e58e9c
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 3d1cbc0f-e271-43ef-84e8-bd079cb2eb11
+        title: Chatterbox Text-to-Speech & Voice Conversion Backend
+    coding_conventions:
+        id: f8cdb093-6fde-4f68-b690-12f0257e7ce7
+        title: Chatterbox Text-to-Speech & Voice Conversion Backend
+    overview:
+        id: a68cf8c4-d82c-4f69-8b36-7dc325726501
+        title: Chatterbox Text-to-Speech & Voice Conversion Backend
+    tech_stack:
+        id: cf8f5f60-8730-46b5-b77e-e576f8f282df
+        title: Chatterbox Text-to-Speech & Voice Conversion Backend

@@ -1,0 +1,1 @@
+Avatar sub-models for Vidu S3: a DAC+wav2vec2 audio conditioner producing tokens/speech features, a causal DiT backbone with KV-cache, RoPE tables and CUDA graphs, and a conv2d student refiner for the new frames of each window.

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/grog3d_and_direct_dit
+title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+scope:
+    - models/grog3d/
+    - models/direct3d_v3/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/mesh_and_3d_reconstruction
+      reason: Direct3D-V3 SDF DiT refinement and Grog3D sparse-flow reconstruction operate on coarse meshes from upstream 3D generators before downstream processing.
+kk_module_id: 1f19c233-f001-4971-b5f8-e4d6c0b85f78
+kk_ordinal: 13
+kk_cards:
+    architecture_design:
+        id: 1479f011-b23f-47e0-8f4a-700eb70f3b61
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+    coding_conventions:
+        id: 51a04ecd-b3fc-4d09-81fa-67e1193378e5
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+    overview:
+        id: 52bac62f-71ad-43da-b5b5-41a3b8ce28a3
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+    tech_stack:
+        id: e1e488da-a7b1-4260-8de4-66f1a9f10710
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction
+    unique_setup_and_commands:
+        id: c50f1fe4-5328-42fc-97a1-61ee49ff39ea
+        title: Direct3D-V3 Mesh Refinement & Grog3D Unposed Reconstruction

@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: model_backends/wan_video_family/taomate_steadydancer
+title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+scope:
+    - models/wan/taomate/
+    - models/wan/steadydancer/
+source_files: []
+depends_on: []
+related_to:
+    - path: model_backends/wan_video_family/multitalk_family
+      reason: TaoMate-FVSR/SteadyDancer backend consumes HuBERT audio features and face-crop frames to drive per-frame audio attention inside the denoising transformer.
+kk_module_id: 765d791f-1c36-44a1-a493-ad215130213d
+kk_ordinal: 10
+kk_cards:
+    architecture_design:
+        id: c19a24d6-6620-4136-b0a3-3d92bb23a7f4
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+    coding_conventions:
+        id: 94af7856-ed3f-4f32-a6c6-236060d0d9f0
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+    overview:
+        id: bc4d16c3-7266-49f9-8037-4a2136adbd35
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+    tech_stack:
+        id: 12511031-f854-4db8-84a4-1943378371fd
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends
+    unique_setup_and_commands:
+        id: ab5db747-a552-4590-bc2f-6f538554138a
+        title: TaoMate-FVSR & SteadyDancer Audio-Anchored Video Restoration Backends

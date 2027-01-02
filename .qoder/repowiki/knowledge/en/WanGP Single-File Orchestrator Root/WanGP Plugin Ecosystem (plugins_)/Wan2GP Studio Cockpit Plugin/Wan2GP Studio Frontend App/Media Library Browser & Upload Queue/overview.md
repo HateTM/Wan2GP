@@ -1,0 +1,1 @@
+React feature module for browsing, filtering, and uploading media assets within the Wan2GP Studio frontend, including a virtualized grid, lightbox viewer, upload queue, and dock widget.

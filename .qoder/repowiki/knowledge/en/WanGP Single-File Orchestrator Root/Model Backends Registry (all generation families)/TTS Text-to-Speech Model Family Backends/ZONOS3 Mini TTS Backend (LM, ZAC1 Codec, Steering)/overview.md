@@ -1,0 +1,1 @@
+End-to-end ZONOS3-Mini text-to-speech pipeline: a DeltaNet/attention LM over 10-codebook RVQ frames, a ZAC1 VAE decoder, speaker/reference conditioning and hidden-state steering.

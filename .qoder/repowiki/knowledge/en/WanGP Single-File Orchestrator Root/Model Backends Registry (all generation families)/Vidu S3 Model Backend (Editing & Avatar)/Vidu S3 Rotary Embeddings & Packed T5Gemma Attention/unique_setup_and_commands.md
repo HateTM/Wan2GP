@@ -1,0 +1,1 @@
+`rotary_triton.py` installs a Triton compilation logger via `install_triton_compilation_logger()` imported from `shared.kernels.triton_compilation_log`, meaning Triton JIT logs are wired here; the Triton kernel expects contiguous 128-channel rows and uses `num_warps=4`, `enable_fp_fusion=False`, and a 32-row block grid.

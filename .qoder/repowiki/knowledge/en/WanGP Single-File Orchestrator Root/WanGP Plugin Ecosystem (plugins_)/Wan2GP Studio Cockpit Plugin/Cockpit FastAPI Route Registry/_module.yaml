@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/rest_api_routes
+title: Cockpit FastAPI Route Registry
+scope:
+    - plugins/wan2gp_studio/routes/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/e2e_spa_tests
+      reason: E2E test harness boots a real uvicorn/WanGPStudio FastAPI server, exercising the whole SPA against live rest_api_routes + graph_engine.
+    - path: plugins/wan2gp_studio/frontend_app
+      reason: The SPA's HTTP/SSE client against `/api/` calls route groups registered by rest_api_routes (system, model, media, SendTo, job/history, graph, scene-studio).
+kk_module_id: a5c90e4b-d410-4a7e-8d82-7ed0e642313f
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 883db14e-22bf-467f-ac4a-dea6b6bc0929
+        title: Cockpit FastAPI Route Registry
+    coding_conventions:
+        id: 0bbabc9b-0fcf-484e-8165-28acc180c6b9
+        title: Cockpit FastAPI Route Registry
+    overview:
+        id: 32ba9f4a-c3eb-4e23-a0ba-d097d255c276
+        title: Cockpit FastAPI Route Registry
+    tech_stack:
+        id: a3bd7c95-9fc7-4406-8fa5-9ac01d3751cf
+        title: Cockpit FastAPI Route Registry

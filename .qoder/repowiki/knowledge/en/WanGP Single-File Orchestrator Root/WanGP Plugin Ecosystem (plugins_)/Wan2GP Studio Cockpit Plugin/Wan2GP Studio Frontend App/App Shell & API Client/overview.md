@@ -1,0 +1,1 @@
+React application bootstrap, hash-based routing shell with lazy-loaded feature views, and a typed HTTP/SSE client layer against the WanGP runtime.

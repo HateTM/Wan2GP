@@ -1,0 +1,1 @@
+React + TypeScript with TanStack Query for data fetching, Zustand (vanilla store + `useStore`) for shared telemetry history, and inline SVG polylines rendered by `sparklinePoints` for lightweight Sparkline charts.

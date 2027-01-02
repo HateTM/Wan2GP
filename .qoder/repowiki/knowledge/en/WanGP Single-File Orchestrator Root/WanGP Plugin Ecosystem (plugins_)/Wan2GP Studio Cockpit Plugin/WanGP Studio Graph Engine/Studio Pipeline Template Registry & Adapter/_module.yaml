@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/graph_engine/pipeline_templates
+title: Studio Pipeline Template Registry & Adapter
+scope:
+    - plugins/wan2gp_studio/graph/templates/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/graph_engine/intermediate_representation
+      reason: Template registry normalizes starter pipelines into IR v1 using the same schema/validator as intermediate representation before they're persisted or executed.
+kk_module_id: 55e42206-b09c-4503-bc4b-4d49a4915559
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: d237e6e8-a946-4688-af98-2b0479d61032
+        title: Studio Pipeline Template Registry & Adapter
+    coding_conventions:
+        id: 8a05568f-e3a7-427e-81f3-93fb4072a524
+        title: Studio Pipeline Template Registry & Adapter
+    overview:
+        id: 724601c9-9ff9-44a0-9d02-6f46536a1802
+        title: Studio Pipeline Template Registry & Adapter
+    tech_stack:
+        id: 20bbe690-89fb-4eb0-b1ac-806c37b58dca
+        title: Studio Pipeline Template Registry & Adapter

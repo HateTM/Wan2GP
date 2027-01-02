@@ -1,0 +1,1 @@
+Defines the canonical Studio graph IR schema, normalizes legacy and current graphs into v1, derives per-node port models from model definitions, and validates structural and port compatibility.

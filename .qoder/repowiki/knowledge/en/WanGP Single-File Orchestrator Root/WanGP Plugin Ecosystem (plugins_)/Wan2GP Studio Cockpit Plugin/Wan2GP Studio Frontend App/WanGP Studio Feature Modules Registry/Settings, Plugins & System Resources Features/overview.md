@@ -1,0 +1,1 @@
+WanGP Studio features for plugin health diagnostics, the integration settings registry, and live system resource telemetry with Sparkline charts.

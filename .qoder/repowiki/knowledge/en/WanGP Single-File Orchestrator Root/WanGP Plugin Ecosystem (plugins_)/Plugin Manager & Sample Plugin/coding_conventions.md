@@ -1,0 +1,4 @@
+- Plugins extend `WAN2GPPlugin` and register UI components via `request_global`/`request_component` followed by `add_tab(...)` rather than constructing Gradio components directly at import time.
+- Plugin metadata follows a fixed schema in `plugin_info.json` (`name`, `author`, `version`, `description`, optional `wan2gp_version` and nested `info_card`), where `info_card` drives the featured information-card rendering.
+- Long-running or GPU-heavy work acquires exclusive GPU resources via `acquire_GPU_ressources(state, plugin_id, name, gr)` before execution and calls `release_GPU_ressources(state, plugin_id)` afterwards, checking `any_GPU_process_running` first.
+- User-visible strings are passed through `html.escape` and image URLs are resolved relative to the plugin directory via `_image_url` / `_serve_image` rather than returned raw.

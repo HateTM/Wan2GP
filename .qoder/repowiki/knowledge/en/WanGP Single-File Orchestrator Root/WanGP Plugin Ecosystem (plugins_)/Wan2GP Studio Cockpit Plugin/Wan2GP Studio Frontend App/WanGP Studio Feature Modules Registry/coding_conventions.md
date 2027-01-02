@@ -1,0 +1,5 @@
+- Every feature exposes a default-exported `{Name}View` component that becomes a top-level route pane.
+- Cross-cutting backend access is done through modules under `api/` (client, jobs, media, system, sse) rather than fetch calls inside features.
+- Long-lived UI state is kept in per-feature `*UiStore` / `*State` files using the existing store pattern instead of React context.
+- Feature-specific CSS lives alongside the view in a `<feature>.css` file and is imported by the View.
+- Tests live co-located next to their source with `*.test.ts` suffix (or under `__tests__/` when grouped).

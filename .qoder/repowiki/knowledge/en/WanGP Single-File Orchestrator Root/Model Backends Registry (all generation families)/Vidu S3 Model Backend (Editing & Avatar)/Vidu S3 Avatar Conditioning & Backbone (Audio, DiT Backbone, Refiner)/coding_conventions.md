@@ -1,0 +1,5 @@
+- Heavy-weight model objects expose a live/inference wrapper (`AvatarAudio`, `AvatarLightRefiner.forward`) guarded by `@torch.inference_mode()` and routed through MMGP's `_live_stage` or `cuda_graphs.scope()` when weights are resident.
+- Large per-video state (step buffers, RoPE tables, KV caches) is allocated once as a flat uint8 buffer and projected into named views via `setattr(self.flat[offset:offset+size].view(dtype))`, enabling whole-buffer copy/move between parity sets or generations.
+- CUDA Graph compatibility is signalled by registering stateful tensors through `tensors()` returning their flat buffers and using `state_tensors(owner, name, shapes, device)` instead of ad-hoc hooks.
+- Residual networks stack `GroupNorm` / `SiLU` / `Conv2d(3,padding=1)` blocks followed by a 1x1 skip projection, and clamp intermediate activations (e.g. center/scale clamp(-8,8) in `Student.forward`).
+- Timed/delayed execution paths accept an optional `interrupted`/`timing` callable or callback that is polled after each layer/block, returning `None` to short-circuit.

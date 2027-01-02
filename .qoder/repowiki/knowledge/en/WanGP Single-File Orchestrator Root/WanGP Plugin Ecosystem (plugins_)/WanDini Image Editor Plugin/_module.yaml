@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wandini
+title: WanDini Image Editor Plugin
+scope:
+    - plugins/wandini/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: cbb88f4c-ac51-4e2a-b204-c2482c1a152c
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 83b07dcb-df01-44e7-ba47-2d460b191447
+        title: WanDini Image Editor Plugin
+    coding_conventions:
+        id: 6f867900-c5b8-4abc-8ae1-c4c9e69149d2
+        title: WanDini Image Editor Plugin
+    overview:
+        id: ff8f9ce4-8f47-4cac-ba6a-0fcd4ee78837
+        title: WanDini Image Editor Plugin
+    tech_stack:
+        id: c33edca2-f6ad-4697-8163-4907f5194047
+        title: WanDini Image Editor Plugin
+    unique_setup_and_commands:
+        id: 4ae5c929-3974-49f1-b79e-0d1fb19730ab
+        title: WanDini Image Editor Plugin

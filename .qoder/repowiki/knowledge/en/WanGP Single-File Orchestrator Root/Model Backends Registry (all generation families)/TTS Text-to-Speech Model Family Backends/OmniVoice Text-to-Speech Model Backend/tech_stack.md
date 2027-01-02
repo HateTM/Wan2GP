@@ -1,0 +1,1 @@
+PyTorch + transformers `PreTrainedModel`; torchaudio for audio I/O; mmgp (`runtime`, `offload`) for device/mixed-precision orchestration; Qwen3 adapter as the text backbone; HiggsAudioV2 for discrete audio tokenization; Whisper (via `shared.deepy.transcribers`) for automatic reference-audio transcription; safetensors weights for models.

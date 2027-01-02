@@ -1,0 +1,1 @@
+Hugging Face Transformers-compatible configuration format; references transformers version 4.57.3 in each file; uses RoPE scaling with interleaved 3D sections (`mrope_section`) for positional encoding.

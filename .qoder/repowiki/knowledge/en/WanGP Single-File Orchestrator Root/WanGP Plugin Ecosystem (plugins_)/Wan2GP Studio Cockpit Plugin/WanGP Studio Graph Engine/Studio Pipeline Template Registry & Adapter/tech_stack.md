@@ -1,0 +1,1 @@
+Pure Python; relies on internal modules `..ir` (GENRATION_NODE_TYPES, node_ports, normalize_graph) and `..processors.params.FALLBACK_METHODS`.

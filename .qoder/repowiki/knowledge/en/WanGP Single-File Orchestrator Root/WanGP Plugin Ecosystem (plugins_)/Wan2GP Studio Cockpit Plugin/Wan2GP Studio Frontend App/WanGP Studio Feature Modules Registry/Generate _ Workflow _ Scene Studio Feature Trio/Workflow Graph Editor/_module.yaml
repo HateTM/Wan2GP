@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features/generate_workflow_scene/workflow
+title: Workflow Graph Editor
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/workflow/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f52ade5d-d55d-401e-ae9f-4bdcc1a802eb
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 0b31aadb-eefa-4668-bf88-321af45636b7
+        title: Workflow Graph Editor
+    coding_conventions:
+        id: f5579503-15f5-4013-8e4c-f310c1f237b9
+        title: Workflow Graph Editor
+    overview:
+        id: 410947bb-f1ec-4eb9-b6cb-99652226bb2d
+        title: Workflow Graph Editor
+    tech_stack:
+        id: b568943c-fd23-4d8c-9567-0b1204280a14
+        title: Workflow Graph Editor
+    unique_setup_and_commands:
+        id: 2b26646a-0516-4dce-b50b-e1f2b1bd3376
+        title: Workflow Graph Editor

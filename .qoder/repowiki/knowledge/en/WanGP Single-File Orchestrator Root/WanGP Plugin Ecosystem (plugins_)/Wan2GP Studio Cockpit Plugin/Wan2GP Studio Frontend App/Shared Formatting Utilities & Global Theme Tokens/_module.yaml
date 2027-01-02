@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/utils_styles_public
+title: Shared Formatting Utilities & Global Theme Tokens
+scope:
+    - plugins/wan2gp_studio/frontend/src/utils/
+    - plugins/wan2gp_studio/frontend/src/styles/
+source_files: []
+depends_on: []
+related_to:
+    - path: plugins/wan2gp_studio/frontend_app/product_features
+      reason: Product features registry composes all top-level panes (dashboard, models, settings) which reuse shared formatting helpers and theme tokens.
+kk_module_id: 2b550665-d82e-4284-8086-da4e41d08ea4
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: cd11edbf-591f-432f-82b6-8439c92cd752
+        title: Shared Formatting Utilities & Global Theme Tokens
+    coding_conventions:
+        id: 14ce5bae-421c-4c2e-a4b5-ecb1a1e7d909
+        title: Shared Formatting Utilities & Global Theme Tokens
+    overview:
+        id: 54bd4afb-036b-4717-81d6-374e41c08cb9
+        title: Shared Formatting Utilities & Global Theme Tokens
+    tech_stack:
+        id: 0242f945-4479-46c8-8398-b614033f91a9
+        title: Shared Formatting Utilities & Global Theme Tokens

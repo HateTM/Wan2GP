@@ -1,0 +1,1 @@
+PyTorch with safetensors for weight loading; librosa for audio I/O/resampling; HuggingFace Hub (`huggingface_hub.snapshot_download` / `hf_hub_download`); optional mmgp safetensors loader; perth watermarker stub.

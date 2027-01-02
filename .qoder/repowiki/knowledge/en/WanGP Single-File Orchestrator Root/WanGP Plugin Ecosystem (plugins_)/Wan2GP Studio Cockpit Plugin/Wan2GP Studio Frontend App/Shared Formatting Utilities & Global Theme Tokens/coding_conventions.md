@@ -1,0 +1,3 @@
+- Formatting helpers take nullable numeric/string inputs and return a neutral placeholder string (`—`) when input is missing, non-finite, or negative rather than throwing.
+- Display-label functions look up human-friendly text in local keyword-to-string maps and fall back to `humanizeKey` (underscore/split to spaces then TitleCase) when no mapping exists.
+- Global visual constants live as CSS variables under `:root` in `tokens.css` and are referenced by class rules in `app.css` instead of being duplicated inline.

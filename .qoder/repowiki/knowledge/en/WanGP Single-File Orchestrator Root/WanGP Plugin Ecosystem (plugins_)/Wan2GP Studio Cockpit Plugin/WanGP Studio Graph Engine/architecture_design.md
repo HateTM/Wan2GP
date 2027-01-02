@@ -1,0 +1,7 @@
+The graph module is layered into four collaborating subsystems wired through a single data contract:
+
+- Input / construction layer: `ir/` owns the canonical Studio native IR v1 (schema, normalization to v1, port models, validation); `templates/` provides starter and pipeline workflows in that IR; `comfy/` imports ComfyUI UI/API workloads into the same IR and can export back.
+- Execution layer: `runner.py` + `executor.py` + `exec_support.py` resolve IR nodes topologically, hand off non-native nodes to `subgraph/expand.py`, dispatch postprocess/preprocessor nodes via `processors/{catalog,dispatch,host,params}.py` against the live WanGP catalog, and run through `scope.py` variable scoping with content-hash output caching from `cache.py`.
+- Persistence / state layer: `store.py` serialises IR workflows and reusable blocks to disk, `nodes.py` assembles node settings (including variable substitution), `run_record.py` snapshots per-run metadata for the RPC API, and `native_settings.py` holds host-level configuration consumed by both templates and execution.
+
+The unifying boundary is the IR produced/consumed across these layers — `comfy`, `templates`, `executor`, `store`, and `run_record` never talk to each other directly, only through the typed IR plus the WanGP session/session-scope abstractions exposed at this package level.

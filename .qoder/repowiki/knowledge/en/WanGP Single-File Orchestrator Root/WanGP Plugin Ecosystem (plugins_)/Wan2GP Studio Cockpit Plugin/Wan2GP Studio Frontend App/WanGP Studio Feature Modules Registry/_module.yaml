@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: plugins/wan2gp_studio/frontend_app/product_features
+title: WanGP Studio Feature Modules Registry
+scope:
+    - plugins/wan2gp_studio/frontend/src/features/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 8bc196bb-5775-4095-9f86-3873518b4241
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 0814d0d4-f2be-4a5c-bedd-ac69762a3647
+        title: WanGP Studio Feature Modules Registry
+    coding_conventions:
+        id: 26316af7-bee6-407b-a98c-4991d9b4ef4d
+        title: WanGP Studio Feature Modules Registry
+    overview:
+        id: 291c0bdc-e197-4f43-84e4-9a9dbe56261a
+        title: WanGP Studio Feature Modules Registry
+    tech_stack:
+        id: 1072a2d7-4dd9-4029-8708-f60deac834cb
+        title: WanGP Studio Feature Modules Registry
+    unique_setup_and_commands:
+        id: 3eafbc19-f18f-46b0-a1de-be929b9882be
+        title: WanGP Studio Feature Modules Registry

@@ -1,0 +1,4 @@
+- Long-running inference is wrapped with `@generation_progress` / `PhaseProgress` plus a `check()` callback that raises `GenerationAborted` to honor early-stop requests.
+- Heavy tensor data is loaded lazily through `mmgp.offload.load_model_data` into pre-shaped meta modules so the same module object is reused across multiple pipeline instances.
+- Model resolution always pairs a static repo/folder identifier (e.g. `REPO="DeepBeepMeep/TTS"`, `FOLDER="dots_tts"`) with a per-mode `assets()` list returned by the handler.
+- Validation functions return an empty string or None on success and a human-readable error message otherwise, matching the caller's error-handling contract.

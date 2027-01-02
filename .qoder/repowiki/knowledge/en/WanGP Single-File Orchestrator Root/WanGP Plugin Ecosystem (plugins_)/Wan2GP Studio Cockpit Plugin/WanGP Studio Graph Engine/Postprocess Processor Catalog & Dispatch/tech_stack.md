@@ -1,0 +1,1 @@
+Pure Python stdlib only (dataclasses, regex, threading, json); it talks to WanGP at runtime through `sys.modules` introspection of `postprocessing.*` and `preprocessing.processors`, and uses `shared.utils.download.download_def_missing_files` for weight resolution — no third-party import until call time.

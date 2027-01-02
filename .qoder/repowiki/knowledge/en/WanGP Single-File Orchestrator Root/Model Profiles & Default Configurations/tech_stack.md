@@ -1,0 +1,1 @@
+Pure JSON configuration files; naming encodes model name, accelerator type, step count and sometimes version date.

@@ -1,0 +1,1 @@
+The E2E harness starts an in-process uvicorn/WanGPStudio instance rather than a separate dev server, so Playwright runs exercise the production asset layout (`web/spa/index.html`) instead of a Vite dev port.

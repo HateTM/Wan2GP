@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: model_backends/hunyuan_video_model/text_encoder
+title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+scope:
+    - models/hyvideo/text_encoder/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 980627f7-e317-4303-89ee-3bb1a0a2f200
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 2b59762c-30e7-4678-85a5-c7a2360e7790
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+    coding_conventions:
+        id: 755ff8a8-8e4f-44d2-8c94-8badbcef4394
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+    overview:
+        id: 793d6fab-f32e-49b3-bf96-d3cf883ea0ce
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+    tech_stack:
+        id: 8594214c-e79f-425d-b1bd-d81b0e2ee4f4
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)
+    unique_setup_and_commands:
+        id: b89e762e-10e7-4c36-b150-96529bc81def
+        title: Hunyuan Video Text Encoders (CLIP / LLaVA / byT5 / Qwen2.5-VL)

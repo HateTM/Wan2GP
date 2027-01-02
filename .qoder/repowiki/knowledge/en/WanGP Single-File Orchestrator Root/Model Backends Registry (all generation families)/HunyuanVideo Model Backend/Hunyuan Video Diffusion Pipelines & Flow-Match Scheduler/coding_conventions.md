@@ -1,0 +1,3 @@
+- Each component file begins with a license header stating it was modified from diffusers 0.29.2 and crediting WanGP, followed by the list of standard-library and third-party imports grouped before local package imports.
+- Public entry points are always exposed through the package `__init__.py` rather than imported directly from submodule files, so external code imports `HunyuanVideoPipeline` and `FlowMatchDiscreteScheduler` from `models.hyvideo.diffusion`.
+- Scheduers and pipeline outputs are implemented as dataclasses inheriting from `BaseOutput` (`FlowMatchDiscreteSchedulerOutput`, `HunyuanVideoPipelineOutput`) instead of plain dicts or tuples.

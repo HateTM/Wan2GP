@@ -1,0 +1,1 @@
+Implements Wan2.1 multi-talk video synthesis: a Wav2Vec2-based audio encoder plus a DiT/UNet-style backbone with flash attention and sliding-window guide embeddings, exposed as a diffusers ModelMixin.

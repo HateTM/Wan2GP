@@ -1,0 +1,1 @@
+Top-level Wan family package that wires dozens of text/image-to-video model backends and variants behind a single handler API, with lazy-loading modules and JSON configs.

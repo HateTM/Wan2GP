@@ -1,0 +1,1 @@
+Unit tests can be run against the two pure modules directly with `pnpm test -- uploadQueue.test.ts` and `pnpm test -- windowCache.test.ts`; no special bootstrap script is needed because `uploadQueue.ts` depends only on `../parameters/mediaRoles` which provides `validateMediaFile`.
