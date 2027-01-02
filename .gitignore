@@ -1,4 +1,6 @@
 .*
+!/.quoder/
+
 *.py[cod]
 !/mmgp/_graph_trace.pyd
 !/shared/triton_runtime/cuda_utils.cp311-win_amd64.pyd
